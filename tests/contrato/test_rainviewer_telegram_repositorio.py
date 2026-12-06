@@ -173,3 +173,45 @@ def test_repositorio_memoria_isola_copias():
     d = repo.carregar()
     d.cursores["telegram"] = 1
     assert repo.carregar().cursores["telegram"] == 99
+
+
+# ---------------- Telegram: perfil do bot ----------------
+
+TOKEN_TESTE = "123456789:AAH-token-de-teste-123"
+
+
+def test_configurar_registra_comandos_e_descricoes():
+    from toro.apresentacao import mensagens as txt
+
+    http = HttpFalso({"/setMy": {"ok": True, "result": True}})
+    CanalTelegram(http, TOKEN_TESTE).configurar(txt.COMANDOS, txt.DESCRICAO_BOT, txt.DESCRICAO_CURTA_BOT)
+    metodos = [url.rsplit("/", 1)[1] for _, url, _ in http.chamadas]
+    assert metodos == ["setMyCommands", "setMyDescription", "setMyShortDescription"]
+    enviados = http.chamadas[0][2]["commands"]
+    assert [c["command"] for c in enviados] == [n for n, _ in txt.COMANDOS]
+
+
+@pytest.mark.parametrize(
+    "comandos, descricao, curta",
+    [
+        ((), "d", "c"),
+        ((("Novo", "x"),), "d", "c"),
+        ((("novo", ""),), "d", "c"),
+        ((("novo", "x"), ("novo", "y")), "d", "c"),
+        ((("novo", "x"),), "", "c"),
+        ((("novo", "x"),), "d", "c" * 121),
+    ],
+)
+def test_configurar_valida_antes_de_chamar_a_rede(comandos, descricao, curta):
+    http = HttpFalso()
+    with pytest.raises(ValueError):
+        CanalTelegram(http, TOKEN_TESTE).configurar(comandos, descricao, curta)
+    assert http.chamadas == []
+
+
+def test_configurar_falha_se_telegram_recusar():
+    from toro.adaptadores.telegram import ErroTelegram
+
+    http = HttpFalso({"/setMy": {"ok": False, "description": "Unauthorized"}})
+    with pytest.raises(ErroTelegram, match="setMyCommands"):
+        CanalTelegram(http, TOKEN_TESTE).configurar((("novo", "x"),), "d", "c")

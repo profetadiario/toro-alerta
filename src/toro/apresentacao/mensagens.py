@@ -135,3 +135,22 @@ def lista_locais(inscrito: Inscrito) -> str:
     if not inscrito.locais:
         return SEM_LOCAIS
     return "\n".join(f"{i + 1}. {escapar(loc.rotulo)}" + (" 🌊" if loc.perto_do_rio else "") for i, loc in enumerate(inscrito.locais))
+
+
+# ---------------- Perfil do bot (menu "/" e tela inicial do Telegram) ----------------
+
+COMANDOS: tuple[tuple[str, str], ...] = (
+    ("novo", "Cadastrar um lugar"),
+    ("locais", "Ver seus lugares"),
+    ("status", "Situação da chuva agora"),
+    ("remover", "Remover um lugar (ex.: /remover 1)"),
+    ("parar", "Pausar os avisos"),
+    ("voltar", "Reativar os avisos"),
+    ("ajuda", "Como funciona"),
+)
+DESCRICAO_BOT = (
+    "🌧️ Toró Alerta — aviso de chuva forte e risco de alagamento nos lugares que você cadastrar em Juiz de Fora.\n\n"
+    "Uso os pluviômetros do Cemaden, o nível do Rio Paraibuna e o radar de chuva. "
+    "Toque em Iniciar e mande a localização de casa, do trabalho ou da escola."
+)
+DESCRICAO_CURTA_BOT = "Aviso de chuva forte e alagamento em Juiz de Fora (Cemaden + radar)."
