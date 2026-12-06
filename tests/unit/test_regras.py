@@ -108,7 +108,7 @@ def test_nivel_do_rio_ignorado_longe_do_rio_ou_sem_leitura(lim):
 def test_margem_explica_quanto_falta(lim):
     av = avaliar(local(), condicoes(acumulados(mm_3h=10, mm_72h=50)), lim)
     margem = next(m for m in av.motivos if m.codigo is C.MARGEM_PARA_ALAGAR)
-    assert margem.valores == {"mm_72h": 50, "limite_1h": 25, "falta_3h": 25}
+    assert margem.valores == {"mm_72h": 50, "limite_1h": 25, "falta_3h": 25, "limite_3h": 35}
 
 
 def test_margem_com_solo_encharcado_usa_limite_menor(lim):
