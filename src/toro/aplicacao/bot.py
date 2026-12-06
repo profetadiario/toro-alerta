@@ -7,6 +7,7 @@
                               confirmando_local ─────────────────────────┘
 
     ociosa ──/remover (sem número)──▶ escolhendo_remocao ──número/botão──▶ ociosa
+    ociosa ──/modo (sem parâmetro)──▶ escolhendo_modo ──simples/detalhado──▶ ociosa
 
 Regras de conversa:
 - Comando sempre interrompe a etapa atual; comando com parâmetro já executa
@@ -28,7 +29,7 @@ from ..apresentacao import mensagens as txt
 from ..apresentacao.html import escapar
 from ..dominio.agregacao import distancia_ate_linha_km
 from ..dominio.areas_risco import AreaRisco, areas_no_ponto
-from ..dominio.modelos import Avaliacao, Coordenada, ErroDominio, Inscrito, Local
+from ..dominio.modelos import Avaliacao, Coordenada, ErroDominio, Inscrito, Local, ModoAviso
 from ..portas import Botao, CanalMensagens, Conversa, Geocodificador, Instantaneo, MensagemRecebida, MensagemSaida
 
 log = logging.getLogger(__name__)
@@ -39,6 +40,7 @@ AGUARDANDO_LOCAL = "aguardando_local"
 CONFIRMANDO_LOCAL = "confirmando_local"
 AGUARDANDO_NOME = "aguardando_nome"
 ESCOLHENDO_REMOCAO = "escolhendo_remocao"
+ESCOLHENDO_MODO = "escolhendo_modo"
 
 _SIM = {"sim", "s", "isso", "e ai", "e aí", "eh ai", "é aí", "isso mesmo", "certo", "exato", "ok", "👍"}
 _NAO = {"nao", "não", "n", "nao e", "não é", "errado", "nope"}
@@ -48,6 +50,19 @@ _PARECE_ENDERECO = re.compile(
     r"\b(rua|r\.|av\.?|avenida|travessa|tv\.|pra[çc]a|estrada|rodovia|alameda|largo|beco|bairro)\b", re.IGNORECASE
 )
 _CEP = re.compile(r"^\s*\d{5}-?\d{3}\s*$")
+
+
+_BOTOES_MODO = (Botao(txt.BOTAO_SIMPLES), Botao(txt.BOTAO_DETALHADO))
+
+
+def _modo_por_texto(texto: str) -> ModoAviso | None:
+    """'simples', '🙂 Simples', 'detalhado', 'detalhes', 'completo' -> modo."""
+    t = _normalizar(unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode())
+    if t.startswith(("simples", "simple", "curto", "resumido")):
+        return ModoAviso.SIMPLES
+    if t.startswith(("detalh", "complet", "numeros")):
+        return ModoAviso.DETALHADO
+    return None
 
 
 @dataclass(frozen=True)
@@ -166,6 +181,8 @@ class ProcessadorBot:
                 self._buscar_endereco(insc, conversa, texto)
             case "escolhendo_remocao":
                 self._escolher_remocao(dados, insc, conversa, texto)
+            case "escolhendo_modo":
+                self._escolher_modo(dados, insc, conversa, texto)
             case _:
                 self._texto_livre(insc, conversa, texto)
 
@@ -185,7 +202,14 @@ class ProcessadorBot:
             case "/locais":
                 self._responder(insc.destino, txt.lista_locais(insc))
             case "/status":
-                self._responder(insc.destino, txt.status(self.avaliar_locais(insc.locais)))
+                modo = _modo_por_texto(arg) or insc.modo
+                self._responder(insc.destino, txt.status(self.avaliar_locais(insc.locais), modo))
+            case "/modo":
+                if _modo_por_texto(arg):
+                    self._escolher_modo(dados, insc, conversa, arg)
+                else:
+                    conversa.etapa = ESCOLHENDO_MODO
+                    self._responder(insc.destino, txt.ESCOLHER_MODO.format(atual=insc.modo.value), _BOTOES_MODO)
             case "/remover":
                 if arg:
                     self._remover(dados, insc, conversa, arg)
@@ -286,6 +310,17 @@ class ProcessadorBot:
         conversa.limpar()
         risco = areas_no_ponto(pos, self.areas_deslizamento)
         self._responder(insc.destino, txt.local_salvo(rotulo, perto, risco[0] if risco else None), remover=True)
+
+    # ---------------- modo dos avisos ----------------
+    def _escolher_modo(self, dados: Instantaneo, insc: Inscrito, conversa: Conversa, texto: str) -> None:
+        modo = _modo_por_texto(texto)
+        if modo is None:
+            conversa.etapa = ESCOLHENDO_MODO
+            self._responder(insc.destino, txt.MODO_INVALIDO, _BOTOES_MODO)
+            return
+        dados.inscritos[insc.id] = insc.com_modo(modo)
+        conversa.limpar()
+        self._responder(insc.destino, txt.MODO_SIMPLES if modo is ModoAviso.SIMPLES else txt.MODO_DETALHADO, remover=True)
 
     # ---------------- remoção ----------------
     def _botoes_remocao(self, insc: Inscrito) -> tuple[Botao, ...]:

@@ -74,7 +74,12 @@ se o domínio importar `urllib` ou se a aplicação importar um adaptador).
    e motivos estruturados (`CodigoMotivo` + valores numéricos).
 5. **Política** (`dominio/politica.py`): decide se avisa (subiu, continua há 3 h
    ou normalizou), sem spam.
-6. **Envio**: o texto é montado em `apresentacao/mensagens.py`. Se o envio falha,
+6. **Envio**: o texto é montado em `apresentacao/mensagens.py`, no modo que a
+   pessoa escolheu (`ModoAviso`: simples, o padrão, ou detalhado). O "deve parar
+   em ~X min" vem de `adaptadores/radar_movimento.py`: compara o quadro do radar de
+   ~20 min atrás com o atual, acha o deslocamento da chuva e o extrapola por até
+   1 hora (a RainViewer tirou o nowcast do plano grátis). Se não der para estimar,
+   a linha simplesmente não aparece. Se o envio falha,
    o estado **não** é atualizado, e o próximo ciclo tenta de novo.
 7. **Persistência**: estado criptografado em `estado.enc` (branch `dados`) e resumo
    público sem dados pessoais em `status.json`.

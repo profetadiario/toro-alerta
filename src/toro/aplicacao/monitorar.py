@@ -54,7 +54,7 @@ def ciclo(p: Panorama, dados: Instantaneo, canais: dict[str, CanalMensagens], li
                 if canal is None:
                     log.error("canal %s não configurado", inscrito.canal)
                     continue
-                ok = canal.enviar(MensagemSaida(inscrito.destino, txt.aviso(av, decisao.tipo)))
+                ok = canal.enviar(MensagemSaida(inscrito.destino, txt.aviso(av, decisao.tipo, inscrito.modo)))
                 if not ok:
                     rel.falhas_envio += 1
                     continue  # não grava o estado: tenta de novo no próximo ciclo

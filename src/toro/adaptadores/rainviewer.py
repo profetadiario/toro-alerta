@@ -12,16 +12,21 @@ import math
 from datetime import UTC, datetime
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
-from ..dominio.modelos import AmostraRadar, Coordenada
+from ..dominio.modelos import AmostraRadar, Coordenada, PrevisaoRadar
 from ..portas import ClienteHttp
+from .radar_movimento import Grade, estimar_movimento, extrapolar
 
 URL_META = "https://api.rainviewer.com/public/weather-maps.json"
 ZOOM = 7
 TAM_TILE = 256
 ESQUEMA_UNIVERSAL_BLUE = 2
+JANELA_MOVIMENTO_PX = 60  # ~70 km em volta do ponto, em zoom 7
+DESLOC_MAX_PX = 20  # em 20 min: ~70 km/h, mais rápido que as frentes daqui
+INTERVALO_MOVIMENTO_S = 20 * 60
 
 
 class QuadroDTO(BaseModel):
@@ -77,22 +82,72 @@ class RadarRainViewer:
         self.paleta = carregar_paleta(caminho_paleta)
         meta = MetaDTO.model_validate(http.obter_json(URL_META))
         self.host = str(meta.host).rstrip("/")
-        self.quadro = meta.radar.past[-1] if meta.radar.past else None
-        self._tiles: dict[tuple[int, int], Image.Image] = {}
+        self.quadros = sorted(meta.radar.past, key=lambda q: q.time)
+        self.quadro = self.quadros[-1] if self.quadros else None
+        self._tiles: dict[tuple[str, int, int], Image.Image] = {}
+        self._movimento: dict[tuple[int, int], tuple[float, float] | None] = {}
 
     @property
     def horario(self) -> datetime | None:
         return datetime.fromtimestamp(self.quadro.time, UTC) if self.quadro else None
 
-    def _tile(self, tx: int, ty: int) -> Image.Image:
-        if (tx, ty) not in self._tiles:
-            assert self.quadro is not None
-            url = f"{self.host}{self.quadro.path}/{TAM_TILE}/{ZOOM}/{tx}/{ty}/{ESQUEMA_UNIVERSAL_BLUE}/0_0.png"
+    def _tile(self, tx: int, ty: int, quadro: QuadroDTO | None = None) -> Image.Image:
+        q = quadro or self.quadro
+        assert q is not None
+        if (q.path, tx, ty) not in self._tiles:
+            url = f"{self.host}{q.path}/{TAM_TILE}/{ZOOM}/{tx}/{ty}/{ESQUEMA_UNIVERSAL_BLUE}/0_0.png"
             img = Image.open(io.BytesIO(self.http.obter_bytes(url))).convert("RGBA")
             if img.size != (TAM_TILE, TAM_TILE):
                 raise ValueError(f"tile com tamanho inesperado: {img.size}")
-            self._tiles[(tx, ty)] = img
-        return self._tiles[(tx, ty)]
+            self._tiles[(q.path, tx, ty)] = img
+        return self._tiles[(q.path, tx, ty)]
+
+    def _dbz(self, cor: object) -> int | None:
+        if isinstance(cor, tuple) and len(cor) == 4 and cor[3]:
+            return self.paleta.get((cor[0], cor[1], cor[2], cor[3]))
+        return None
+
+    def _grade(self, quadro: QuadroDTO, x0: int, y0: int, lado: int) -> Grade:
+        """dBZ dos pixels [y0, y0+lado) x [x0, x0+lado); 0 onde não há eco."""
+        grade = np.zeros((lado, lado))
+        for ty in range(y0 // TAM_TILE, (y0 + lado - 1) // TAM_TILE + 1):
+            for tx in range(x0 // TAM_TILE, (x0 + lado - 1) // TAM_TILE + 1):
+                img = self._tile(tx, ty, quadro)
+                for py in range(max(y0, ty * TAM_TILE), min(y0 + lado, (ty + 1) * TAM_TILE)):
+                    for px in range(max(x0, tx * TAM_TILE), min(x0 + lado, (tx + 1) * TAM_TILE)):
+                        dbz = self._dbz(img.getpixel((px % TAM_TILE, py % TAM_TILE)))
+                        if dbz is not None and dbz > 0:
+                            grade[py - y0, px - x0] = dbz
+        return grade
+
+    def _quadro_anterior(self) -> QuadroDTO | None:
+        """O quadro de ~20 min antes do atual (aceita de 10 a 30 min)."""
+        if self.quadro is None:
+            return None
+        alvo = self.quadro.time - INTERVALO_MOVIMENTO_S
+        candidatos = [q for q in self.quadros if 600 <= self.quadro.time - q.time <= 1800]
+        return min(candidatos, key=lambda q: abs(q.time - alvo), default=None)
+
+    def previsao(self, centro: Coordenada) -> PrevisaoRadar | None:
+        """Chuva agora no ponto e quando ela deve parar (ou chegar), pelo movimento recente."""
+        if self.quadro is None:
+            return None
+        gx, gy = pixel_global(centro)
+        lado = 2 * JANELA_MOVIMENTO_PX + 1
+        x0, y0 = int(gx) - JANELA_MOVIMENTO_PX, int(gy) - JANELA_MOVIMENTO_PX
+        atual = self._grade(self.quadro, x0, y0, lado)
+        # o movimento é regional: calcula uma vez por área de ~35 km e reaproveita
+        chave = (int(gx) // 30, int(gy) // 30)
+        if chave not in self._movimento:
+            anterior = self._quadro_anterior()
+            vel = None
+            if anterior is not None:
+                desloc = estimar_movimento(self._grade(anterior, x0, y0, lado), atual, DESLOC_MAX_PX)
+                if desloc is not None:
+                    minutos = (self.quadro.time - anterior.time) / 60
+                    vel = (desloc[0] / minutos, desloc[1] / minutos)
+            self._movimento[chave] = vel
+        return extrapolar(atual, gy - y0, gx - x0, self._movimento[chave])
 
     def amostrar(self, centro: Coordenada, raio_km: float, dbz_forte: int) -> AmostraRadar:
         if self.quadro is None:
@@ -108,8 +163,7 @@ class RadarRainViewer:
                 d = centro.distancia_km(coordenada_do_pixel(px + 0.5, py + 0.5))
                 if d > raio_km:
                     continue
-                cor = self._tile(px // TAM_TILE, py // TAM_TILE).getpixel((px % TAM_TILE, py % TAM_TILE))
-                dbz = self.paleta.get((cor[0], cor[1], cor[2], cor[3])) if isinstance(cor, tuple) and len(cor) == 4 and cor[3] else None
+                dbz = self._dbz(self._tile(px // TAM_TILE, py // TAM_TILE).getpixel((px % TAM_TILE, py % TAM_TILE)))
                 if dbz is None:
                     continue
                 maior = dbz if maior is None else max(maior, dbz)

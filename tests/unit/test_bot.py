@@ -15,7 +15,7 @@ from toro.aplicacao.bot import (
 )
 from toro.apresentacao import mensagens as txt
 from toro.dominio.areas_risco import AreaRisco, Frente, GrauRisco
-from toro.dominio.modelos import Avaliacao, CodigoMotivo, Coordenada, Motivo
+from toro.dominio.modelos import Avaliacao, CodigoMotivo, Coordenada, ModoAviso, Motivo
 from toro.dominio.modelos import NivelRisco as N
 from toro.dominio.politica import EstadoAviso
 from toro.portas import Instantaneo, LugarEncontrado, MensagemRecebida
@@ -366,8 +366,45 @@ def test_status_usa_avaliador_injetado():
 
     _, c = rodar({"loc": PRACA_SAO_MATEUS}, "Casa", "/status", avaliar=avaliar)
     assert len(chamadas) == 1
+    assert "🟠 <b>Casa</b>: chuva forte, pode alagar" in c.textos()[-1]
+    assert "/status detalhado" in c.textos()[-1]
+
+
+def test_status_detalhado_mostra_os_numeros():
+    def avaliar(locs):  # type: ignore[no-untyped-def]
+        return [
+            Avaliacao(loc, N.ALERTA, (Motivo(CodigoMotivo.CHUVA_1H_ALERTA, N.ALERTA, {"mm": 16}),), condicoes(acumulados(mm_1h=16)))
+            for loc in locs
+        ]
+
+    _, c = rodar({"loc": PRACA_SAO_MATEUS}, "Casa", "/status detalhado", avaliar=avaliar)
     assert "🟠 <b>Casa</b>: alerta" in c.textos()[-1]
-    assert "16 mm na última hora" in c.textos()[-1]
+    assert "Última hora: 16 mm" in c.textos()[-1]
+
+
+def test_modo_por_botao_fica_salvo_e_muda_o_status():
+    def avaliar(locs):  # type: ignore[no-untyped-def]
+        return [Avaliacao(loc, N.NORMAL, (), condicoes(acumulados(mm_1h=3))) for loc in locs]
+
+    dados, c = rodar({"loc": PRACA_SAO_MATEUS}, "Casa", "/modo", "📊 Detalhado", "/status", avaliar=avaliar)
+    assert "modo <b>simples</b>" in c.textos()[-3]
+    assert dados.inscritos["telegram:42"].modo is ModoAviso.DETALHADO
+    assert "Última hora: 3,0 mm" in c.textos()[-1]
+    assert etapa(dados) == "ociosa"
+
+
+@pytest.mark.parametrize("arg", ["simples", "Simples", "resumido"])
+def test_modo_com_parametro_ja_troca(arg):
+    dados, c = rodar("/modo detalhado", f"/modo {arg}")
+    assert dados.inscritos["telegram:42"].modo is ModoAviso.SIMPLES
+    assert "avisos curtos" in c.textos()[-1]
+
+
+def test_modo_resposta_invalida_pergunta_de_novo():
+    dados, c = rodar("/modo", "sei lá")
+    assert "Toque em" in c.textos()[-1]
+    assert etapa(dados) == "escolhendo_modo"
+    assert dados.inscritos["telegram:42"].modo is ModoAviso.SIMPLES
 
 
 def test_status_sem_locais_orienta():
