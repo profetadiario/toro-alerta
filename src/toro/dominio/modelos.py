@@ -9,7 +9,7 @@ Regras deste módulo:
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import IntEnum, StrEnum
 from typing import TYPE_CHECKING
@@ -67,9 +67,10 @@ class Acumulados:
     mm_72h: float
     mm_7d: float
     ultimo_dado: datetime
+    mm_12h: float | None = None  # None quando a fonte não informou a janela
 
     def __post_init__(self) -> None:
-        janelas = (self.mm_1h, self.mm_3h, self.mm_24h, self.mm_72h, self.mm_7d)
+        janelas = (self.mm_1h, self.mm_3h, self.mm_24h, self.mm_72h, self.mm_7d, self.mm_12h or 0.0)
         if any(v < 0 or not math.isfinite(v) for v in janelas):
             raise ErroDominio(f"acumulado inválido: {janelas}")
         if self.ultimo_dado.tzinfo is None:
@@ -108,6 +109,21 @@ class AmostraRadar:
 
 
 @dataclass(frozen=True, slots=True)
+class PrevisaoRadar:
+    """O que o radar diz sobre a próxima hora num ponto (extrapolando o movimento da chuva).
+
+    `min_ate_parar`/`min_ate_chegar` ficam None quando não dá para estimar
+    dentro do horizonte (ou não se aplicam).
+    """
+
+    mm_h_agora: float
+    chovendo: bool
+    min_ate_parar: int | None = None
+    min_ate_chegar: int | None = None
+    movimento_conhecido: bool = False  # False: não deu para estimar para onde a chuva vai
+
+
+@dataclass(frozen=True, slots=True)
 class PontoAlagamento:
     id: str
     nome: str
@@ -130,6 +146,11 @@ class Local:
             raise ErroDominio("o nome do local precisa ter de 1 a 30 caracteres")
 
 
+class ModoAviso(StrEnum):
+    SIMPLES = "simples"  # frases curtas, sem números
+    DETALHADO = "detalhado"  # números de chuva, margem para alagar, histórico
+
+
 @dataclass(frozen=True, slots=True)
 class Inscrito:
     id: str  # ex.: "telegram:123456"
@@ -138,25 +159,29 @@ class Inscrito:
     nome: str
     locais: tuple[Local, ...] = ()
     ativo: bool = True
+    modo: ModoAviso = ModoAviso.SIMPLES
 
     LIMITE_LOCAIS = 5
 
     def com_local(self, local: Local) -> Inscrito:
         if len(self.locais) >= self.LIMITE_LOCAIS:
             raise ErroDominio(f"limite de {self.LIMITE_LOCAIS} locais por pessoa")
-        return Inscrito(self.id, self.canal, self.destino, self.nome, (*self.locais, local), self.ativo)
+        return replace(self, locais=(*self.locais, local))
 
     def sem_local(self, indice: int) -> Inscrito:
         if not 0 <= indice < len(self.locais):
             raise ErroDominio("local inexistente")
         restantes = tuple(loc for i, loc in enumerate(self.locais) if i != indice)
-        return Inscrito(self.id, self.canal, self.destino, self.nome, restantes, self.ativo)
+        return replace(self, locais=restantes)
 
     def desativado(self) -> Inscrito:
-        return Inscrito(self.id, self.canal, self.destino, self.nome, self.locais, False)
+        return replace(self, ativo=False)
 
     def reativado(self) -> Inscrito:
-        return Inscrito(self.id, self.canal, self.destino, self.nome, self.locais, True)
+        return replace(self, ativo=True)
+
+    def com_modo(self, modo: ModoAviso) -> Inscrito:
+        return replace(self, modo=modo)
 
 
 class CodigoMotivo(StrEnum):
@@ -201,6 +226,7 @@ class CondicoesLocais:
     pontos_proximos: tuple[PontoAlagamento, ...]
     # áreas de risco mapeadas pela Defesa Civil que contêm o ponto (as duas frentes)
     areas_risco: tuple[AreaRisco, ...] = ()
+    previsao: PrevisaoRadar | None = None
 
 
 @dataclass(frozen=True, slots=True)

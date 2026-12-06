@@ -48,6 +48,15 @@ def test_amostra_radar_com_tile_real():
     assert a.km_ate_nucleo_forte is None or a.km_ate_nucleo_forte <= 10
 
 
+def test_previsao_com_tile_real_nao_quebra_e_reaproveita_movimento():
+    r = radar()
+    p1 = r.previsao(PRACA_SAO_MATEUS)
+    p2 = r.previsao(BEIRA_RIO)
+    assert p1 is not None and p2 is not None
+    assert p1.mm_h_agora >= 0 and (p1.min_ate_parar is None or 5 <= p1.min_ate_parar <= 60)
+    assert len(r._movimento) == 1  # pontos da mesma região usam o mesmo cálculo de movimento
+
+
 def test_projecao_ida_e_volta():
     px, py = pixel_global(PRACA_SAO_MATEUS)
     volta = coordenada_do_pixel(px, py)

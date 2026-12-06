@@ -30,7 +30,11 @@ GitHub Actions, sem servidor.
 • pontos que já alagaram perto: R. Sen. Feliciano Pena × Av. Brasil, Mergulhão
 ```
 
-Comandos: `/novo [CEP ou endereço]` `/locais` `/status` `/remover [número]` `/parar` `/voltar` `/ajuda`.
+Comandos: `/novo [CEP ou endereço]` `/locais` `/status [detalhado]` `/modo [simples|detalhado]` `/remover [número]` `/parar` `/voltar` `/ajuda`.
+
+Cada pessoa escolhe como recebe os avisos com `/modo`: **simples** (padrão: uma frase curta, sem números,
+dizendo o que fazer) ou **detalhado** (chuva agora, última hora, quanto falta para alagar, quando a chuva
+deve parar pelo radar e o histórico de 3 h, 12 h, 1 dia e 3 dias).
 Sem parâmetro, o bot explica o que falta e oferece botões.
 
 ## Regras de risco (resumo)
