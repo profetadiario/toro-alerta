@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-SRC = Path(__file__).resolve().parents[2] / "src" / "alertachuva"
+SRC = Path(__file__).resolve().parents[2] / "src" / "toro"
 PERMITIDOS_NO_DOMINIO = {"__future__", "math", "dataclasses", "datetime", "enum", "collections", "itertools", "typing"}
 
 

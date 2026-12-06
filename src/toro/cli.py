@@ -1,9 +1,9 @@
 """Ponto de entrada e raiz de composição (onde as peças concretas são ligadas).
 
-alertachuva rodar                 # bot + monitoramento (uso no GitHub Actions)
-alertachuva rodar --simular       # não envia nada, imprime no terminal
-alertachuva situacao --lat .. --lon .. [--rio]   # avalia um ponto, sem bot
-alertachuva gerar-chave           # cria a chave de criptografia dos dados
+toro rodar                 # bot + monitoramento (uso no GitHub Actions)
+toro rodar --simular       # não envia nada, imprime no terminal
+toro situacao --lat .. --lon .. [--rio]   # avalia um ponto, sem bot
+toro gerar-chave           # cria a chave de criptografia dos dados
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ from .config import Configuracao, Segredos
 from .dominio.modelos import Avaliacao, Coordenada, Local
 from .portas import CanalMensagens
 
-log = logging.getLogger("alertachuva")
+log = logging.getLogger("toro")
 RAIZ = Path.cwd()
 
 
@@ -105,7 +105,7 @@ def cmd_gerar_chave(_: argparse.Namespace) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    ap = argparse.ArgumentParser(prog="alertachuva", description="Alerta de chuva e alagamento por local")
+    ap = argparse.ArgumentParser(prog="toro", description="Toró Alerta — aviso de chuva e alagamento por local")
     sub = ap.add_subparsers(dest="comando", required=True)
 
     r = sub.add_parser("rodar", help="processa o bot e roda um ciclo de monitoramento")

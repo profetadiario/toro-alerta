@@ -8,8 +8,8 @@ from typing import Any
 
 import pytest
 
-from alertachuva.dominio.limiares import Limiares
-from alertachuva.dominio.modelos import (
+from toro.dominio.limiares import Limiares
+from toro.dominio.modelos import (
     Acumulados,
     AmostraRadar,
     CondicoesLocais,
@@ -17,7 +17,7 @@ from alertachuva.dominio.modelos import (
     EstacaoNivelRio,
     Local,
 )
-from alertachuva.portas import MensagemRecebida, MensagemSaida
+from toro.portas import MensagemRecebida, MensagemSaida
 
 FIXTURES = Path(__file__).parent / "fixtures"
 CONFIG = Path(__file__).parent.parent / "config"

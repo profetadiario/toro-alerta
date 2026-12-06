@@ -5,25 +5,25 @@ import pytest
 from cryptography.fernet import Fernet
 from pydantic import ValidationError
 
-from alertachuva.adaptadores.rainviewer import (
+from tests.conftest import AGORA, BEIRA_RIO, CONFIG, FIXTURES, PRACA_SAO_MATEUS, HttpFalso
+from toro.adaptadores.rainviewer import (
     MetaDTO,
     RadarRainViewer,
     carregar_paleta,
     coordenada_do_pixel,
     pixel_global,
 )
-from alertachuva.adaptadores.repositorio import (
+from toro.adaptadores.repositorio import (
     ErroRepositorio,
     RepositorioCriptografado,
     RepositorioMemoria,
     desserializar,
 )
-from alertachuva.adaptadores.telegram import CanalTelegram, escapar
-from alertachuva.dominio.modelos import Coordenada, Inscrito, Local, NivelRisco
-from alertachuva.dominio.politica import EstadoAviso
-from alertachuva.dominio.radar import dbz_para_mm_h
-from alertachuva.portas import Botao, Conversa, Instantaneo, MensagemSaida
-from tests.conftest import AGORA, BEIRA_RIO, CONFIG, FIXTURES, PRACA_SAO_MATEUS, HttpFalso
+from toro.adaptadores.telegram import CanalTelegram, escapar
+from toro.dominio.modelos import Coordenada, Inscrito, Local, NivelRisco
+from toro.dominio.politica import EstadoAviso
+from toro.dominio.radar import dbz_para_mm_h
+from toro.portas import Botao, Conversa, Instantaneo, MensagemSaida
 
 # ---------------- RainViewer ----------------
 

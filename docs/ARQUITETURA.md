@@ -58,7 +58,7 @@ se o domínio importar `urllib` ou se a aplicação importar um adaptador).
 | Adaptadores | `adaptadores/` | HTTP, Cemaden, RainViewer, Telegram, persistência | tudo acima + bibliotecas |
 | Composição | `cli.py`, `config.py` | Liga as peças concretas, lê configuração e segredos | tudo |
 
-## Fluxo de uma execução (`alertachuva rodar`)
+## Fluxo de uma execução (`toro rodar`)
 
 1. **Configuração** (`config.py`): arquivos em `config/` e segredos do ambiente,
    validados com Pydantic. Se algo estiver errado, para antes de chamar qualquer API.

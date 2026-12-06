@@ -95,7 +95,8 @@ def status(avaliacoes: list[Avaliacao]) -> str:
 
 
 BOAS_VINDAS = (
-    "Olá, {nome}! Eu aviso quando a chuva pode causar alagamento nos lugares que você cadastrar em Juiz de Fora.\n\n"
+    "Olá, {nome}! Aqui é o <b>Toró Alerta</b> 🌧️.\n"
+    "Eu aviso quando a chuva pode causar alagamento nos lugares que você cadastrar em Juiz de Fora.\n\n"
     "Uso os pluviômetros do Cemaden, o nível do Rio Paraibuna e o radar de chuva.\n\n"
     "Para começar, toque em <b>📍 Enviar localização</b> estando no lugar, ou mande um alfinete pelo clipe → Localização."
 )

@@ -1,10 +1,10 @@
 import pytest
 
-from alertachuva.dominio.modelos import AmostraRadar, PontoAlagamento
-from alertachuva.dominio.modelos import CodigoMotivo as C
-from alertachuva.dominio.modelos import NivelRisco as N
-from alertachuva.dominio.regras import avaliar
 from tests.conftest import BEIRA_RIO, acumulados, condicoes, local, rio
+from toro.dominio.modelos import AmostraRadar, PontoAlagamento
+from toro.dominio.modelos import CodigoMotivo as C
+from toro.dominio.modelos import NivelRisco as N
+from toro.dominio.regras import avaliar
 
 
 def codigos(av):  # type: ignore[no-untyped-def]
