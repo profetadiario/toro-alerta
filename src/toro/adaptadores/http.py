@@ -59,11 +59,11 @@ class ClienteHttpUrllib:
     def obter_json(self, url: str, params: dict[str, Any] | None = None, cabecalhos: dict[str, str] | None = None) -> Any:
         return json.loads(self.obter_bytes(url, params, cabecalhos))
 
-    def enviar_json(self, url: str, corpo: dict[str, Any]) -> Any:
+    def enviar_json(self, url: str, corpo: dict[str, Any], cabecalhos: dict[str, str] | None = None) -> Any:
         req = urllib.request.Request(
             url,
             data=json.dumps(corpo).encode(),
-            headers={"User-Agent": USER_AGENT, "Content-Type": "application/json"},
+            headers={"User-Agent": USER_AGENT, "Content-Type": "application/json", **(cabecalhos or {})},
             method="POST",
         )
         return json.loads(self._abrir(req))

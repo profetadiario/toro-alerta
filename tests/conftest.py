@@ -53,8 +53,9 @@ class HttpFalso:
         self.cabecalhos.append(cabecalhos)
         return self._achar(url)
 
-    def enviar_json(self, url: str, corpo: dict[str, Any]) -> Any:
+    def enviar_json(self, url: str, corpo: dict[str, Any], cabecalhos: dict[str, str] | None = None) -> Any:
         self.chamadas.append(("POST", url, corpo))
+        self.cabecalhos.append(cabecalhos)
         return self._achar(url)
 
 

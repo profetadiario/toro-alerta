@@ -1,3 +1,5 @@
+import { ROTULO_VIGIA, anotarDisparo, gravarEstado, garantirTabela, validarRelato, vigiar } from "./vigia.js";
+
 /**
  * Toró Alerta — webhook do Telegram no Cloudflare Workers.
  *
@@ -7,6 +9,9 @@
  *      "digitando…" para a pessoa e acorda o workflow `monitor`.
  *   2. GET  /getUpdates        entrega a fila ao Python no MESMO formato da
  *      Bot API (`offset` confirma e apaga o que já foi tratado).
+ *   3. POST /vigia             recebe do Python o resumo da situação depois
+ *      de cada rodada.
+ *   4. cron (a cada 5 min)     decide se acorda o `monitor` (ver vigia.js).
  *
  * Segredos (wrangler secret): TELEGRAM_TOKEN, GH_DISPATCH_TOKEN.
  * Os tokens do webhook e da fila são DERIVADOS do TELEGRAM_TOKEN por HMAC,
@@ -16,6 +21,7 @@
 
 export const ROTULO_WEBHOOK = "toro-alerta/webhook";
 export const ROTULO_FILA = "toro-alerta/fila";
+export { ROTULO_VIGIA };
 const LIMITE_LOTE = 100;
 const TAMANHO_MAXIMO = 64 * 1024;
 
@@ -75,7 +81,7 @@ async function receberWebhook(request, env, ctx) {
 
   const chat = chatPrivado(update);
   if (chat !== null) ctx.waitUntil(digitando(env, chat));
-  ctx.waitUntil(acordarBot(env));
+  ctx.waitUntil(dispararEAnotar(env, Date.now()));
   return json({ ok: true });
 }
 
@@ -112,6 +118,37 @@ export async function acordarBot(env, fetcher = fetch) {
   }
 }
 
+async function dispararEAnotar(env, agora) {
+  const ok = await acordarBot(env);
+  if (ok) {
+    try {
+      await anotarDisparo(env.DB, agora);
+    } catch (e) {
+      console.warn("não anotei o disparo", String(e));
+    }
+  }
+  return ok;
+}
+
+async function receberRelato(request, env) {
+  const esperado = await derivarSegredo(env.TELEGRAM_TOKEN, ROTULO_VIGIA);
+  const enviado = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!iguais(enviado, esperado)) return json({ ok: false, description: "não autorizado" }, 401);
+  const bruto = await request.text();
+  let relato = null;
+  if (bruto.length <= TAMANHO_MAXIMO) {
+    try {
+      relato = validarRelato(JSON.parse(bruto));
+    } catch {
+      relato = null;
+    }
+  }
+  if (!relato) return json({ ok: false, description: "relato inválido" }, 400);
+  await garantirTabela(env.DB);
+  await gravarEstado(env.DB, "relato", { ...relato, em: new Date().toISOString() });
+  return json({ ok: true });
+}
+
 async function entregarFila(request, env) {
   const esperado = await derivarSegredo(env.TELEGRAM_TOKEN, ROTULO_FILA);
   const enviado = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
@@ -133,11 +170,20 @@ export default {
     try {
       if (request.method === "POST" && pathname === "/telegram/webhook") return await receberWebhook(request, env, ctx);
       if (request.method === "GET" && pathname === "/getUpdates") return await entregarFila(request, env);
+      if (request.method === "POST" && pathname === "/vigia") return await receberRelato(request, env);
       if (request.method === "GET" && pathname === "/") return new Response("Toró Alerta: webhook no ar 🌧️");
       return json({ ok: false }, 404);
     } catch (e) {
       console.error("erro no webhook", String(e));
       return json({ ok: false }, 500);
     }
+  },
+
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(
+      vigiar(env, event.scheduledTime || Date.now(), () => acordarBot(env)).catch((e) => {
+        console.error("erro no vigia", String(e));
+      }),
+    );
   },
 };

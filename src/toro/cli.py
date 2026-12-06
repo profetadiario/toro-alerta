@@ -23,10 +23,11 @@ from .adaptadores.geocodificacao import GeocodificadorBrasil, caixa_em_volta
 from .adaptadores.http import ClienteHttpUrllib
 from .adaptadores.rainviewer import RadarRainViewer
 from .adaptadores.repositorio import RepositorioCriptografado, derivar_chave
-from .adaptadores.telegram import CanalTelegram, base_da_fila
+from .adaptadores.telegram import CanalTelegram, base_da_fila, publicar_relato_vigia
 from .aplicacao import monitorar
 from .aplicacao.bot import AreaAtendida, ProcessadorBot
 from .aplicacao.coleta import Panorama, coletar
+from .aplicacao.vigia import montar_relato
 from .apresentacao import mensagens as txt
 from .config import Configuracao, Segredos
 from .dominio.modelos import Avaliacao, Coordenada, Local
@@ -103,6 +104,14 @@ def cmd_rodar(args: argparse.Namespace) -> int:
     rel = monitorar.ciclo(panorama(), dados, {canal.nome: canal}, cfg.limiares)
     log.info("ciclo: %s", rel)
     repo.salvar(dados)
+    if isinstance(canal, CanalTelegram) and canal.fila_url:
+        # o cron do worker usa isto para decidir de quanto em quanto tempo nos acordar
+        try:
+            relato = montar_relato(panorama(), rel.nivel_max, cfg.cidade.centro, cfg.cidade.raio_atendido_km, cfg.limiares)
+            publicar_relato_vigia(http, token, canal.fila_url, relato)
+            log.info("vigia: sinal=%s nivel=%d estacoes=%d", relato["sinal"], relato["nivel"], len(relato["estacoes"]))
+        except Exception as e:
+            log.warning("não consegui mandar o relato ao vigia (o worker segue no modo seguro): %s", e)
     PublicadorArquivo(RAIZ / args.status).publicar(monitorar.resumo_publico(panorama()))
     return 0 if rel.falhas_envio == 0 else 2
 

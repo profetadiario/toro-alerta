@@ -27,6 +27,7 @@ class Relatorio:
     avisos_enviados: int = 0
     falhas_envio: int = 0
     por_nivel: dict[str, int] = field(default_factory=dict)
+    nivel_max: int = 0
 
 
 def avaliar_local(p: Panorama, local: Local, lim: Limiares) -> Avaliacao:
@@ -44,6 +45,7 @@ def ciclo(p: Panorama, dados: Instantaneo, canais: dict[str, CanalMensagens], li
             rel.locais_avaliados += 1
             nome = av.nivel.name.lower()
             rel.por_nivel[nome] = rel.por_nivel.get(nome, 0) + 1
+            rel.nivel_max = max(rel.nivel_max, int(av.nivel))
 
             chave = chave_aviso(inscrito.id, local.id)
             anterior = dados.avisos.get(chave, politica.EstadoAviso())

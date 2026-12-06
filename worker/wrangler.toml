@@ -6,6 +6,10 @@ main = "src/index.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
 
+# A cada 5 min o vigia decide se acorda o workflow `monitor` (ver src/vigia.js).
+[triggers]
+crons = ["*/5 * * * *"]
+
 [vars]
 GH_REPO = "profetadiario/toro-alerta"
 GH_WORKFLOW = "monitor.yml"
