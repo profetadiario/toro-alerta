@@ -322,3 +322,10 @@ def test_status_sem_locais_e_sem_pluviometro():
     assert "ainda não tem locais" in txt.status([])
     av = Avaliacao(Local("c", "Casa", PRACA_SAO_MATEUS, False), N.NORMAL, (), condicoes())
     assert "sem pluviômetro" in txt.status([av])
+
+
+@pytest.mark.parametrize("comando", [nome for nome, _ in txt.COMANDOS])
+def test_todo_comando_do_menu_e_entendido_pelo_bot(comando):
+    b, c = bot([msg(1, f"/{comando}")])
+    b.processar(Instantaneo())
+    assert c.textos() and c.textos()[0] != txt.NAO_ENTENDI

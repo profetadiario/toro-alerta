@@ -197,3 +197,18 @@ def test_sem_token_o_ciclo_encerra_sem_erro(tmp_path, monkeypatch):
     monkeypatch.delenv("DADOS_CHAVE", raising=False)
     monkeypatch.setattr(cli, "ClienteHttpUrllib", lambda: (_ for _ in ()).throw(AssertionError("não deveria usar rede")))
     assert cli.main(["rodar"]) == 0
+
+
+def test_configurar_bot_pela_cli(monkeypatch):
+    from tests.conftest import HttpFalso
+
+    http = HttpFalso({"/setMy": {"ok": True, "result": True}})
+    monkeypatch.setattr(cli, "ClienteHttpUrllib", lambda: http)
+    monkeypatch.setenv("TELEGRAM_TOKEN", "123456789:AAH-token-de-teste-123")
+    assert cli.main(["configurar-bot"]) == 0
+    assert len(http.chamadas) == 3
+
+
+def test_configurar_bot_sem_token_falha(monkeypatch):
+    monkeypatch.delenv("TELEGRAM_TOKEN", raising=False)
+    assert cli.main(["configurar-bot"]) == 1

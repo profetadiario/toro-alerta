@@ -7,6 +7,8 @@ os demais, e o cursor avança mesmo assim para não reprocessar lixo.
 from __future__ import annotations
 
 import logging
+import re
+from collections.abc import Sequence
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -17,6 +19,7 @@ from ..portas import ClienteHttp, MensagemRecebida, MensagemSaida
 
 log = logging.getLogger(__name__)
 API = "https://api.telegram.org/bot{token}/{metodo}"
+COMANDO_VALIDO = re.compile(r"^[a-z0-9_]{1,32}$")
 
 
 class _Base(BaseModel):
@@ -129,3 +132,35 @@ class CanalTelegram:
         if not resp.ok:
             log.error("Telegram recusou mensagem para %s: %s", mensagem.destino, resp.description)
         return resp.ok
+
+    # ---------------- Perfil do bot ----------------
+
+    def configurar(self, comandos: Sequence[tuple[str, str]], descricao: str, descricao_curta: str) -> None:
+        """Registra o menu de comandos e os textos de apresentação do bot.
+
+        Valida tudo contra os limites da Bot API antes de chamar a rede, para
+        que um texto errado falhe no teste e não em produção.
+        """
+        if not comandos or len(comandos) > 100:
+            raise ValueError("informe de 1 a 100 comandos")
+        for nome, desc in comandos:
+            if not COMANDO_VALIDO.match(nome):
+                raise ValueError(f"comando inválido: {nome!r} (use a-z, 0-9 e _, até 32)")
+            if not 1 <= len(desc) <= 256:
+                raise ValueError(f"descrição do comando /{nome} deve ter 1 a 256 caracteres")
+        if len({n for n, _ in comandos}) != len(comandos):
+            raise ValueError("comandos repetidos")
+        if not 1 <= len(descricao) <= 512:
+            raise ValueError("descrição do bot deve ter 1 a 512 caracteres")
+        if not 1 <= len(descricao_curta) <= 120:
+            raise ValueError("descrição curta deve ter 1 a 120 caracteres")
+
+        chamadas: list[tuple[str, dict[str, Any]]] = [
+            ("setMyCommands", {"commands": [{"command": n, "description": d} for n, d in comandos]}),
+            ("setMyDescription", {"description": descricao}),
+            ("setMyShortDescription", {"short_description": descricao_curta}),
+        ]
+        for metodo, corpo in chamadas:
+            resp = RespostaDTO.model_validate(self.http.enviar_json(self._url(metodo), corpo))
+            if not resp.ok:
+                raise ErroTelegram(f"{metodo} falhou: {resp.description}")

@@ -98,6 +98,17 @@ def cmd_situacao(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_configurar_bot(_: argparse.Namespace) -> int:
+    token = Segredos().telegram_token.get_secret_value()
+    if not token:
+        log.error("TELEGRAM_TOKEN não definido")
+        return 1
+    canal = CanalTelegram(ClienteHttpUrllib(), token)
+    canal.configurar(txt.COMANDOS, txt.DESCRICAO_BOT, txt.DESCRICAO_CURTA_BOT)
+    log.info("bot configurado: %d comandos, descrição e descrição curta", len(txt.COMANDOS))
+    return 0
+
+
 def cmd_gerar_chave(_: argparse.Namespace) -> int:
     print(Fernet.generate_key().decode())
     return 0
@@ -121,6 +132,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     s.add_argument("--nome", default="Ponto consultado")
     s.add_argument("--rio", action="store_true", help="considerar cheia do rio")
     s.set_defaults(func=cmd_situacao)
+
+    c = sub.add_parser("configurar-bot", help="registra o menu de comandos e a descrição do bot no Telegram")
+    c.set_defaults(func=cmd_configurar_bot)
 
     g = sub.add_parser("gerar-chave", help="gera a chave de criptografia (DADOS_CHAVE)")
     g.set_defaults(func=cmd_gerar_chave)

@@ -48,7 +48,12 @@ backtest garante que os 9 eventos reais dariam "perigo".
    → New repository secret*, com nome `TELEGRAM_TOKEN` e o token como valor.
 3. **Rode uma vez à mão**: aba *Actions → monitor → Run workflow*. Daí em diante
    ele roda sozinho a cada ~5 minutos.
-4. Mande `/start` para o bot. A resposta chega no próximo ciclo (até ~5–10 min).
+4. **Menu de comandos**: aba *Actions → configurar-bot → Run workflow*. Ele
+   registra o menu "/" e a descrição do bot no Telegram (também roda sozinho
+   quando os textos em `apresentacao/mensagens.py` mudam).
+5. Mande `/start` para o bot. A resposta chega no próximo ciclo (até ~5–10 min).
+
+Bot oficial: [@AlertaToro_bot](https://t.me/AlertaToro_bot).
 
 Opcional: `DADOS_CHAVE` (gere com `toro gerar-chave`). Sem ela, a chave que
 cifra os cadastros é derivada do token do bot; se um dia você trocar o token, os
