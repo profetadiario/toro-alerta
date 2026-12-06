@@ -38,7 +38,7 @@ def test_limiares_de_chuva(lim, chuva, esperado, codigo):
 @pytest.mark.parametrize(
     ("data", "mm_1h", "mm_3h", "mm_72h_antes"),
     [
-        # Os 9 temporais com alagamento noticiado (pico na estação A518 do INMET).
+        # Os temporais com alagamento noticiado (pico na estação A518 do INMET).
         ("2022-12-17", 39.6, 44.2, 3.4),
         ("2025-01-05", 28.0, 38.2, 70.0),
         ("2025-12-15", 55.2, 56.8, 22.2),
@@ -48,6 +48,9 @@ def test_limiares_de_chuva(lim, chuva, esperado, codigo):
         ("2026-02-22", 37.4, 84.6, 64.0),
         ("2026-02-23", 31.6, 62.6, 129.4),
         ("2026-02-25", 65.8, 107.0, 203.6),
+        # 29/11/2026: Defesa Civil, 117 mm em ~3 h, ~60% na 1ª hora (imprensa,
+        # não A518). Chuva dos dias anteriores desconhecida: 0 (pior caso).
+        ("2026-11-29", 70.0, 117.0, 0.0),
     ],
 )
 def test_backtest_todos_os_alagamentos_historicos_dariam_perigo(lim, data, mm_1h, mm_3h, mm_72h_antes):
