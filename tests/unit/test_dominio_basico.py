@@ -2,9 +2,10 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from alertachuva.dominio.agregacao import acumular, combinar_pior, distancia_ate_linha_km, estacoes_proximas
-from alertachuva.dominio.limiares import Limiares
-from alertachuva.dominio.modelos import (
+from tests.conftest import AGORA, BEIRA_RIO, PRACA_SAO_MATEUS, acumulados, horas_atras
+from toro.dominio.agregacao import acumular, combinar_pior, distancia_ate_linha_km, estacoes_proximas
+from toro.dominio.limiares import Limiares
+from toro.dominio.modelos import (
     Coordenada,
     ErroDominio,
     Estacao,
@@ -12,11 +13,10 @@ from alertachuva.dominio.modelos import (
     LeituraPluviometro,
     Local,
 )
-from alertachuva.dominio.modelos import (
+from toro.dominio.modelos import (
     NivelRisco as N,
 )
-from alertachuva.dominio.politica import EstadoAviso, TipoAviso, decidir
-from tests.conftest import AGORA, BEIRA_RIO, PRACA_SAO_MATEUS, acumulados, horas_atras
+from toro.dominio.politica import EstadoAviso, TipoAviso, decidir
 
 # ---------------- Coordenada / entidades ----------------
 

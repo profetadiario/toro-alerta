@@ -46,13 +46,13 @@ jobs:
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           DADOS_CHAVE: ${{ secrets.DADOS_CHAVE }}
-        run: alertachuva rodar --dados .dados/estado.enc --status .dados/status.json
+        run: toro rodar --dados .dados/estado.enc --status .dados/status.json
 
       - name: Salvar estado
         if: always()
         working-directory: .dados
         run: |
-          git config user.name "alerta-chuva-bot"
+          git config user.name "toro-alerta-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           if git diff --cached --quiet; then echo "sem mudanças"; exit 0; fi

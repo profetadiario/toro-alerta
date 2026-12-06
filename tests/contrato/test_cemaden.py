@@ -5,7 +5,8 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from alertachuva.adaptadores.cemaden import (
+from tests.conftest import FIXTURES, HttpFalso
+from toro.adaptadores.cemaden import (
     ErroFormatoCemaden,
     HorarioDTO,
     NivelRioCemaden,
@@ -13,8 +14,7 @@ from alertachuva.adaptadores.cemaden import (
     converter_horario,
     desembrulhar_jsonp,
 )
-from alertachuva.dominio.agregacao import acumular
-from tests.conftest import FIXTURES, HttpFalso
+from toro.dominio.agregacao import acumular
 
 JF = 3136702
 

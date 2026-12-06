@@ -7,15 +7,15 @@ import pytest
 from cryptography.fernet import Fernet
 from pydantic import ValidationError
 
-from alertachuva import cli
-from alertachuva.adaptadores import http as http_mod
-from alertachuva.adaptadores.diversos import CanalConsole, PublicadorArquivo, RelogioSistema
-from alertachuva.adaptadores.http import ClienteHttpUrllib, ErroHttp, ocultar_segredos
-from alertachuva.adaptadores.repositorio import RepositorioCriptografado
-from alertachuva.config import Configuracao
-from alertachuva.dominio.modelos import ErroDominio
-from alertachuva.portas import MensagemSaida
 from tests.conftest import CONFIG
+from toro import cli
+from toro.adaptadores import http as http_mod
+from toro.adaptadores.diversos import CanalConsole, PublicadorArquivo, RelogioSistema
+from toro.adaptadores.http import ClienteHttpUrllib, ErroHttp, ocultar_segredos
+from toro.adaptadores.repositorio import RepositorioCriptografado
+from toro.config import Configuracao
+from toro.dominio.modelos import ErroDominio
+from toro.portas import MensagemSaida
 
 
 def test_configuracao_real_do_repositorio_e_valida():
@@ -150,11 +150,11 @@ def test_ocultar_segredos(entrada, saida):
 
 
 def test_falha_no_telegram_nao_impede_alertas(tmp_path, monkeypatch):
-    from alertachuva.adaptadores import repositorio as repo_mod
-    from alertachuva.dominio.modelos import Inscrito, Local
-    from alertachuva.portas import Instantaneo
     from tests.conftest import BEIRA_RIO, FIXTURES
     from tests.contrato.test_cemaden import http_cemaden
+    from toro.adaptadores import repositorio as repo_mod
+    from toro.dominio.modelos import Inscrito, Local
+    from toro.portas import Instantaneo
 
     shutil.copytree(CONFIG, tmp_path / "config")
     monkeypatch.chdir(tmp_path)
@@ -179,7 +179,7 @@ def test_falha_no_telegram_nao_impede_alertas(tmp_path, monkeypatch):
 
 
 def test_chave_derivada_do_token_e_estavel_e_valida():
-    from alertachuva.adaptadores.repositorio import ErroRepositorio, derivar_chave
+    from toro.adaptadores.repositorio import ErroRepositorio, derivar_chave
 
     token = "123456789:AAH-exemplo-de-token-do-bot"
     assert derivar_chave(token) == derivar_chave(token)

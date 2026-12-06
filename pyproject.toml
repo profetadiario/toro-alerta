@@ -3,9 +3,9 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "alertachuva"
+name = "toro-alerta"
 version = "0.1.0"
-description = "Alerta de chuva e alagamento por local (Juiz de Fora): Cemaden + radar + bot do Telegram"
+description = "Toró Alerta — aviso de chuva forte e alagamento por local (Juiz de Fora): Cemaden + radar + bot do Telegram"
 requires-python = ">=3.12"
 dependencies = [
   "pydantic>=2.7",
@@ -18,7 +18,7 @@ dependencies = [
 dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.6", "mypy>=1.10"]
 
 [project.scripts]
-alertachuva = "alertachuva.cli:main"
+toro = "toro.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -29,7 +29,7 @@ addopts = "-q --strict-markers"
 markers = ["rede: testes que acessam APIs reais (rodar com -m rede)"]
 
 [tool.coverage.run]
-source = ["alertachuva"]
+source = ["toro"]
 omit = ["*/cli.py"]
 
 [tool.coverage.report]

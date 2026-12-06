@@ -2,11 +2,12 @@ from datetime import timedelta
 
 import pytest
 
-from alertachuva.aplicacao import monitorar
-from alertachuva.aplicacao.bot import AGUARDANDO_LOCAL, AGUARDANDO_NOME, AreaAtendida, ProcessadorBot
-from alertachuva.aplicacao.coleta import Panorama, coletar, condicoes_no_ponto
-from alertachuva.apresentacao import mensagens as txt
-from alertachuva.dominio.modelos import (
+from tests.conftest import AGORA, BEIRA_RIO, PRACA_SAO_MATEUS, CanalFalso, acumulados, condicoes, rio
+from toro.aplicacao import monitorar
+from toro.aplicacao.bot import AGUARDANDO_LOCAL, AGUARDANDO_NOME, AreaAtendida, ProcessadorBot
+from toro.aplicacao.coleta import Panorama, coletar, condicoes_no_ponto
+from toro.apresentacao import mensagens as txt
+from toro.dominio.modelos import (
     AmostraRadar,
     Avaliacao,
     CodigoMotivo,
@@ -16,12 +17,11 @@ from alertachuva.dominio.modelos import (
     Local,
     Motivo,
 )
-from alertachuva.dominio.modelos import (
+from toro.dominio.modelos import (
     NivelRisco as N,
 )
-from alertachuva.dominio.politica import EstadoAviso, TipoAviso
-from alertachuva.portas import Instantaneo, MensagemRecebida
-from tests.conftest import AGORA, BEIRA_RIO, PRACA_SAO_MATEUS, CanalFalso, acumulados, condicoes, rio
+from toro.dominio.politica import EstadoAviso, TipoAviso
+from toro.portas import Instantaneo, MensagemRecebida
 
 CENTRO = Coordenada(-21.7612, -43.3496)
 RIO_LINHA = [Coordenada(-21.7440, -43.3700), Coordenada(-21.7450, -43.3500)]  # passa ao lado da Av. Brasil

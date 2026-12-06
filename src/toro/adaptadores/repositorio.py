@@ -148,7 +148,7 @@ def derivar_chave(segredo: str) -> str:
     """
     if len(segredo) < 20:
         raise ErroRepositorio("segredo curto demais para derivar uma chave")
-    bruto = HKDF(algorithm=hashes.SHA256(), length=32, salt=b"alerta-chuva-jf/v1", info=b"dados").derive(segredo.encode())
+    bruto = HKDF(algorithm=hashes.SHA256(), length=32, salt=b"toro-alerta/v1", info=b"dados").derive(segredo.encode())
     return base64.urlsafe_b64encode(bruto).decode()
 
 
@@ -159,7 +159,7 @@ class RepositorioCriptografado:
         try:
             self._fernet = Fernet(chave.encode())
         except ValueError as e:
-            raise ErroRepositorio("chave de criptografia inválida; gere com `alertachuva gerar-chave`") from e
+            raise ErroRepositorio("chave de criptografia inválida; gere com `toro gerar-chave`") from e
         self.caminho = caminho
 
     def carregar(self) -> Instantaneo:

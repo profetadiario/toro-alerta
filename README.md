@@ -1,4 +1,4 @@
-# alerta-chuva-jf
+# Toró Alerta
 
 Bot do Telegram que avisa quando a chuva pode causar alagamento nos lugares que
 cada pessoa cadastra em Juiz de Fora. Usa os **pluviômetros do Cemaden** (25 na
@@ -50,7 +50,7 @@ backtest garante que os 9 eventos reais dariam "perigo".
    ele roda sozinho a cada ~5 minutos.
 4. Mande `/start` para o bot. A resposta chega no próximo ciclo (até ~5–10 min).
 
-Opcional: `DADOS_CHAVE` (gere com `alertachuva gerar-chave`). Sem ela, a chave que
+Opcional: `DADOS_CHAVE` (gere com `toro gerar-chave`). Sem ela, a chave que
 cifra os cadastros é derivada do token do bot; se um dia você trocar o token, os
 cadastros antigos ficam ilegíveis e as pessoas precisam se cadastrar de novo.
 
@@ -67,11 +67,11 @@ ruff check src tests && ruff format --check src tests
 mypy src                     # tipagem estrita
 
 # avaliar um ponto agora, com dados reais, sem bot:
-alertachuva situacao --lat -21.7449 --lon -43.3560 --rio --nome "Av. Brasil"
+toro situacao --lat -21.7449 --lon -43.3560 --rio --nome "Av. Brasil"
 
 # rodar um ciclo sem enviar nada (imprime os avisos):
 cp .env.exemplo .env   # e preencha DADOS_CHAVE
-alertachuva rodar --simular
+toro rodar --simular
 ```
 
 Arquitetura, decisões e como estender: [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md).
