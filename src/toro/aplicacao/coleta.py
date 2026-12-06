@@ -87,13 +87,17 @@ def condicoes_no_ponto(p: Panorama, ponto: Coordenada, perto_do_rio: bool, lim: 
     vizinhas = estacoes_proximas(ponto, p.leituras, p.agora, lim.pluviometro_raio_km, lim.dados_velhos_min)
     chuva = combinar_pior(lt.acumulados for lt in vizinhas if lt.acumulados)
 
-    radar_local = radar_aprox = None
+    radar_local = radar_aprox = previsao = None
     if p.radar is not None:
         try:
             radar_local = p.radar.amostrar(ponto, lim.radar_raio_local_km, lim.radar_dbz_forte)
             radar_aprox = p.radar.amostrar(ponto, lim.radar_raio_aproximacao_km, lim.radar_dbz_forte)
         except Exception as e:
             log.warning("falha ao amostrar radar: %s", e)
+        try:
+            previsao = p.radar.previsao(ponto)
+        except Exception as e:  # estimativa é enfeite: se falhar, o aviso sai sem ela
+            log.warning("falha ao estimar movimento da chuva: %s", e)
 
     rio = None
     if perto_do_rio and p.rios:
@@ -113,4 +117,5 @@ def condicoes_no_ponto(p: Panorama, ponto: Coordenada, perto_do_rio: bool, lim: 
         rio=rio,
         pontos_proximos=pontos,
         areas_risco=areas_no_ponto(ponto, p.areas_risco),
+        previsao=previsao,
     )

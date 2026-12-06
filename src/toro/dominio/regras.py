@@ -103,7 +103,13 @@ def _margem(cond: CondicoesLocais, lim: Limiares, nivel: N) -> list[Motivo]:
         return []
     limite_1h = lim.chuva_1h_perigo_solo_encharcado_mm if encharcado else lim.chuva_1h_perigo_mm
     falta_3h = max(0.0, lim.chuva_3h_perigo_mm - c.mm_3h)
-    return [Motivo(C.MARGEM_PARA_ALAGAR, N.NORMAL, {"mm_72h": c.mm_72h, "limite_1h": limite_1h, "falta_3h": falta_3h})]
+    valores: dict[str, float | str] = {
+        "mm_72h": c.mm_72h,
+        "limite_1h": limite_1h,
+        "falta_3h": falta_3h,
+        "limite_3h": lim.chuva_3h_perigo_mm,
+    }
+    return [Motivo(C.MARGEM_PARA_ALAGAR, N.NORMAL, valores)]
 
 
 def avaliar(local: Local, cond: CondicoesLocais, lim: Limiares) -> Avaliacao:
