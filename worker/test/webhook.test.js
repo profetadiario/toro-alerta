@@ -1,39 +1,13 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import worker, { acordarBot, chatPrivado, derivarSegredo, iguais, validarUpdate } from "../src/index.js";
+import { D1Falso } from "./d1-falso.js";
 
 // Mesmos vetores do teste Python (tests/unit/test_webhook.py): os dois lados
 // precisam derivar exatamente os mesmos segredos.
 const TOKEN = "123456789:AAH-token-de-teste-123";
 const SEGREDO_WEBHOOK = "4d5d5491d17640bd908303dfb7e70e706182861a19dc95338eb82119162e7989";
 const SEGREDO_FILA = "638474bd1deff46795a20260e6d357a2a91b23c398f99eac37349916325e8df0";
-
-/** D1 em memória: entende só as três consultas que o worker usa. */
-class D1Falso {
-  constructor() {
-    this.linhas = new Map();
-  }
-  prepare(sql) {
-    const db = this;
-    let args = [];
-    const stmt = {
-      bind: (...a) => ((args = a), stmt),
-      async run() {
-        if (sql.startsWith("INSERT OR IGNORE")) {
-          if (!db.linhas.has(args[0])) db.linhas.set(args[0], { payload: args[1] });
-        } else if (sql.startsWith("DELETE")) {
-          for (const id of [...db.linhas.keys()]) if (id < args[0]) db.linhas.delete(id);
-        } else throw new Error("SQL inesperado: " + sql);
-        return {};
-      },
-      async all() {
-        const ids = [...db.linhas.keys()].sort((a, b) => a - b).slice(0, args[0]);
-        return { results: ids.map((id) => db.linhas.get(id)) };
-      },
-    };
-    return stmt;
-  }
-}
 
 let env, ctx, chamadas, pendentes;
 const fetchOriginal = globalThis.fetch;
@@ -192,4 +166,11 @@ test("falha ao acordar o bot não derruba o webhook", async () => {
   assert.equal(await acordarBot(env, async () => new Response(null, { status: 403 })), false);
   assert.equal(await acordarBot(env, async () => { throw new Error("rede"); }), false);
   assert.equal(await acordarBot(env, async () => new Response(null, { status: 204 })), true);
+});
+
+test("mensagem anota o disparo para o orçamento do mês", async () => {
+  await chamar(webhook(update(77)));
+  const contagem = JSON.parse(env.DB.vigia.get("contagem"));
+  assert.equal(contagem.n, 1);
+  assert.ok(env.DB.vigia.get("ultimo_disparo"));
 });
