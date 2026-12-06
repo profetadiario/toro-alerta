@@ -26,6 +26,7 @@ class Segredos(BaseSettings):
 class CidadeConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
     nome: str
+    uf: str = Field(pattern=r"^[A-Z]{2}$")
     ibge: int = Field(gt=1_000_000, lt=9_999_999)
     centro_lat: float = Field(ge=-90, le=90)
     centro_lon: float = Field(ge=-180, le=180)

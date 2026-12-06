@@ -65,6 +65,7 @@ class MensagemSaida:
     texto: str  # HTML simples (<b>, <i>) — o adaptador decide como enviar
     botoes: tuple[Botao, ...] = ()
     remover_teclado: bool = False
+    mapa: Coordenada | None = None  # se houver, o canal mostra o ponto no mapa antes do texto
 
 
 class CanalMensagens(Protocol):
@@ -83,6 +84,24 @@ class Conversa:
 
     etapa: str = "ociosa"
     posicao_pendente: Coordenada | None = None
+    descricao_pendente: str | None = None  # endereço achado aguardando confirmação
+
+    def limpar(self) -> None:
+        self.etapa, self.posicao_pendente, self.descricao_pendente = "ociosa", None, None
+
+
+@dataclass(frozen=True)
+class LugarEncontrado:
+    """Resultado de geocodificação: um ponto e como descrevê-lo para a pessoa."""
+
+    posicao: Coordenada
+    descricao: str
+
+
+class Geocodificador(Protocol):
+    """Transforma CEP ou endereço escrito em pontos no mapa (melhor primeiro)."""
+
+    def buscar(self, consulta: str) -> list[LugarEncontrado]: ...
 
 
 @dataclass

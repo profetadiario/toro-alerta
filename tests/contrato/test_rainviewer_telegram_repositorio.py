@@ -215,3 +215,41 @@ def test_configurar_falha_se_telegram_recusar():
     http = HttpFalso({"/setMy": {"ok": False, "description": "Unauthorized"}})
     with pytest.raises(ErroTelegram, match="setMyCommands"):
         CanalTelegram(http, TOKEN_TESTE).configurar((("novo", "x"),), "d", "c")
+
+
+# ---------------- Telegram: mapa ----------------
+
+
+def test_mensagem_com_mapa_envia_pino_antes_do_texto():
+    http = HttpFalso({"sendLocation": {"ok": True, "result": {}}, "sendMessage": {"ok": True, "result": {}}})
+    ponto = Coordenada(-21.76, -43.35)
+    ok = CanalTelegram(http, TOKEN_TESTE).enviar(MensagemSaida("42", "É aí?", (Botao("✅ É aí"),), mapa=ponto))
+    assert ok
+    metodos = [url.rsplit("/", 1)[1] for _, url, _ in http.chamadas]
+    assert metodos == ["sendLocation", "sendMessage"]
+    assert http.chamadas[0][2] == {"chat_id": "42", "latitude": -21.76, "longitude": -43.35}
+    assert http.chamadas[1][2]["reply_markup"]["keyboard"] == [[{"text": "✅ É aí", "request_location": False}]]
+
+
+@pytest.mark.parametrize("falha", [{"ok": False, "description": "Bad Request"}, RuntimeError("rede")])
+def test_falha_no_mapa_nao_impede_o_texto(falha):
+    http = HttpFalso({"sendLocation": falha, "sendMessage": {"ok": True, "result": {}}})
+    assert CanalTelegram(http, TOKEN_TESTE).enviar(MensagemSaida("42", "oi", mapa=Coordenada(-21.76, -43.35)))
+    assert http.chamadas[-1][1].endswith("sendMessage")
+
+
+# ---------------- Repositório: endereço pendente ----------------
+
+
+def test_conversa_com_endereco_pendente_sobrevive_ao_salvar(tmp_path):
+    chave = Fernet.generate_key().decode()
+    repo = RepositorioCriptografado(tmp_path / "e.enc", chave)
+    conversa = Conversa("confirmando_local", Coordenada(-21.76, -43.35), "Rua Halfeld, Centro")
+    repo.salvar(Instantaneo(conversas={"telegram:42": conversa}))
+    assert repo.carregar().conversas["telegram:42"] == conversa
+
+
+def test_estado_antigo_sem_descricao_pendente_continua_legivel():
+    antigo = {"versao": 1, "conversas": {"telegram:42": {"etapa": "aguardando_nome", "posicao_pendente": {"lat": -21.7, "lon": -43.3}}}}
+    conversa = desserializar(json.dumps(antigo).encode()).conversas["telegram:42"]
+    assert conversa.descricao_pendente is None and conversa.etapa == "aguardando_nome"

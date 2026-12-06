@@ -212,3 +212,51 @@ def test_configurar_bot_pela_cli(monkeypatch):
 def test_configurar_bot_sem_token_falha(monkeypatch):
     monkeypatch.delenv("TELEGRAM_TOKEN", raising=False)
     assert cli.main(["configurar-bot"]) == 1
+
+
+def test_cadastro_por_cep_de_ponta_a_ponta_pela_cli(tmp_path, monkeypatch):
+    """Integração: Telegram (falso) -> bot -> ViaCEP/Nominatim (respostas reais) -> estado criptografado."""
+    from tests.conftest import FIXTURES
+    from tests.contrato.test_cemaden import http_cemaden
+    from toro.adaptadores import repositorio as repo_mod
+
+    shutil.copytree(CONFIG, tmp_path / "config")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(cli, "RAIZ", tmp_path)
+    chave = Fernet.generate_key().decode()
+    monkeypatch.setenv("DADOS_CHAVE", chave)
+    monkeypatch.setenv("TELEGRAM_TOKEN", "123456789:AAH-token-de-teste-123")
+
+    def update(uid, texto):  # type: ignore[no-untyped-def]
+        return {
+            "update_id": uid,
+            "message": {
+                "message_id": uid,
+                "date": 1765000000,
+                "chat": {"id": 42, "type": "private"},
+                "from": {"id": 42, "is_bot": False, "first_name": "Ana"},
+                "text": texto,
+            },
+        }
+
+    falso = http_cemaden(
+        **{
+            "getUpdates": {"ok": True, "result": [update(1, "/novo 36015-000"), update(2, "✅ É aí"), update(3, "Escola")]},
+            "sendMessage": {"ok": True, "result": {}},
+            "sendLocation": {"ok": True, "result": {}},
+            "viacep": json.loads((FIXTURES / "viacep_centro.json").read_text()),
+            "nominatim": json.loads((FIXTURES / "nominatim_santo_antonio.json").read_text()),
+            "weather-maps.json": json.loads((FIXTURES / "rainviewer_meta.json").read_text()),
+            ".png": (FIXTURES / "rainviewer_tile_48_71.png").read_bytes(),
+        }
+    )
+    monkeypatch.setattr(cli, "ClienteHttpUrllib", lambda: falso)
+    assert cli.main(["rodar"]) == 0
+
+    metodos = [c[1].rsplit("/", 1)[1] for c in falso.chamadas if c[0] == "POST"]
+    assert metodos[:4] == ["sendLocation", "sendMessage", "sendMessage", "sendMessage"]
+    dados = repo_mod.RepositorioCriptografado(tmp_path / "dados" / "estado.enc", chave).carregar()
+    local = dados.inscritos["telegram:42"].locais[0]
+    assert local.rotulo == "Escola"
+    assert local.posicao.lat == pytest.approx(-21.7561, abs=1e-3)
+    assert dados.cursores["telegram"] == 3

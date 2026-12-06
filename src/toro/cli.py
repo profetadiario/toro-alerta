@@ -19,6 +19,7 @@ from cryptography.fernet import Fernet
 
 from .adaptadores.cemaden import NivelRioCemaden, PluviometrosCemaden
 from .adaptadores.diversos import CanalConsole, PublicadorArquivo, RelogioSistema
+from .adaptadores.geocodificacao import GeocodificadorBrasil, caixa_em_volta
 from .adaptadores.http import ClienteHttpUrllib
 from .adaptadores.rainviewer import RadarRainViewer
 from .adaptadores.repositorio import RepositorioCriptografado, derivar_chave
@@ -72,6 +73,7 @@ def cmd_rodar(args: argparse.Namespace) -> int:
             cfg.rio,
             cfg.limiares.rio_distancia_max_km,
             avaliar_locais,
+            GeocodificadorBrasil(http, cfg.cidade.nome, cfg.cidade.uf, caixa_em_volta(cfg.cidade.centro, cfg.cidade.raio_atendido_km)),
         )
         try:
             n = bot.processar(dados)

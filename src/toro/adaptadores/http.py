@@ -10,7 +10,7 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
-USER_AGENT = "toro-alerta/1.0 (+https://github.com/; monitor pessoal de alagamento)"
+USER_AGENT = "toro-alerta/1.0 (+https://github.com/profetadiario/toro-alerta)"
 
 
 _SEGREDOS_NA_URL = re.compile(r"(/bot)\d+:[A-Za-z0-9_-]+|((?:token|key|api_key)=)[^&\s]+", re.IGNORECASE)
