@@ -155,6 +155,29 @@ sequenceDiagram
 - Se o worker cair, as mensagens ficam no Telegram (ele reenvia) ou no D1; se o
   dispatch falhar, o `monitor` agendado drena a fila no próximo ciclo.
 
+## Áreas de risco (base geológica e hidrológica)
+
+Base separada por frente em `config/areas_risco/`, uma feição GeoJSON por linha
+(diffs legíveis quando a Defesa Civil atualizar o mapa):
+
+| Arquivo | Frente | Fonte |
+|---|---|---|
+| `geologico.geojson` | deslizamento, escorregamento, queda de blocos | camadas geológicas do My Maps abaixo (jan/2026); reserva: SISURB da PJF, camada `SISURB_dcivil/Risco_Geológico_2025_08` (ago/2025) |
+| `hidrologico.geojson` | inundação, alagamento | My Maps da Defesa Civil "Mapeamento de Áreas de Risco Geológico e Hidrológico - Juiz de Fora/MG" (KML) |
+
+Cada área tem `id`, `frente`, `grau` (R1 baixo a R4 muito alto), `processo`,
+`bairro`, `regiao`, `setor`, `populacao`, `fonte` e um `MultiPolygon` em WGS84.
+
+- **Carga**: workflow `areas-risco` (manual, ou ao mudar a ferramenta) roda
+  `ferramentas/baixar_areas_risco.py`. Fora do `main`, faz commit da base no
+  próprio branch; no `main`, só publica o artefato (a atualização entra por PR).
+- **Conversão**: `adaptadores/areas_risco.py` (SISURB GeoJSON e KML → feição normalizada).
+- **Leitura**: `Configuracao.areas_risco` carrega sob demanda e valida; a regra
+  pura `dominio/areas_risco.areas_no_ponto()` diz em quais áreas um local cai,
+  da mais grave para a menos grave.
+- **Ainda não entra nos alertas**: o próximo passo é marcar cada local com as
+  áreas em que cai e criar o aviso de deslizamento (chuva acumulada × grau R3/R4).
+
 ## Decisões e trocas
 
 - **Polling como base, webhook opcional**: o Telegram é lido a cada ciclo do GitHub Actions
