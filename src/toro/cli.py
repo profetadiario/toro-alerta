@@ -14,6 +14,7 @@ import logging
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from cryptography.fernet import Fernet
 
@@ -21,12 +22,15 @@ from .adaptadores.cemaden import NivelRioCemaden, PluviometrosCemaden
 from .adaptadores.diversos import CanalConsole, PublicadorArquivo, RelogioSistema
 from .adaptadores.geocodificacao import GeocodificadorBrasil, caixa_em_volta
 from .adaptadores.http import ClienteHttpUrllib
+from .adaptadores.openmeteo import PrevisaoOpenMeteo
+from .adaptadores.osrm import RoteadorOsrm, rota_em_linha_reta
 from .adaptadores.rainviewer import RadarRainViewer
 from .adaptadores.repositorio import RepositorioCriptografado, derivar_chave
 from .adaptadores.telegram import CanalTelegram, base_da_fila, publicar_relato_vigia
 from .aplicacao import monitorar
 from .aplicacao.bot import AreaAtendida, ProcessadorBot
 from .aplicacao.coleta import Panorama, coletar
+from .aplicacao.trajetos import ConsultorTrajetos
 from .aplicacao.vigia import montar_relato
 from .apresentacao import mensagens as txt
 from .config import Configuracao, Segredos
@@ -35,6 +39,7 @@ from .portas import CanalMensagens
 
 log = logging.getLogger("toro")
 RAIZ = Path.cwd()
+FUSO = ZoneInfo("America/Sao_Paulo")
 
 
 def _panorama(cfg: Configuracao, http: ClienteHttpUrllib) -> Panorama:
@@ -92,6 +97,17 @@ def cmd_rodar(args: argparse.Namespace) -> int:
             cfg.limiares.rio_distancia_max_km,
             avaliar_locais,
             GeocodificadorBrasil(http, cfg.cidade.nome, cfg.cidade.uf, caixa_em_volta(cfg.cidade.centro, cfg.cidade.raio_atendido_km)),
+            roteador=RoteadorOsrm(http),
+            consultor=ConsultorTrajetos(
+                PrevisaoOpenMeteo(http),
+                RelogioSistema(),
+                FUSO,
+                avaliar_locais,
+                cfg.pontos,
+                cfg.rio,
+                cfg.limiares.rio_distancia_max_km,
+            ),
+            rota_reserva=rota_em_linha_reta,
         )
         try:
             n = bot.processar(dados)

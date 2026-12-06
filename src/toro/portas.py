@@ -9,11 +9,12 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, time
 from typing import Any, Protocol
 
 from .dominio.modelos import AmostraRadar, Coordenada, Estacao, EstacaoNivelRio, Inscrito
 from .dominio.politica import EstadoAviso
+from .dominio.trajetos import HoraPrevista, RotaEncontrada
 
 
 class Relogio(Protocol):
@@ -85,9 +86,20 @@ class Conversa:
     etapa: str = "ociosa"
     posicao_pendente: Coordenada | None = None
     descricao_pendente: str | None = None  # endereço achado aguardando confirmação
+    # rascunho do trajeto em cadastro
+    origem: Coordenada | None = None
+    destino: Coordenada | None = None
+    texto_destino: str | None = None  # "/trajeto A até B": B fica guardado enquanto A é confirmado
+    ida_e_volta: bool = False
+    hora_ida: time | None = None
+    hora_volta: time | None = None
 
     def limpar(self) -> None:
         self.etapa, self.posicao_pendente, self.descricao_pendente = "ociosa", None, None
+        self.origem = self.destino = None
+        self.texto_destino = None
+        self.ida_e_volta = False
+        self.hora_ida = self.hora_volta = None
 
 
 @dataclass(frozen=True)
@@ -96,6 +108,18 @@ class LugarEncontrado:
 
     posicao: Coordenada
     descricao: str
+
+
+class Roteador(Protocol):
+    """Caminho entre dois pontos pelas ruas (de carro)."""
+
+    def rota(self, origem: Coordenada, destino: Coordenada) -> RotaEncontrada: ...
+
+
+class FontePrevisao(Protocol):
+    """Previsão de chuva por hora; devolve uma série para cada ponto pedido, na mesma ordem."""
+
+    def chuva_por_hora(self, pontos: Sequence[Coordenada]) -> list[list[HoraPrevista]]: ...
 
 
 class Geocodificador(Protocol):
@@ -134,6 +158,7 @@ __all__: Sequence[str] = [
     "Conversa",
     "FonteNivelRio",
     "FontePluviometros",
+    "FontePrevisao",
     "FonteRadar",
     "Instantaneo",
     "MensagemRecebida",
@@ -141,5 +166,6 @@ __all__: Sequence[str] = [
     "PublicadorStatus",
     "Relogio",
     "Repositorio",
+    "Roteador",
     "chave_aviso",
 ]
