@@ -1,0 +1,20 @@
+{
+  "_comentario": "Derivados de 9 temporais com alagamento em Juiz de Fora (2022-2026) e da estacao A518 do INMET (2007-2026). Ver docs/ARQUITETURA.md.",
+  "chuva_1h_alerta_mm": 15,
+  "chuva_1h_perigo_mm": 25,
+  "chuva_3h_perigo_mm": 35,
+  "solo_encharcado_72h_mm": 70,
+  "chuva_1h_perigo_solo_encharcado_mm": 15,
+  "rio_7d_atencao_mm": 100,
+  "rio_7d_alerta_mm": 150,
+  "rio_7d_perigo_mm": 190,
+  "radar_dbz_forte": 45,
+  "radar_dbz_moderada": 35,
+  "radar_raio_local_km": 5,
+  "radar_raio_aproximacao_km": 25,
+  "pluviometro_raio_km": 4,
+  "pontos_alagamento_raio_km": 1.0,
+  "rio_distancia_max_km": 0.5,
+  "dados_velhos_min": 90,
+  "repetir_alerta_apos_h": 3
+}

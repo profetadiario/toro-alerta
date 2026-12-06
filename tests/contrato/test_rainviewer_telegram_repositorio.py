@@ -1,0 +1,175 @@
+import json
+from datetime import UTC
+
+import pytest
+from cryptography.fernet import Fernet
+from pydantic import ValidationError
+
+from alertachuva.adaptadores.rainviewer import (
+    MetaDTO,
+    RadarRainViewer,
+    carregar_paleta,
+    coordenada_do_pixel,
+    pixel_global,
+)
+from alertachuva.adaptadores.repositorio import (
+    ErroRepositorio,
+    RepositorioCriptografado,
+    RepositorioMemoria,
+    desserializar,
+)
+from alertachuva.adaptadores.telegram import CanalTelegram, escapar
+from alertachuva.dominio.modelos import Coordenada, Inscrito, Local, NivelRisco
+from alertachuva.dominio.politica import EstadoAviso
+from alertachuva.dominio.radar import dbz_para_mm_h
+from alertachuva.portas import Botao, Conversa, Instantaneo, MensagemSaida
+from tests.conftest import AGORA, BEIRA_RIO, CONFIG, FIXTURES, PRACA_SAO_MATEUS, HttpFalso
+
+# ---------------- RainViewer ----------------
+
+
+def radar() -> RadarRainViewer:
+    meta = json.loads((FIXTURES / "rainviewer_meta.json").read_text())
+    tile = (FIXTURES / "rainviewer_tile_48_71.png").read_bytes()
+    return RadarRainViewer(HttpFalso({"weather-maps.json": meta, ".png": tile}), CONFIG / "rainviewer_cores.csv")
+
+
+def test_paleta_oficial_carrega_e_mapeia_dbz():
+    paleta = carregar_paleta(CONFIG / "rainviewer_cores.csv")
+    assert len(paleta) > 50
+    assert min(paleta.values()) >= -32 and max(paleta.values()) <= 95
+
+
+def test_amostra_radar_com_tile_real():
+    r = radar()
+    assert r.horario is not None and r.horario.tzinfo is UTC
+    a = r.amostrar(Coordenada(-21.76, -43.35), raio_km=10, dbz_forte=45)
+    assert a.dbz_max is None or -32 <= a.dbz_max <= 95
+    assert a.km_ate_nucleo_forte is None or a.km_ate_nucleo_forte <= 10
+
+
+def test_projecao_ida_e_volta():
+    px, py = pixel_global(PRACA_SAO_MATEUS)
+    volta = coordenada_do_pixel(px, py)
+    assert volta.distancia_km(PRACA_SAO_MATEUS) < 0.01
+
+
+def test_meta_com_caminho_suspeito_e_rejeitada():
+    with pytest.raises(ValidationError):
+        MetaDTO.model_validate({"host": "https://x.com", "radar": {"past": [{"time": 1796559600, "path": "/../etc"}]}})
+
+
+@pytest.mark.parametrize(("dbz", "mm_h"), [(45, 23.7), (50, 48.6), (35, 5.6)])
+def test_conversao_marshall_palmer(dbz, mm_h):
+    assert dbz_para_mm_h(dbz) == pytest.approx(mm_h, abs=0.2)
+
+
+# ---------------- Telegram ----------------
+
+
+def update(uid, texto=None, loc=None, tipo="private", bot=False):  # type: ignore[no-untyped-def]
+    msg = {"message_id": uid, "chat": {"id": 42, "type": tipo}, "from": {"id": 42, "is_bot": bot, "first_name": "Ana"}}
+    if texto is not None:
+        msg["text"] = texto
+    if loc is not None:
+        msg["location"] = {"latitude": loc[0], "longitude": loc[1]}
+    return {"update_id": uid, "message": msg}
+
+
+def canal(resultado, ok=True):  # type: ignore[no-untyped-def]
+    http = HttpFalso({"getUpdates": {"ok": ok, "result": resultado}, "sendMessage": {"ok": True, "result": {}}})
+    return CanalTelegram(http, "123:abc"), http
+
+
+def test_token_invalido():
+    with pytest.raises(ValueError):
+        CanalTelegram(HttpFalso(), "")
+
+
+def test_recebe_texto_e_localizacao():
+    c, http = canal([update(1, "/start"), update(2, loc=(-21.77, -43.35))])
+    msgs = c.receber(10)
+    assert http.chamadas[0][2]["offset"] == 10
+    assert msgs[0].texto == "/start" and msgs[0].chat_id == "42" and msgs[0].nome == "Ana"
+    assert msgs[1].localizacao == Coordenada(-21.77, -43.35)
+
+
+def test_ignora_grupo_bot_e_update_invalido_mas_avanca_cursor():
+    c, _ = canal([update(5, "oi", tipo="group"), update(6, "oi", bot=True), {"update_id": 7, "message": {"x": 1}}, update(8, loc=(200, 0))])
+    msgs = c.receber(None)
+    assert [m.id_atualizacao for m in msgs] == [5, 6, 7, 8]
+    assert all(m.chat_id == "" for m in msgs)
+
+
+def test_resposta_de_erro_do_telegram():
+    c, _ = canal([], ok=False)
+    with pytest.raises(RuntimeError):
+        c.receber(None)
+
+
+def test_envio_monta_teclado_de_localizacao_e_html():
+    c, http = canal([])
+    assert c.enviar(MensagemSaida("42", "<b>oi</b>", (Botao("📍", True),)))
+    corpo = http.chamadas[-1][2]
+    assert corpo["parse_mode"] == "HTML"
+    assert corpo["reply_markup"]["keyboard"][0][0] == {"text": "📍", "request_location": True}
+    c.enviar(MensagemSaida("42", "x", remover_teclado=True))
+    assert http.chamadas[-1][2]["reply_markup"] == {"remove_keyboard": True}
+
+
+def test_falha_de_envio_nao_explode():
+    c = CanalTelegram(HttpFalso({"sendMessage": RuntimeError("rede caiu")}), "123:abc")
+    assert c.enviar(MensagemSaida("42", "x")) is False
+
+
+def test_escapar_html():
+    assert escapar("<b>Tom & Jerry</b>") == "&lt;b&gt;Tom &amp; Jerry&lt;/b&gt;"
+
+
+# ---------------- Repositório ----------------
+
+
+def instantaneo() -> Instantaneo:
+    locais = (Local("casa", "Casa", PRACA_SAO_MATEUS, False), Local("trabalho", "Trabalho", BEIRA_RIO, True))
+    i = Inscrito("telegram:42", "telegram", "42", "Ana", locais)
+    return Instantaneo(
+        inscritos={i.id: i},
+        conversas={i.id: Conversa("aguardando_nome", PRACA_SAO_MATEUS)},
+        avisos={"telegram:42|casa": EstadoAviso(NivelRisco.ALERTA, AGORA)},
+        cursores={"telegram": 99},
+    )
+
+
+def test_ida_e_volta_criptografada(tmp_path):
+    chave = Fernet.generate_key().decode()
+    repo = RepositorioCriptografado(tmp_path / "d" / "estado.enc", chave)
+    assert repo.carregar() == Instantaneo()
+    repo.salvar(instantaneo())
+    bruto = (tmp_path / "d" / "estado.enc").read_bytes()
+    assert b"Ana" not in bruto and b"-21.77" not in bruto  # nada legível em disco
+    assert repo.carregar() == instantaneo()
+
+
+def test_chave_errada_ausente_ou_invalida(tmp_path):
+    caminho = tmp_path / "estado.enc"
+    RepositorioCriptografado(caminho, Fernet.generate_key().decode()).salvar(instantaneo())
+    with pytest.raises(ErroRepositorio):
+        RepositorioCriptografado(caminho, Fernet.generate_key().decode()).carregar()
+    with pytest.raises(ErroRepositorio):
+        RepositorioCriptografado(caminho, "")
+    with pytest.raises(ErroRepositorio):
+        RepositorioCriptografado(caminho, "curta")
+
+
+def test_esquema_rejeita_campos_extras_e_versao_futura():
+    with pytest.raises(ValidationError):
+        desserializar(b'{"versao":1,"hacker":true}')
+    with pytest.raises(ValueError):
+        desserializar(b'{"versao":2}')
+
+
+def test_repositorio_memoria_isola_copias():
+    repo = RepositorioMemoria(instantaneo())
+    d = repo.carregar()
+    d.cursores["telegram"] = 1
+    assert repo.carregar().cursores["telegram"] == 99

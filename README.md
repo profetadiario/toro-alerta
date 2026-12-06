@@ -1,0 +1,94 @@
+# alerta-chuva-jf
+
+Bot do Telegram que avisa quando a chuva pode causar alagamento nos lugares que
+cada pessoa cadastra em Juiz de Fora. Usa os **pluviômetros do Cemaden** (25 na
+cidade), o **nível do Rio Paraibuna** e o **radar** (RainViewer). Roda de graça no
+GitHub Actions, sem servidor.
+
+> Uso pessoal/familiar. Os endpoints do Cemaden usados são os do mapa interativo
+> (não há API oficial documentada) e o radar da RainViewer é liberado só para uso
+> pessoal ou educacional. Para distribuir publicamente, veja "Como estender" em
+> `docs/ARQUITETURA.md`.
+
+## Como a pessoa usa
+
+1. Abre o bot no Telegram e manda `/start`.
+2. Toca em **📍 Enviar localização** (ou escolhe um ponto no mapa).
+3. Dá um nome: "casa", "trabalho"...
+4. Recebe avisos 🟡 atenção, 🟠 alerta e 🔴 perigo, com o porquê:
+
+```
+🟠 Trabalho: ALERTA
+• Paraibuna em 2,20 m, acima da cota de atenção (1,66 m)
+• já choveram 31 mm em 3 dias; 25 mm em 1 hora ou mais 28 mm nas próximas 3 horas já costumam alagar
+• pontos que já alagaram perto: R. Sen. Feliciano Pena × Av. Brasil, Mergulhão
+```
+
+Comandos: `/novo` `/locais` `/status` `/remover N` `/parar` `/voltar` `/ajuda`.
+
+## Regras de risco (resumo)
+
+| Sinal | Atenção 🟡 | Alerta 🟠 | Perigo 🔴 |
+|---|---|---|---|
+| Chuva em 1 h (pluviômetro) | | ≥ 15 mm | ≥ 25 mm (ou ≥ 15 mm com solo encharcado) |
+| Chuva em 3 h | | | ≥ 35 mm |
+| Solo (72 h) | ≥ 70 mm | | |
+| Radar | moderada a ≤ 25 km | núcleo forte (≥ 45 dBZ) a ≤ 25 km | forte sobre o local |
+| Rio, só para locais a ≤ 500 m dele | 7 dias ≥ 100 mm | 7 dias ≥ 150 mm · nível ≥ cota de atenção | 7 dias ≥ 190 mm · nível ≥ cota de alerta |
+
+Os limiares vêm de 9 temporais com alagamento (2022–2026) e de 19 anos da estação
+A518 do INMET. Estão em `config/limiares.json` e podem ser ajustados. O teste de
+backtest garante que os 9 eventos reais dariam "perigo".
+
+## Instalação (uns 5 minutos)
+
+1. **Crie o bot**: no Telegram, fale com o **@BotFather**, mande `/newbot`, escolha
+   um nome e um usuário terminado em `bot`, e copie o token.
+2. **Cadastre o token** no repositório: *Settings → Secrets and variables → Actions
+   → New repository secret*, com nome `TELEGRAM_TOKEN` e o token como valor.
+3. **Rode uma vez à mão**: aba *Actions → monitor → Run workflow*. Daí em diante
+   ele roda sozinho a cada ~5 minutos.
+4. Mande `/start` para o bot. A resposta chega no próximo ciclo (até ~5–10 min).
+
+Opcional: `DADOS_CHAVE` (gere com `alertachuva gerar-chave`). Sem ela, a chave que
+cifra os cadastros é derivada do token do bot; se um dia você trocar o token, os
+cadastros antigos ficam ilegíveis e as pessoas precisam se cadastrar de novo.
+
+O repositório pode ser público: os cadastros (localizações e chat_id) ficam
+criptografados no branch `dados`, e os logs nunca mostram o token. Em
+repositório privado, o plano grátis do Actions não cobre um ciclo a cada 5 min.
+
+## Desenvolvimento
+
+```bash
+pip install -e ".[dev]"
+pytest --cov                 # testes + cobertura (mínimo 85%)
+ruff check src tests && ruff format --check src tests
+mypy src                     # tipagem estrita
+
+# avaliar um ponto agora, com dados reais, sem bot:
+alertachuva situacao --lat -21.7449 --lon -43.3560 --rio --nome "Av. Brasil"
+
+# rodar um ciclo sem enviar nada (imprime os avisos):
+cp .env.exemplo .env   # e preencha DADOS_CHAVE
+alertachuva rodar --simular
+```
+
+Arquitetura, decisões e como estender: [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md).
+
+## Limitações conhecidas
+
+- **Respostas com atraso**: o bot responde no próximo ciclo (o GitHub agenda no
+  mínimo a cada 5 min e às vezes atrasa).
+- **Nível do rio**: calculado como `offset − leitura do sensor`. É a convenção que
+  fica coerente com as cotas em todas as estações do Cemaden, mas ainda não foi
+  confirmada oficialmente.
+- **Radar**: no zoom 7, cada pixel cobre por volta de 1 km. Serve para ver o
+  temporal chegando, não para acertar a rua.
+- **Pontos de alagamento**: vêm de reportagens, não de uma base oficial, e a
+  lista não é completa.
+- **Inatividade**: o GitHub desativa workflows agendados de repositórios públicos
+  depois de 60 dias sem atividade no repositório. Se acontecer, o GitHub avisa por
+  e-mail e basta reativar na aba Actions.
+
+Dados: Cemaden/MCTI · RainViewer · OpenStreetMap (ODbL).

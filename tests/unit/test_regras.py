@@ -1,0 +1,128 @@
+import pytest
+
+from alertachuva.dominio.modelos import AmostraRadar, PontoAlagamento
+from alertachuva.dominio.modelos import CodigoMotivo as C
+from alertachuva.dominio.modelos import NivelRisco as N
+from alertachuva.dominio.regras import avaliar
+from tests.conftest import BEIRA_RIO, acumulados, condicoes, local, rio
+
+
+def codigos(av):  # type: ignore[no-untyped-def]
+    return [m.codigo for m in av.motivos]
+
+
+def test_sem_dado_nenhum_e_normal(lim):
+    av = avaliar(local(), condicoes(), lim)
+    assert av.nivel is N.NORMAL
+    assert av.motivos == ()
+
+
+@pytest.mark.parametrize(
+    ("chuva", "esperado", "codigo"),
+    [
+        (acumulados(mm_1h=25), N.PERIGO, C.CHUVA_1H_PERIGO),
+        (acumulados(mm_1h=10, mm_3h=35), N.PERIGO, C.CHUVA_3H_PERIGO),
+        (acumulados(mm_1h=15, mm_72h=70), N.PERIGO, C.CHUVA_1H_SOLO_ENCHARCADO),
+        (acumulados(mm_1h=15), N.ALERTA, C.CHUVA_1H_ALERTA),
+        (acumulados(mm_72h=70), N.ATENCAO, C.SOLO_ENCHARCADO),
+        (acumulados(mm_1h=14.9, mm_3h=34.9, mm_72h=69.9), N.NORMAL, None),
+    ],
+)
+def test_limiares_de_chuva(lim, chuva, esperado, codigo):
+    av = avaliar(local(), condicoes(chuva), lim)
+    assert av.nivel is esperado
+    if codigo:
+        assert codigo in codigos(av)
+
+
+@pytest.mark.parametrize(
+    ("data", "mm_1h", "mm_3h", "mm_72h_antes"),
+    [
+        # Os 9 temporais com alagamento noticiado (pico na estação A518 do INMET).
+        ("2022-12-17", 39.6, 44.2, 3.4),
+        ("2025-01-05", 28.0, 38.2, 70.0),
+        ("2025-12-15", 55.2, 56.8, 22.2),
+        ("2026-01-13", 23.4, 35.0, 18.4),
+        ("2026-02-03", 45.4, 50.6, 24.2),
+        ("2026-02-09", 35.8, 36.8, 130.6),
+        ("2026-02-22", 37.4, 84.6, 64.0),
+        ("2026-02-23", 31.6, 62.6, 129.4),
+        ("2026-02-25", 65.8, 107.0, 203.6),
+    ],
+)
+def test_backtest_todos_os_alagamentos_historicos_dariam_perigo(lim, data, mm_1h, mm_3h, mm_72h_antes):
+    chuva = acumulados(mm_1h=mm_1h, mm_3h=mm_3h, mm_72h=mm_72h_antes + mm_3h)
+    assert avaliar(local(), condicoes(chuva), lim).nivel is N.PERIGO, data
+
+
+@pytest.mark.parametrize(
+    ("mm_7d", "esperado", "codigo"),
+    [(190, N.PERIGO, C.RIO_7D_PERIGO), (150, N.ALERTA, C.RIO_7D_ALERTA), (100, N.ATENCAO, C.RIO_7D_ATENCAO)],
+)
+def test_chuva_da_semana_so_pesa_perto_do_rio(lim, mm_7d, esperado, codigo):
+    chuva = acumulados(mm_7d=mm_7d)
+    perto = avaliar(local(perto_do_rio=True), condicoes(chuva), lim)
+    longe = avaliar(local(perto_do_rio=False), condicoes(chuva), lim)
+    assert perto.nivel is esperado and codigo in codigos(perto)
+    assert codigo not in codigos(longe)
+
+
+def test_radar_forte_no_local_e_perigo(lim):
+    av = avaliar(local(), condicoes(radar_local=AmostraRadar(48, 0.5)), lim)
+    assert av.nivel is N.PERIGO and C.RADAR_FORTE_NO_LOCAL in codigos(av)
+
+
+def test_nucleo_forte_se_aproximando_e_alerta(lim):
+    av = avaliar(local(), condicoes(radar_local=AmostraRadar(20, None), radar_aprox=AmostraRadar(50, 12.0)), lim)
+    assert av.nivel is N.ALERTA
+    assert av.motivos[0].valores["km"] == 12.0
+
+
+def test_chuva_moderada_proxima_e_atencao(lim):
+    av = avaliar(local(), condicoes(radar_aprox=AmostraRadar(38, None)), lim)
+    assert av.nivel is N.ATENCAO and C.RADAR_MODERADO_PROXIMO in codigos(av)
+
+
+@pytest.mark.parametrize(
+    ("nivel", "esperado", "codigo"),
+    [(2.80, N.PERIGO, C.RIO_TRANSBORDAMENTO), (2.22, N.PERIGO, C.RIO_ALERTA), (1.70, N.ALERTA, C.RIO_ATENCAO)],
+)
+def test_cotas_do_rio(lim, nivel, esperado, codigo):
+    av = avaliar(local(perto_do_rio=True), condicoes(rio=rio(nivel)), lim)
+    assert av.nivel is esperado and codigo in codigos(av)
+
+
+def test_nivel_do_rio_ignorado_longe_do_rio_ou_sem_leitura(lim):
+    assert avaliar(local(perto_do_rio=False), condicoes(rio=rio(3.0)), lim).nivel is N.NORMAL
+    assert avaliar(local(perto_do_rio=True), condicoes(rio=rio(None)), lim).nivel is N.NORMAL
+
+
+def test_margem_explica_quanto_falta(lim):
+    av = avaliar(local(), condicoes(acumulados(mm_3h=10, mm_72h=50)), lim)
+    margem = next(m for m in av.motivos if m.codigo is C.MARGEM_PARA_ALAGAR)
+    assert margem.valores == {"mm_72h": 50, "limite_1h": 25, "falta_3h": 25}
+
+
+def test_margem_com_solo_encharcado_usa_limite_menor(lim):
+    av = avaliar(local(), condicoes(acumulados(mm_72h=80)), lim)
+    margem = next(m for m in av.motivos if m.codigo is C.MARGEM_PARA_ALAGAR)
+    assert margem.valores["limite_1h"] == lim.chuva_1h_perigo_solo_encharcado_mm
+
+
+def test_sem_margem_quando_ja_e_perigo_ou_seco(lim):
+    assert C.MARGEM_PARA_ALAGAR not in codigos(avaliar(local(), condicoes(acumulados(mm_1h=30)), lim))
+    assert C.MARGEM_PARA_ALAGAR not in codigos(avaliar(local(), condicoes(acumulados(mm_72h=5)), lim))
+
+
+def test_pontos_proximos_so_aparecem_a_partir_de_alerta(lim):
+    p = (PontoAlagamento("m", "Mergulhão", "Centro", BEIRA_RIO, ("2026-02-03",)),)
+    alerta = avaliar(local(), condicoes(acumulados(mm_1h=16), pontos=p), lim)
+    atencao = avaliar(local(), condicoes(acumulados(mm_72h=70), pontos=p), lim)
+    assert C.PONTOS_PROXIMOS in codigos(alerta)
+    assert C.PONTOS_PROXIMOS not in codigos(atencao)
+
+
+def test_motivos_ordenados_do_mais_grave(lim):
+    av = avaliar(local(perto_do_rio=True), condicoes(acumulados(mm_1h=26, mm_72h=80, mm_7d=120)), lim)
+    niveis = [m.nivel for m in av.motivos]
+    assert niveis == sorted(niveis, reverse=True)
