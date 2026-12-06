@@ -38,7 +38,7 @@ def test_limiares_de_chuva(lim, chuva, esperado, codigo):
 @pytest.mark.parametrize(
     ("data", "mm_1h", "mm_3h", "mm_72h_antes"),
     [
-        # Os 9 temporais com alagamento noticiado (pico na estação A518 do INMET).
+        # Os temporais com alagamento noticiado (pico na estação A518 do INMET).
         ("2022-12-17", 39.6, 44.2, 3.4),
         ("2025-01-05", 28.0, 38.2, 70.0),
         ("2025-12-15", 55.2, 56.8, 22.2),
@@ -48,6 +48,14 @@ def test_limiares_de_chuva(lim, chuva, esperado, codigo):
         ("2026-02-22", 37.4, 84.6, 64.0),
         ("2026-02-23", 31.6, 62.6, 129.4),
         ("2026-02-25", 65.8, 107.0, 203.6),
+        # Novembro/2026: números da imprensa (pluviômetro do bairro ou Defesa
+        # Civil), não da A518. Sem dado de 3 h, usa o de 1 h; sem dado dos dias
+        # anteriores, 0 (pior caso). 22/11 fica de fora: só há 57,9 mm em 6 h.
+        ("2026-11-05", 76.0, 76.0, 0.0),
+        ("2026-11-16", 27.8, 37.1, 0.0),
+        ("2026-11-20", 31.0, 31.0, 0.0),
+        ("2026-11-23", 58.0, 58.0, 0.0),
+        ("2026-11-29", 70.0, 117.0, 0.0),
     ],
 )
 def test_backtest_todos_os_alagamentos_historicos_dariam_perigo(lim, data, mm_1h, mm_3h, mm_72h_antes):
