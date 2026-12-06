@@ -1,0 +1,367 @@
+[
+ {
+  "id": "feliciano",
+  "nome": "R. Sen. Feliciano Pena × Av. Brasil",
+  "bairro": "Mariano Procópio / Manoel Honório",
+  "lat": -21.7446,
+  "lon": -43.36129,
+  "datas": [
+   "2026-02-09",
+   "2026-02-22",
+   "2026-02-23"
+  ],
+  "causa": "Córrego Democrata + represamento pelo Paraibuna cheio",
+  "precisao": "rua/cruzamento (OSM)"
+ },
+ {
+  "id": "benjamim",
+  "nome": "R. Benjamim Guimarães",
+  "bairro": "Democrata",
+  "lat": -21.75156,
+  "lon": -43.36508,
+  "datas": [
+   "2026-02-03",
+   "2026-02-22",
+   "2026-02-23",
+   "2026-02-25"
+  ],
+  "causa": "Córrego Democrata; ônibus ilhado em 22/02/2026",
+  "precisao": "trecho da rua (aprox.)"
+ },
+ {
+  "id": "mergulhao",
+  "nome": "Mergulhão (Av. Barão do Rio Branco)",
+  "bairro": "Centro",
+  "lat": -21.75171,
+  "lon": -43.35216,
+  "datas": [
+   "2026-02-03",
+   "2026-02-23"
+  ],
+  "causa": "Passagem rebaixada; interditada após 23/02/2026",
+  "precisao": "rua/cruzamento (OSM)"
+ },
+ {
+  "id": "procopio",
+  "nome": "Av. Rio Branco × R. Procópio Teixeira",
+  "bairro": "Bom Pastor / Centro",
+  "lat": -21.77676,
+  "lon": -43.34557,
+  "datas": [
+   "2026-02-23",
+   "2026-02-25"
+  ],
+  "causa": "Enxurrada forte descendo até a Itamar Franco",
+  "precisao": "rua/cruzamento (OSM)"
+ },
+ {
+  "id": "padrecafe",
+  "nome": "Av. Itamar Franco × R. Padre Café",
+  "bairro": "São Mateus",
+  "lat": -21.77224,
+  "lon": -43.35365,
+  "datas": [
+   "2026-02-25"
+  ],
+  "causa": "Fundo de vale da Itamar Franco",
+  "precisao": "rua/cruzamento (OSM)"
+ },
+ {
+  "id": "rbif",
+  "nome": "Av. Rio Branco × Av. Itamar Franco",
+  "bairro": "Centro",
+  "lat": -21.76634,
+  "lon": -43.34837,
+  "datas": [
+   "2025-12-15",
+   "2026-01-13",
+   "2026-02-25"
+  ],
+  "causa": "Enxurradas citadas ao longo das duas avenidas (ponto representativo)",
+  "precisao": "ponto representativo das duas avenidas"
+ },
+ {
+  "id": "riachuelo",
+  "nome": "Largo do Riachuelo",
+  "bairro": "Centro",
+  "lat": -21.75526,
+  "lon": -43.35143,
+  "datas": [
+   "2026-02-09",
+   "2026-02-25"
+  ],
+  "causa": "Área baixa do Centro",
+  "precisao": "local (OSM)"
+ },
+ {
+  "id": "silvajardim",
+  "nome": "R. Silva Jardim",
+  "bairro": "Centro",
+  "lat": -21.75596,
+  "lon": -43.35411,
+  "datas": [
+   "2025-12-15",
+   "2026-02-09"
+  ],
+  "causa": "Pedestres ilhados em 09/02/2026",
+  "precisao": "trecho da rua (aprox.)"
+ },
+ {
+  "id": "paulalima",
+  "nome": "R. Paula Lima",
+  "bairro": "Centro",
+  "lat": -21.75366,
+  "lon": -43.3539,
+  "datas": [
+   "2026-02-09"
+  ],
+  "causa": "Drenagem insuficiente",
+  "precisao": "trecho da rua (aprox.)"
+ },
+ {
+  "id": "andradas",
+  "nome": "Av. dos Andradas",
+  "bairro": "Centro / Morro da Glória",
+  "lat": -21.74929,
+  "lon": -43.35564,
+  "datas": [
+   "2025-12-15",
+   "2026-02-03"
+  ],
+  "causa": "Totalmente alagada em 15/12/2025",
+  "precisao": "posição aproximada (meio da avenida)"
+ },
+ {
+  "id": "getulio",
+  "nome": "Av. Getúlio Vargas",
+  "bairro": "Centro",
+  "lat": -21.75993,
+  "lon": -43.34685,
+  "datas": [
+   "2025-12-15"
+  ],
+  "causa": "Alagamento na via",
+  "precisao": "trecho da rua (aprox.)"
+ },
+ {
+  "id": "floriano",
+  "nome": "R. Floriano Peixoto × R. Santo Antônio",
+  "bairro": "Centro",
+  "lat": -21.75933,
+  "lon": -43.35169,
+  "datas": [
+   "2025-12-15"
+  ],
+  "causa": "Alagamento nas duas vias",
+  "precisao": "rua/cruzamento (OSM)"
+ },
+ {
+  "id": "batista",
+  "nome": "R. Batista de Oliveira",
+  "bairro": "Centro",
+  "lat": -21.7597,
+  "lon": -43.3472,
+  "datas": [
+   "2026-02-03",
+   "2026-02-25"
+  ],
+  "causa": "Acúmulo de água",
+  "precisao": "trecho da rua (aprox.)"
+ },
+ {
+  "id": "moraes",
+  "nome": "R. Moraes e Castro",
+  "bairro": "Alto dos Passos",
+  "lat": -21.77494,
+  "lon": -43.34956,
+  "datas": [
+   "2026-02-03"
+  ],
+  "causa": "Alagamento em cruzamento",
+  "precisao": "trecho da rua (aprox.)"
+ },
+ {
+  "id": "saomateus",
+  "nome": "Praça de São Mateus",
+  "bairro": "São Mateus",
+  "lat": -21.77137,
+  "lon": -43.35158,
+  "datas": [
+   "2025-12-15",
+   "2026-02-25"
+  ],
+  "causa": "Alagamento na praça e entorno",
+  "precisao": "local (OSM)"
+ },
+ {
+  "id": "oswaldo",
+  "nome": "R. Oswaldo Aranha",
+  "bairro": "São Mateus",
+  "lat": -21.76934,
+  "lon": -43.35086,
+  "datas": [
+   "2026-02-23"
+  ],
+  "causa": "Alerta de enxurrada",
+  "precisao": "trecho da rua (aprox.)"
+ },
+ {
+  "id": "sampaio",
+  "nome": "R. Sampaio",
+  "bairro": "Granbery",
+  "lat": -21.76644,
+  "lon": -43.34579,
+  "datas": [
+   "2026-01-13"
+  ],
+  "causa": "Alagamento na via",
+  "precisao": "trecho da rua (aprox.)"
+ },
+ {
+  "id": "severino",
+  "nome": "R. Severino Meirelles",
+  "bairro": "Passos",
+  "lat": -21.77253,
+  "lon": -43.34802,
+  "datas": [
+   "2026-02-25"
+  ],
+  "causa": "Ponto de alagamento",
+  "precisao": "trecho da rua (aprox.)"
+ },
+ {
+  "id": "jksimeao",
+  "nome": "Av. JK × R. Simeão de Faria",
+  "bairro": "Francisco Bernardino / Industrial",
+  "lat": -21.69826,
+  "lon": -43.42525,
+  "datas": [
+   "2026-02-03"
+  ],
+  "causa": "Córrego Humaitá em atenção",
+  "precisao": "rua/cruzamento (OSM)"
+ },
+ {
+  "id": "upanorte",
+  "nome": "Av. JK (altura da UPA Norte)",
+  "bairro": "Nova Era",
+  "lat": -21.69471,
+  "lon": -43.43135,
+  "datas": [
+   "2026-02-23"
+  ],
+  "causa": "Alagamento na avenida",
+  "precisao": "local (OSM)"
+ },
+ {
+  "id": "tomaz",
+  "nome": "R. Tomaz Gonzaga",
+  "bairro": "Jardim Natal",
+  "lat": -21.73432,
+  "lon": -43.39793,
+  "datas": [
+   "2026-02-09"
+  ],
+  "causa": "Córrego Humaitá saiu da calha",
+  "precisao": "trecho da rua (aprox.)"
+ },
+ {
+  "id": "diva",
+  "nome": "R. Diva Garcia",
+  "bairro": "Linhares",
+  "lat": -21.7328,
+  "lon": -43.32652,
+  "datas": [
+   "2025-12-15",
+   "2026-02-09"
+  ],
+  "causa": "85,8 mm em 50 min no pluviômetro do Linhares (15/12/2025)",
+  "precisao": "trecho da rua (aprox.)"
+ },
+ {
+  "id": "duarte",
+  "nome": "R. Duarte de Abreu × R. Henrique Burnier",
+  "bairro": "Mariano Procópio",
+  "lat": -21.746,
+  "lon": -43.363,
+  "datas": [
+   "2026-02-09"
+  ],
+  "causa": "Situação crítica segundo a Defesa Civil",
+  "precisao": "rua/cruzamento (OSM)"
+ },
+ {
+  "id": "ibitiguaia",
+  "nome": "R. Ibitiguaia × R. Santa Luzia",
+  "bairro": "Santa Luzia",
+  "lat": -21.78556,
+  "lon": -43.34715,
+  "datas": [
+   "2026-01-13",
+   "2026-02-22",
+   "2026-02-25"
+  ],
+  "causa": "Córrego transbordou em 22/02/2026",
+  "precisao": "rua/cruzamento (OSM)"
+ },
+ {
+  "id": "pontevermelha",
+  "nome": "Ponte Vermelha (Rio Paraibuna)",
+  "bairro": "Santa Terezinha",
+  "lat": -21.74361,
+  "lon": -43.36532,
+  "datas": [
+   "2026-02-23"
+  ],
+  "causa": "Rio Paraibuna; ponte fechada",
+  "precisao": "local (OSM)"
+ },
+ {
+  "id": "ceramica",
+  "nome": "Bairro Cerâmica",
+  "bairro": "Cerâmica",
+  "lat": -21.73909,
+  "lon": -43.38464,
+  "datas": [
+   "2026-02-22"
+  ],
+  "causa": "Pessoas ilhadas (sem rua exata)",
+  "precisao": "centro do bairro (aprox.)"
+ },
+ {
+  "id": "montecastelo",
+  "nome": "Bairro Monte Castelo",
+  "bairro": "Monte Castelo",
+  "lat": -21.74776,
+  "lon": -43.3826,
+  "datas": [
+   "2026-02-22"
+  ],
+  "causa": "Pessoas ilhadas (sem rua exata)",
+  "precisao": "centro do bairro (aprox.)"
+ },
+ {
+  "id": "bandeirantes",
+  "nome": "Bairro Bandeirantes",
+  "bairro": "Bandeirantes",
+  "lat": -21.72158,
+  "lon": -43.35419,
+  "datas": [
+   "2022-12-17"
+  ],
+  "causa": "Alagamento (sem rua exata)",
+  "precisao": "centro do bairro (aprox.)"
+ },
+ {
+  "id": "santacandida",
+  "nome": "Bairro Santa Cândida",
+  "bairro": "Santa Cândida",
+  "lat": -21.75231,
+  "lon": -43.33763,
+  "datas": [
+   "2026-01-13"
+  ],
+  "causa": "Ocorrência da Defesa Civil (sem rua exata)",
+  "precisao": "centro do bairro (aprox.)"
+ }
+]

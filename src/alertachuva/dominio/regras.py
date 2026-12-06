@@ -1,0 +1,99 @@
+"""Regras de risco de alagamento — funções puras.
+
+`avaliar` recebe as condições já coletadas e devolve o nível e os motivos
+estruturados. O texto para humanos fica na camada de apresentação.
+"""
+
+from __future__ import annotations
+
+from .limiares import Limiares
+from .modelos import (
+    Avaliacao,
+    CondicoesLocais,
+    Local,
+    Motivo,
+)
+from .modelos import (
+    CodigoMotivo as C,
+)
+from .modelos import (
+    NivelRisco as N,
+)
+
+
+def _regras_chuva(local: Local, cond: CondicoesLocais, lim: Limiares) -> list[Motivo]:
+    c = cond.chuva
+    if c is None:
+        return []
+    m: list[Motivo] = []
+    encharcado = c.mm_72h >= lim.solo_encharcado_72h_mm
+
+    if c.mm_1h >= lim.chuva_1h_perigo_mm:
+        m.append(Motivo(C.CHUVA_1H_PERIGO, N.PERIGO, {"mm": c.mm_1h}))
+    elif c.mm_3h >= lim.chuva_3h_perigo_mm:
+        m.append(Motivo(C.CHUVA_3H_PERIGO, N.PERIGO, {"mm": c.mm_3h}))
+    elif encharcado and c.mm_1h >= lim.chuva_1h_perigo_solo_encharcado_mm:
+        m.append(Motivo(C.CHUVA_1H_SOLO_ENCHARCADO, N.PERIGO, {"mm": c.mm_1h, "mm_72h": c.mm_72h}))
+    elif c.mm_1h >= lim.chuva_1h_alerta_mm:
+        m.append(Motivo(C.CHUVA_1H_ALERTA, N.ALERTA, {"mm": c.mm_1h}))
+
+    if encharcado:
+        m.append(Motivo(C.SOLO_ENCHARCADO, N.ATENCAO, {"mm_72h": c.mm_72h}))
+
+    if local.perto_do_rio:
+        if c.mm_7d >= lim.rio_7d_perigo_mm:
+            m.append(Motivo(C.RIO_7D_PERIGO, N.PERIGO, {"mm_7d": c.mm_7d}))
+        elif c.mm_7d >= lim.rio_7d_alerta_mm:
+            m.append(Motivo(C.RIO_7D_ALERTA, N.ALERTA, {"mm_7d": c.mm_7d}))
+        elif c.mm_7d >= lim.rio_7d_atencao_mm:
+            m.append(Motivo(C.RIO_7D_ATENCAO, N.ATENCAO, {"mm_7d": c.mm_7d}))
+    return m
+
+
+def _regras_radar(cond: CondicoesLocais, lim: Limiares) -> list[Motivo]:
+    local, aprox = cond.radar_local, cond.radar_aproximacao
+    if local and local.dbz_max is not None and local.dbz_max >= lim.radar_dbz_forte:
+        return [Motivo(C.RADAR_FORTE_NO_LOCAL, N.PERIGO, {"dbz": local.dbz_max})]
+    if aprox and aprox.km_ate_nucleo_forte is not None:
+        return [Motivo(C.RADAR_NUCLEO_PROXIMO, N.ALERTA, {"km": aprox.km_ate_nucleo_forte})]
+    if aprox and aprox.dbz_max is not None and aprox.dbz_max >= lim.radar_dbz_moderada:
+        return [Motivo(C.RADAR_MODERADO_PROXIMO, N.ATENCAO, {"dbz": aprox.dbz_max, "raio_km": lim.radar_raio_aproximacao_km})]
+    return []
+
+
+def _regras_nivel_rio(local: Local, cond: CondicoesLocais) -> list[Motivo]:
+    rio = cond.rio
+    if not local.perto_do_rio or rio is None or rio.nivel_m is None:
+        return []
+    n = rio.nivel_m
+    if rio.cota_transbordamento_m is not None and n >= rio.cota_transbordamento_m:
+        return [Motivo(C.RIO_TRANSBORDAMENTO, N.PERIGO, {"nivel_m": n, "cota_m": rio.cota_transbordamento_m})]
+    if rio.cota_alerta_m is not None and n >= rio.cota_alerta_m:
+        return [Motivo(C.RIO_ALERTA, N.PERIGO, {"nivel_m": n, "cota_m": rio.cota_alerta_m})]
+    if rio.cota_atencao_m is not None and n >= rio.cota_atencao_m:
+        return [Motivo(C.RIO_ATENCAO, N.ALERTA, {"nivel_m": n, "cota_m": rio.cota_atencao_m})]
+    return []
+
+
+def _margem(cond: CondicoesLocais, lim: Limiares, nivel: N) -> list[Motivo]:
+    """Quanto ainda falta de chuva para o cenário típico de alagamento."""
+    c = cond.chuva
+    if c is None or nivel >= N.PERIGO:
+        return []
+    encharcado = c.mm_72h >= lim.solo_encharcado_72h_mm
+    if nivel < N.ATENCAO and c.mm_72h < 0.6 * lim.solo_encharcado_72h_mm:
+        return []
+    limite_1h = lim.chuva_1h_perigo_solo_encharcado_mm if encharcado else lim.chuva_1h_perigo_mm
+    falta_3h = max(0.0, lim.chuva_3h_perigo_mm - c.mm_3h)
+    return [Motivo(C.MARGEM_PARA_ALAGAR, N.NORMAL, {"mm_72h": c.mm_72h, "limite_1h": limite_1h, "falta_3h": falta_3h})]
+
+
+def avaliar(local: Local, cond: CondicoesLocais, lim: Limiares) -> Avaliacao:
+    motivos = _regras_chuva(local, cond, lim) + _regras_radar(cond, lim) + _regras_nivel_rio(local, cond)
+    nivel = max((m.nivel for m in motivos), default=N.NORMAL)
+    motivos += _margem(cond, lim, nivel)
+    if nivel >= N.ALERTA and cond.pontos_proximos:
+        nomes = ", ".join(p.nome for p in cond.pontos_proximos[:3])
+        motivos.append(Motivo(C.PONTOS_PROXIMOS, N.NORMAL, {"nomes": nomes}))
+    motivos.sort(key=lambda m: -m.nivel)
+    return Avaliacao(local=local, nivel=N(nivel), motivos=tuple(motivos), condicoes=cond)
