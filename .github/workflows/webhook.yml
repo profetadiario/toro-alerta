@@ -2,8 +2,9 @@ name: webhook
 
 # Publica o worker do Cloudflare (webhook do Telegram) e aponta o bot para ele.
 # Roda quando o código do worker muda ou manualmente (Actions → webhook → Run workflow).
-# Precisa dos segredos: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID,
-# GH_DISPATCH_TOKEN e TELEGRAM_TOKEN. Faltando algum, só avisa e não mexe em nada.
+# Precisa dos segredos CLOUDFLARE_API_TOKEN, GH_DISPATCH_TOKEN e TELEGRAM_TOKEN
+# (CLOUDFLARE_ACCOUNT_ID é opcional: com uma conta só, o wrangler descobre).
+# Faltando algum, só avisa e não mexe em nada.
 on:
   workflow_dispatch:
   push:
@@ -47,7 +48,7 @@ jobs:
         id: segredos
         run: |
           faltando=""
-          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID GH_DISPATCH_TOKEN TELEGRAM_TOKEN; do
+          for v in CLOUDFLARE_API_TOKEN GH_DISPATCH_TOKEN TELEGRAM_TOKEN; do
             [ -n "${!v}" ] || faltando="$faltando $v"
           done
           if [ -n "$faltando" ]; then
@@ -65,19 +66,11 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Banco D1 (cria se não existir)
+      - name: Estrutura do banco D1 (idempotente)
         if: steps.segredos.outputs.pronto == 'sim'
         working-directory: worker
-        run: |
-          achar() { $WRANGLER d1 list --json | jq -r '.[] | select(.name=="toro-alerta") | .uuid' | head -1; }
-          id=$(achar)
-          if [ -z "$id" ]; then
-            $WRANGLER d1 create toro-alerta > /dev/null
-            id=$(achar)
-          fi
-          [ -n "$id" ] || { echo "::error::Não consegui criar/achar o banco D1. Confira se o token tem a permissão D1 · Edit."; exit 1; }
-          sed -i "s/PREENCHIDO_NO_DEPLOY/$id/" wrangler.toml
-          $WRANGLER d1 execute toro-alerta --remote --file schema.sql
+        # Se o token não tiver permissão de D1, só avisa: a tabela já foi criada.
+        run: $WRANGLER d1 execute toro-alerta --remote --file schema.sql || echo "::warning::Não apliquei o schema (token sem permissão D1?). A tabela já existe; seguindo."
 
       - name: Publicar worker
         if: steps.segredos.outputs.pronto == 'sim'

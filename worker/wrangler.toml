@@ -1,5 +1,6 @@
-# O deploy é feito pelo workflow .github/workflows/webhook.yml, que preenche
-# o database_id do D1 e cadastra os segredos (TELEGRAM_TOKEN, GH_DISPATCH_TOKEN).
+# O deploy é feito pelo workflow .github/workflows/webhook.yml, que cadastra os
+# segredos (TELEGRAM_TOKEN, GH_DISPATCH_TOKEN). O banco D1 já existe (schema.sql
+# aplicado); o id abaixo não é segredo: sem o token da conta ninguém o acessa.
 name = "toro-alerta"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
@@ -12,4 +13,4 @@ GH_WORKFLOW = "monitor.yml"
 [[d1_databases]]
 binding = "DB"
 database_name = "toro-alerta"
-database_id = "PREENCHIDO_NO_DEPLOY"
+database_id = "39cb632e-4608-46ce-81fb-cc4e41f28576"
