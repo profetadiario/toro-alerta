@@ -9,8 +9,8 @@ Regras deste módulo:
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
-from datetime import datetime
+from dataclasses import dataclass, field, replace
+from datetime import datetime, time
 from enum import IntEnum, StrEnum
 
 RAIO_TERRA_KM = 6371.0
@@ -127,6 +127,46 @@ class Local:
 
 
 @dataclass(frozen=True, slots=True)
+class Trajeto:
+    """Caminho que a pessoa costuma fazer (ex.: casa → trabalho), com horários opcionais.
+
+    `rota` é uma amostra de pontos ao longo do caminho (saída e chegada inclusas),
+    já simplificada: é nela que a previsão de chuva é consultada.
+    """
+
+    id: str
+    rotulo: str
+    rota: tuple[Coordenada, ...]
+    distancia_km: float
+    duracao_min: int
+    ida_e_volta: bool = False
+    hora_ida: time | None = None
+    hora_volta: time | None = None
+
+    LIMITE_PONTOS = 12
+
+    def __post_init__(self) -> None:
+        if not 1 <= len(self.rotulo) <= 30:
+            raise ErroDominio("o nome do trajeto precisa ter de 1 a 30 caracteres")
+        if not 2 <= len(self.rota) <= self.LIMITE_PONTOS:
+            raise ErroDominio(f"a rota precisa ter de 2 a {self.LIMITE_PONTOS} pontos")
+        if not (math.isfinite(self.distancia_km) and 0 <= self.distancia_km <= 200):
+            raise ErroDominio(f"distância inválida: {self.distancia_km}")
+        if not 0 <= self.duracao_min <= 600:
+            raise ErroDominio(f"duração inválida: {self.duracao_min}")
+        if self.hora_volta is not None and not self.ida_e_volta:
+            raise ErroDominio("horário de volta só faz sentido em trajeto de ida e volta")
+
+    @property
+    def origem(self) -> Coordenada:
+        return self.rota[0]
+
+    @property
+    def destino(self) -> Coordenada:
+        return self.rota[-1]
+
+
+@dataclass(frozen=True, slots=True)
 class Inscrito:
     id: str  # ex.: "telegram:123456"
     canal: str
@@ -134,25 +174,36 @@ class Inscrito:
     nome: str
     locais: tuple[Local, ...] = ()
     ativo: bool = True
+    trajetos: tuple[Trajeto, ...] = ()
 
     LIMITE_LOCAIS = 5
+    LIMITE_TRAJETOS = 5
 
     def com_local(self, local: Local) -> Inscrito:
         if len(self.locais) >= self.LIMITE_LOCAIS:
             raise ErroDominio(f"limite de {self.LIMITE_LOCAIS} locais por pessoa")
-        return Inscrito(self.id, self.canal, self.destino, self.nome, (*self.locais, local), self.ativo)
+        return replace(self, locais=(*self.locais, local))
 
     def sem_local(self, indice: int) -> Inscrito:
         if not 0 <= indice < len(self.locais):
             raise ErroDominio("local inexistente")
-        restantes = tuple(loc for i, loc in enumerate(self.locais) if i != indice)
-        return Inscrito(self.id, self.canal, self.destino, self.nome, restantes, self.ativo)
+        return replace(self, locais=tuple(loc for i, loc in enumerate(self.locais) if i != indice))
+
+    def com_trajeto(self, trajeto: Trajeto) -> Inscrito:
+        if len(self.trajetos) >= self.LIMITE_TRAJETOS:
+            raise ErroDominio(f"limite de {self.LIMITE_TRAJETOS} trajetos por pessoa")
+        return replace(self, trajetos=(*self.trajetos, trajeto))
+
+    def sem_trajeto(self, indice: int) -> Inscrito:
+        if not 0 <= indice < len(self.trajetos):
+            raise ErroDominio("trajeto inexistente")
+        return replace(self, trajetos=tuple(t for i, t in enumerate(self.trajetos) if i != indice))
 
     def desativado(self) -> Inscrito:
-        return Inscrito(self.id, self.canal, self.destino, self.nome, self.locais, False)
+        return replace(self, ativo=False)
 
     def reativado(self) -> Inscrito:
-        return Inscrito(self.id, self.canal, self.destino, self.nome, self.locais, True)
+        return replace(self, ativo=True)
 
 
 class CodigoMotivo(StrEnum):
