@@ -184,7 +184,7 @@ sequenceDiagram
 | Tipo | Onde | O que garante |
 |---|---|---|
 | Unitários do domínio | `tests/unit/test_regras.py`, `test_dominio_basico.py` | cada limiar, política de aviso, agregação, validações |
-| Backtest | `test_regras.py::test_backtest_...` | os 10 alagamentos reais de 2022–2026 (inclui 29/11/2026) dariam "perigo" |
+| Backtest | `test_regras.py::test_backtest_...` | os alagamentos reais de 2022–2026 (inclui novembro/2026) dariam "perigo" |
 | Contrato | `tests/contrato/` | parsing dos payloads **reais** gravados do Cemaden, RainViewer, ViaCEP, Nominatim e Telegram; rejeição de payloads inválidos |
 | Aplicação | `test_aplicacao.py` | conversa completa do bot, ciclo de monitoramento, falhas parciais |
 | Arquitetura | `test_arquitetura.py` | direção das dependências entre camadas |
