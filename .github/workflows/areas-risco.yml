@@ -1,0 +1,45 @@
+name: areas-risco
+
+# Ferramenta de manutenção: baixa as áreas de risco geológico (deslizamento) e
+# hidrológico (inundação) da Prefeitura/Defesa Civil de JF e grava em
+# config/areas_risco/. Fora do main, faz commit no próprio branch; no main só
+# publica os arquivos como artefato (a atualização entra por PR).
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main, dados]
+    paths:
+      - ferramentas/baixar_areas_risco.py
+      - src/toro/adaptadores/areas_risco.py
+
+permissions:
+  contents: write
+
+concurrency:
+  group: areas-risco-${{ github.ref }}
+
+jobs:
+  baixar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - run: python ferramentas/baixar_areas_risco.py config/areas_risco
+      - name: Confere se a base carrega
+        run: python -c "from pathlib import Path; from toro.config import carregar_areas_risco as c; a = c(Path('config/areas_risco')); print(len(a), 'áreas carregadas')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: areas_risco
+          path: config/areas_risco/
+      - name: Commit no branch (fora do main)
+        if: github.ref_name != 'main' && github.ref_name != 'dados'
+        run: |
+          git add config/areas_risco
+          if git diff --cached --quiet; then echo "sem mudanças"; exit 0; fi
+          git -c user.name="toro-alerta[bot]" -c user.email="toro-alerta@users.noreply.github.com" \
+            commit -m "Atualiza áreas de risco (Defesa Civil JF)"
+          git push
