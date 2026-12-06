@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from ..apresentacao import mensagens as txt
 from ..apresentacao.html import escapar
 from ..dominio.agregacao import distancia_ate_linha_km
+from ..dominio.areas_risco import AreaRisco, areas_no_ponto
 from ..dominio.modelos import Avaliacao, Coordenada, ErroDominio, Inscrito, Local
 from ..portas import Botao, CanalMensagens, Conversa, Geocodificador, Instantaneo, MensagemRecebida, MensagemSaida
 
@@ -91,6 +92,7 @@ class ProcessadorBot:
         distancia_rio_km: float,
         avaliar_locais: Callable[[Sequence[Local]], list[Avaliacao]],
         geocodificador: Geocodificador | None = None,
+        areas_deslizamento: Sequence[AreaRisco] = (),
     ) -> None:
         self.canal = canal
         self.area = area
@@ -98,6 +100,7 @@ class ProcessadorBot:
         self.distancia_rio_km = distancia_rio_km
         self.avaliar_locais = avaliar_locais
         self.geocodificador = geocodificador
+        self.areas_deslizamento = tuple(areas_deslizamento)  # só as que geram aviso
 
     # ------------------------------------------------------------------
     def processar(self, dados: Instantaneo) -> int:
@@ -281,7 +284,8 @@ class ProcessadorBot:
             return
         dados.inscritos[insc.id] = atualizado
         conversa.limpar()
-        self._responder(insc.destino, txt.local_salvo(rotulo, perto), remover=True)
+        risco = areas_no_ponto(pos, self.areas_deslizamento)
+        self._responder(insc.destino, txt.local_salvo(rotulo, perto, risco[0] if risco else None), remover=True)
 
     # ---------------- remoção ----------------
     def _botoes_remocao(self, insc: Inscrito) -> tuple[Botao, ...]:

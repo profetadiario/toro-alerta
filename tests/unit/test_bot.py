@@ -14,6 +14,7 @@ from toro.aplicacao.bot import (
     parece_endereco,
 )
 from toro.apresentacao import mensagens as txt
+from toro.dominio.areas_risco import AreaRisco, Frente, GrauRisco
 from toro.dominio.modelos import Avaliacao, CodigoMotivo, Coordenada, Motivo
 from toro.dominio.modelos import NivelRisco as N
 from toro.dominio.politica import EstadoAviso
@@ -35,10 +36,10 @@ def msg(uid, texto=None, loc=None, chat="42"):  # type: ignore[no-untyped-def]
     return MensagemRecebida(uid, chat, "Ana <script>", texto, loc)
 
 
-def bot(entrada, avaliar=None, geo=None, sem_geo=False):  # type: ignore[no-untyped-def]
+def bot(entrada, avaliar=None, geo=None, sem_geo=False, areas=()):  # type: ignore[no-untyped-def]
     c = CanalFalso(entrada)
     g = None if sem_geo else (geo or GeocodificadorFalso(GEO_PADRAO))
-    b = ProcessadorBot(c, AreaAtendida(CENTRO, 30), RIO_LINHA, 0.5, avaliar or (lambda locais: []), g)
+    b = ProcessadorBot(c, AreaAtendida(CENTRO, 30), RIO_LINHA, 0.5, avaliar or (lambda locais: []), g, areas_deslizamento=areas)
     return b, c
 
 
@@ -71,6 +72,17 @@ def test_cadastro_completo_por_localizacao():
     assert c.enviadas[0].botoes[0].pede_localizacao
     assert [b.texto for b in c.enviadas[1].botoes] == list(txt.SUGESTOES_NOME)  # sugestões de nome
     assert "Paraibuna" in c.textos()[-1] and c.enviadas[-1].remover_teclado
+
+
+def test_local_em_area_de_deslizamento_avisa_no_cadastro():
+    lado = 0.002
+    p = PRACA_SAO_MATEUS
+    anel = ((p.lon - lado, p.lat - lado), (p.lon + lado, p.lat - lado), (p.lon + lado, p.lat + lado), (p.lon - lado, p.lat - lado))
+    area = AreaRisco("g1", Frente.GEOLOGICA, GrauRisco.R4, "Escorregamento planar", "São Mateus", "S1", ((anel,),))
+    _, c = rodar({"loc": PRACA_SAO_MATEUS}, "Casa", areas=(area,))
+    assert "área de risco R4 de deslizamento" in c.textos()[-1]
+    _, c = rodar({"loc": BEIRA_RIO}, "Trabalho", areas=(area,))
+    assert "deslizamento" not in c.textos()[-1]
 
 
 def test_sugestao_de_nome_tocada_vira_rotulo():

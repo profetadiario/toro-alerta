@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..dominio.areas_risco import AreaRisco
 from ..dominio.modelos import Avaliacao, Inscrito, Motivo
 from ..dominio.modelos import CodigoMotivo as C
 from ..dominio.modelos import NivelRisco as N
@@ -57,6 +58,20 @@ def texto_motivo(m: Motivo) -> str:
                 f"já choveram {mm(float(v['mm_72h']))} mm em 3 dias; {mm(float(v['limite_1h']))} mm em 1 hora "
                 f"ou mais {mm(float(v['falta_3h']))} mm nas próximas 3 horas já costumam alagar"
             )
+        case C.DESLIZAMENTO_PERIGO:
+            return (
+                f"risco de deslizamento: o local fica em área de risco {v['grau']} da Defesa Civil e já choveram "
+                f"{mm(float(v['mm_24h']))} mm em 24 h e {mm(float(v['mm_72h']))} mm em 3 dias"
+            )
+        case C.DESLIZAMENTO_ALERTA:
+            return (
+                f"encosta encharcada: {mm(float(v['mm_72h']))} mm em 3 dias ({mm(float(v['mm_24h']))} mm em 24 h) "
+                f"numa área de risco {v['grau']} de deslizamento"
+            )
+        case C.DESLIZAMENTO_ATENCAO:
+            return f"{mm(float(v['mm_72h']))} mm em 3 dias numa área de risco {v['grau']} de deslizamento"
+        case C.AREA_INUNDACAO:
+            return f"o local fica numa área de risco {v['grau']} de inundação mapeada pela Defesa Civil"
         case C.PONTOS_PROXIMOS:
             return f"pontos que já alagaram perto: {escapar(str(v['nomes']))}"
     return m.codigo.value
@@ -72,7 +87,15 @@ def aviso(av: Avaliacao, tipo: TipoAviso) -> str:
     prefixo = "continua em " if tipo is TipoAviso.CONTINUA else ""
     linhas = [f"{EMOJI[av.nivel]} <b>{rotulo}: {prefixo}{NOME[av.nivel].upper()}</b>"]
     linhas += [f"• {texto_motivo(m)}" for m in av.motivos[:5]]
-    if av.nivel >= N.PERIGO:
+    codigos = {m.codigo for m in av.motivos}
+    if C.DESLIZAMENTO_PERIGO in codigos:
+        linhas.append(
+            "\n<i>Se notar rachaduras novas, portas ou janelas emperrando, estalos, água barrenta brotando do chão "
+            "ou árvores e postes inclinando, saia de casa e vá para um lugar seguro. Defesa Civil 199 · Bombeiros 193.</i>"
+        )
+    elif C.DESLIZAMENTO_ALERTA in codigos:
+        linhas.append("\n<i>Fique atento a rachaduras novas, estalos e água barrenta na encosta. Defesa Civil 199.</i>")
+    if any(m.nivel >= N.PERIGO and m.codigo is not C.DESLIZAMENTO_PERIGO for m in av.motivos):
         linhas.append("\n<i>Evite ruas alagadas a pé ou de carro. Emergência: Bombeiros 193 · Defesa Civil 199.</i>")
     return "\n".join(linhas)
 
@@ -163,6 +186,8 @@ AJUDA = (
     "/status — situação da chuva agora\n"
     "/remover — apagar um lugar\n"
     "/parar — pausar avisos · /voltar — reativar\n\n"
+    "Se um lugar seu fica numa área de risco de deslizamento mapeada pela Defesa Civil, também aviso quando "
+    "a chuva acumulada deixa a encosta perigosa ⛰️\n\n"
     "<b>Níveis</b>: 🟡 atenção · 🟠 alerta · 🔴 perigo. "
     "Aviso quando o nível sobe, repito se o alerta durar 3 h e aviso quando normaliza.\n\n"
     "<i>Eu respondo em lotes, então pode levar alguns minutinhos ⏳</i>"
@@ -181,8 +206,13 @@ def nao_achei(consulta: str) -> str:
     return BUSCANDO_DICA.format(consulta=escapar(consulta[:60]))
 
 
-def local_salvo(rotulo: str, perto_do_rio: bool) -> str:
+def local_salvo(rotulo: str, perto_do_rio: bool, area_deslizamento: AreaRisco | None = None) -> str:
     extra = "\n🌊 Fica perto do Rio Paraibuna, então também vou avisar sobre cheia do rio." if perto_do_rio else ""
+    if area_deslizamento is not None:
+        extra += (
+            f"\n⛰️ Fica numa área de risco R{int(area_deslizamento.grau)} de deslizamento mapeada pela Defesa Civil, "
+            "então também vou avisar quando a chuva acumulada deixar a encosta perigosa."
+        )
     return (
         f"✅ Fechado! <b>{escapar(rotulo)}</b> está na minha lista.{extra}\n\n"
         "Se a chuva apertar por lá, eu te aviso. Quer ver como está agora? /status · "

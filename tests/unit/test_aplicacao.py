@@ -155,6 +155,9 @@ def test_todo_motivo_tem_texto_proprio(codigo):
         "limite_1h": 15,
         "falta_3h": 10,
         "nomes": "Mergulhão",
+        "grau": "R4",
+        "processo": "Escorregamento planar",
+        "mm_24h": 40,
     }
     texto = txt.texto_motivo(Motivo(codigo, N.ALERTA, valores))
     assert texto != codigo.value and len(texto) > 10
