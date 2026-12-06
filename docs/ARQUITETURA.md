@@ -14,6 +14,8 @@ flowchart LR
     RV[RainViewer<br/>radar]
     TG[Telegram Bot API]
     GEO[ViaCEP + Nominatim<br/>CEP/endereço → ponto]
+    OSRM[OSRM<br/>rota pelas ruas]
+    OM[Open-Meteo<br/>previsão por hora]
     ARQ[(estado.enc<br/>criptografado)]
   end
   subgraph Adaptadores
@@ -21,12 +23,14 @@ flowchart LR
     AR[rainviewer.py]
     AT[telegram.py]
     AG[geocodificacao.py]
+    AO[osrm.py · openmeteo.py]
     AP[repositorio.py]
   end
   subgraph Aplicação
     COL[coleta.py<br/>Panorama]
     BOT[bot.py<br/>conversa de cadastro]
     MON[monitorar.py<br/>ciclo de alertas]
+    TRJ[trajetos.py<br/>vai chover no caminho?]
   end
   subgraph Domínio["Domínio (puro, sem I/O)"]
     REG[regras.py]
@@ -38,6 +42,8 @@ flowchart LR
   RV --> AR --> COL
   TG <--> AT <--> BOT
   GEO --> AG --> BOT
+  OSRM --> AO --> BOT
+  OM --> AO --> TRJ --> BOT
   AT <--> MON
   AP <--> ARQ
   COL --> MON & BOT
@@ -102,6 +108,33 @@ stateDiagram-v2
   ociosa --> escolhendo_remocao: /remover (sem número)
   escolhendo_remocao --> ociosa: número, nome ou botão / Cancelar
 ```
+
+### Trajetos
+
+```mermaid
+stateDiagram-v2
+  [*] --> ociosa
+  ociosa --> trajeto_origem: /trajeto
+  ociosa --> trajeto_confirma_origem: /trajeto A até B (B fica guardado)
+  trajeto_origem --> trajeto_confirma_origem: endereço/CEP achado (pino no mapa)
+  trajeto_origem --> trajeto_destino: 📍 ou nome de lugar salvo
+  trajeto_confirma_origem --> trajeto_destino: "✅ É aí"
+  trajeto_destino --> trajeto_confirma_destino: endereço/CEP achado
+  trajeto_destino --> trajeto_sentido: 📍 ou lugar salvo
+  trajeto_confirma_destino --> trajeto_sentido: "✅ É aí"
+  trajeto_sentido --> trajeto_horarios: só ida / ida e volta
+  trajeto_horarios --> trajeto_nome: "7:30 e 18h" ou sem horário
+  trajeto_nome --> ociosa: traça a rota (OSRM; linha reta se falhar) e salva
+  ociosa --> ociosa: /chuva ou "vai chover no X?" (um trajeto ou nome achado)
+  ociosa --> escolhendo_trajeto: /chuva com vários trajetos
+  escolhendo_trajeto --> ociosa: botão ou número
+```
+
+A rota é resumida em até 12 pontos (~1 por 800 m) na hora do cadastro, e só
+eles ficam guardados. Na consulta, `dominio/trajetos.py` calcula as janelas da
+viagem (horário de ida e de volta, com 15 min de folga, ou "saindo agora") e
+pega o pior caso entre todos os pontos e horas da previsão. O OSRM só é chamado
+no cadastro; o Open-Meteo, uma vez por pergunta (todos os pontos no mesmo pedido).
 
 Qualquer `/comando` encerra a etapa atual. O bot nunca responde só "não
 entendi": diz o que falta e dá exemplos (saudações e agradecimentos também têm

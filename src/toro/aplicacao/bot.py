@@ -9,6 +9,11 @@
     ociosa ──/remover (sem número)──▶ escolhendo_remocao ──número/botão──▶ ociosa
     ociosa ──/modo (sem parâmetro)──▶ escolhendo_modo ──simples/detalhado──▶ ociosa
 
+    Trajeto (rota entre dois pontos, com horários opcionais):
+    ociosa ──/trajeto──▶ trajeto_origem ⇄ trajeto_confirma_origem ──▶ trajeto_destino ⇄ trajeto_confirma_destino
+           ──▶ trajeto_sentido ──▶ trajeto_horarios ──▶ trajeto_nome ──▶ ociosa
+    ociosa ──/chuva ou "vai chover no X?"──▶ resposta (ou escolhendo_trajeto, se houver vários)
+
 Regras de conversa:
 - Comando sempre interrompe a etapa atual; comando com parâmetro já executa
   (`/novo Rua Halfeld, Centro`, `/remover 2`).
@@ -24,13 +29,16 @@ import re
 import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from datetime import time
 
 from ..apresentacao import mensagens as txt
 from ..apresentacao.html import escapar
 from ..dominio.agregacao import distancia_ate_linha_km
 from ..dominio.areas_risco import AreaRisco, areas_no_ponto
-from ..dominio.modelos import Avaliacao, Coordenada, ErroDominio, Inscrito, Local, ModoAviso
-from ..portas import Botao, CanalMensagens, Conversa, Geocodificador, Instantaneo, MensagemRecebida, MensagemSaida
+from ..dominio.modelos import Avaliacao, Coordenada, ErroDominio, Inscrito, Local, ModoAviso, Trajeto
+from ..dominio.trajetos import RotaEncontrada
+from ..portas import Botao, CanalMensagens, Conversa, Geocodificador, Instantaneo, MensagemRecebida, MensagemSaida, Roteador
+from .trajetos import ConsultorTrajetos
 
 log = logging.getLogger(__name__)
 
@@ -40,6 +48,22 @@ AGUARDANDO_LOCAL = "aguardando_local"
 CONFIRMANDO_LOCAL = "confirmando_local"
 AGUARDANDO_NOME = "aguardando_nome"
 ESCOLHENDO_REMOCAO = "escolhendo_remocao"
+TRAJETO_ORIGEM = "trajeto_origem"
+TRAJETO_CONFIRMA_ORIGEM = "trajeto_confirma_origem"
+TRAJETO_DESTINO = "trajeto_destino"
+TRAJETO_CONFIRMA_DESTINO = "trajeto_confirma_destino"
+TRAJETO_SENTIDO = "trajeto_sentido"
+TRAJETO_HORARIOS = "trajeto_horarios"
+TRAJETO_NOME = "trajeto_nome"
+ESCOLHENDO_TRAJETO = "escolhendo_trajeto"
+ESCOLHENDO_REMOCAO_TRAJETO = "escolhendo_remocao_trajeto"
+_PEDINDO_PONTO = {
+    TRAJETO_ORIGEM: "origem",
+    TRAJETO_CONFIRMA_ORIGEM: "origem",
+    TRAJETO_DESTINO: "destino",
+    TRAJETO_CONFIRMA_DESTINO: "destino",
+}
+DISTANCIA_MINIMA_KM = 0.2
 ESCOLHENDO_MODO = "escolhendo_modo"
 
 _SIM = {"sim", "s", "isso", "e ai", "e aí", "eh ai", "é aí", "isso mesmo", "certo", "exato", "ok", "👍"}
@@ -50,6 +74,15 @@ _PARECE_ENDERECO = re.compile(
     r"\b(rua|r\.|av\.?|avenida|travessa|tv\.|pra[çc]a|estrada|rodovia|alameda|largo|beco|bairro)\b", re.IGNORECASE
 )
 _CEP = re.compile(r"^\s*\d{5}-?\d{3}\s*$")
+_PERGUNTA_CHUVA = re.compile(r"\b(vai chover|chove|chover|chovendo|chuva n[oa]s?)\b", re.IGNORECASE)
+_SEPARADORES_TRAJETO = (
+    re.compile(r"\s*(?:→|->|=>|⟶)\s*"),
+    re.compile(r"\s+(?:até|ate)\s+", re.IGNORECASE),
+    re.compile(r"\s+[-–—]\s+"),
+    re.compile(r"\s+(?:para|pra|pro)\s+", re.IGNORECASE),
+)
+_HORARIO = re.compile(r"\b([01]?\d|2[0-3])\s*(?:[:h.]\s*([0-5]\d))?\s*(?:h(?:s|oras?)?\b)?")
+_SEM_HORARIO = re.compile(r"\b(sem|n[aã]o|varia|tanto faz|qualquer|agora)\b", re.IGNORECASE)
 
 
 _BOTOES_MODO = (Botao(txt.BOTAO_SIMPLES), Botao(txt.BOTAO_DETALHADO))
@@ -79,6 +112,12 @@ def _slug(texto: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", sem_acento.lower()).strip("-")[:30] or "local"
 
 
+def _chave_busca(texto: str) -> str:
+    """Como `_slug`, mas sem cortar: serve para achar um nome dentro de uma frase."""
+    sem_acento = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
+    return "-" + re.sub(r"[^a-z0-9]+", "-", sem_acento.lower()).strip("-") + "-"
+
+
 def _limpar_rotulo(texto: str) -> str:
     return " ".join(texto.split())[:30]
 
@@ -90,6 +129,23 @@ def _normalizar(texto: str) -> str:
 def parece_endereco(texto: str) -> bool:
     """CEP, ou palavra de logradouro ('rua', 'av.'...) — usado para texto solto fora de etapa."""
     return bool(_CEP.match(texto) or _PARECE_ENDERECO.search(texto))
+
+
+def separar_origem_destino(texto: str) -> tuple[str, str | None]:
+    """'Rio Branco 2000 até Rua Halfeld' -> ('Rio Branco 2000', 'Rua Halfeld')."""
+    for sep in _SEPARADORES_TRAJETO:
+        partes = sep.split(texto, maxsplit=1)
+        if len(partes) == 2 and partes[0].strip() and partes[1].strip():
+            return partes[0].strip(), partes[1].strip()
+    return texto.strip(), None
+
+
+def ler_horarios(texto: str) -> list[time] | None:
+    """'7:30 e 18h' -> [07:30, 18:00]; 'sem horário' -> []; nada reconhecível -> None."""
+    achados = [time(int(h), int(m or 0)) for h, m in _HORARIO.findall(texto)]
+    if achados:
+        return achados[:2]
+    return [] if _SEM_HORARIO.search(texto) or _normalizar(texto) == _normalizar(txt.BOTAO_SEM_HORARIO) else None
 
 
 def _numero_no_inicio(texto: str) -> int | None:
@@ -107,6 +163,9 @@ class ProcessadorBot:
         distancia_rio_km: float,
         avaliar_locais: Callable[[Sequence[Local]], list[Avaliacao]],
         geocodificador: Geocodificador | None = None,
+        roteador: Roteador | None = None,
+        consultor: ConsultorTrajetos | None = None,
+        rota_reserva: Callable[[Coordenada, Coordenada], RotaEncontrada] | None = None,
         areas_deslizamento: Sequence[AreaRisco] = (),
     ) -> None:
         self.canal = canal
@@ -115,6 +174,9 @@ class ProcessadorBot:
         self.distancia_rio_km = distancia_rio_km
         self.avaliar_locais = avaliar_locais
         self.geocodificador = geocodificador
+        self.roteador = roteador
+        self.consultor = consultor
+        self.rota_reserva = rota_reserva
         self.areas_deslizamento = tuple(areas_deslizamento)  # só as que geram aviso
 
     # ------------------------------------------------------------------
@@ -162,7 +224,10 @@ class ProcessadorBot:
         conversa = dados.conversas.setdefault(insc.id, Conversa())
 
         if msg.localizacao is not None:
-            self._receber_posicao(insc, conversa, msg.localizacao, descricao=None)
+            if conversa.etapa in _PEDINDO_PONTO:
+                self._ponto_do_trajeto(insc, conversa, _PEDINDO_PONTO[conversa.etapa], msg.localizacao)
+            else:
+                self._receber_posicao(insc, conversa, msg.localizacao, descricao=None)
             return
 
         texto = " ".join((msg.texto or "").split())
@@ -181,6 +246,20 @@ class ProcessadorBot:
                 self._buscar_endereco(insc, conversa, texto)
             case "escolhendo_remocao":
                 self._escolher_remocao(dados, insc, conversa, texto)
+            case "trajeto_origem" | "trajeto_destino":
+                self._resolver_ponto(insc, conversa, _PEDINDO_PONTO[conversa.etapa], texto)
+            case "trajeto_confirma_origem" | "trajeto_confirma_destino":
+                self._confirmar_ponto(insc, conversa, _PEDINDO_PONTO[conversa.etapa], texto)
+            case "trajeto_sentido":
+                self._receber_sentido(insc, conversa, texto)
+            case "trajeto_horarios":
+                self._receber_horarios(insc, conversa, texto)
+            case "trajeto_nome":
+                self._receber_nome_trajeto(dados, insc, conversa, texto)
+            case "escolhendo_trajeto":
+                self._escolher_trajeto(insc, conversa, texto)
+            case "escolhendo_remocao_trajeto":
+                self._escolher_remocao_trajeto(dados, insc, conversa, texto)
             case "escolhendo_modo":
                 self._escolher_modo(dados, insc, conversa, texto)
             case _:
@@ -221,6 +300,17 @@ class ProcessadorBot:
             case "/voltar":
                 dados.inscritos[insc.id] = insc.reativado()
                 self._responder(insc.destino, txt.VOLTOU)
+            case "/trajeto" | "/rota" | "/novo_trajeto":
+                self._iniciar_trajeto(insc, conversa, arg)
+            case "/trajetos":
+                self._responder(insc.destino, txt.lista_trajetos(insc))
+            case "/chuva" | "/vaichover":
+                self._perguntar_chuva(insc, conversa, arg, explicito=True)
+            case "/remover_trajeto":
+                if arg:
+                    self._remover_trajeto(dados, insc, conversa, arg)
+                else:
+                    self._escolher_trajeto_para(insc, conversa, ESCOLHENDO_REMOCAO_TRAJETO, txt.ESCOLHER_REMOCAO_TRAJETO)
             case "/ajuda" | "/help":
                 self._responder(insc.destino, txt.AJUDA)
             case _:
@@ -231,6 +321,8 @@ class ProcessadorBot:
             self._responder(insc.destino, txt.SAUDACAO.format(nome=escapar(insc.nome)))
         elif _AGRADECIMENTOS.match(texto):
             self._responder(insc.destino, txt.DE_NADA)
+        elif _PERGUNTA_CHUVA.search(texto):
+            self._perguntar_chuva(insc, conversa, texto, explicito=False)
         elif parece_endereco(texto) and len(insc.locais) < Inscrito.LIMITE_LOCAIS:
             conversa.etapa = AGUARDANDO_LOCAL
             self._buscar_endereco(insc, conversa, texto)
@@ -362,3 +454,247 @@ class ProcessadorBot:
         dados.avisos.pop(f"{insc.id}|{removido.id}", None)
         conversa.limpar()
         self._responder(insc.destino, txt.REMOVIDO.format(rotulo=escapar(removido.rotulo)), remover=True)
+
+    # ---------------- trajetos: cadastro ----------------
+    def _botoes_ponto(self, insc: Inscrito) -> tuple[Botao, ...]:
+        return (*(Botao(loc.rotulo) for loc in insc.locais), BOTAO_LOCAL)
+
+    def _iniciar_trajeto(self, insc: Inscrito, conversa: Conversa, arg: str) -> None:
+        if len(insc.trajetos) >= Inscrito.LIMITE_TRAJETOS:
+            self._responder(insc.destino, txt.LIMITE_TRAJETOS)
+            return
+        if self.roteador is None and self.rota_reserva is None:
+            self._responder(insc.destino, txt.SEM_ROTEADOR)
+            return
+        if not arg:
+            conversa.etapa = TRAJETO_ORIGEM
+            self._responder(insc.destino, txt.PEDIR_ORIGEM, self._botoes_ponto(insc))
+            return
+        origem, destino = separar_origem_destino(arg)
+        conversa.texto_destino = destino
+        self._resolver_ponto(insc, conversa, "origem", origem)
+
+    def _local_salvo(self, insc: Inscrito, texto: str) -> Local | None:
+        alvo = _slug(texto)
+        return next((loc for loc in insc.locais if _slug(loc.rotulo) == alvo), None)
+
+    def _resolver_ponto(self, insc: Inscrito, conversa: Conversa, papel: str, texto: str) -> None:
+        etapa = TRAJETO_ORIGEM if papel == "origem" else TRAJETO_DESTINO
+        confirma = TRAJETO_CONFIRMA_ORIGEM if papel == "origem" else TRAJETO_CONFIRMA_DESTINO
+        conversa.etapa = etapa
+        salvo = self._local_salvo(insc, texto)
+        if salvo is not None:
+            self._ponto_do_trajeto(insc, conversa, papel, salvo.posicao)
+            return
+        if self.geocodificador is None:
+            self._responder(insc.destino, txt.SEM_GEOCODIFICADOR, self._botoes_ponto(insc))
+            return
+        try:
+            achados = self.geocodificador.buscar(texto)
+        except Exception:
+            log.warning("geocodificação falhou", exc_info=True)
+            self._responder(insc.destino, txt.ERRO_BUSCA, self._botoes_ponto(insc))
+            return
+        dentro = [a for a in achados if self.area.contem(a.posicao)]
+        if not achados:
+            self._responder(insc.destino, txt.nao_achei(texto), self._botoes_ponto(insc))
+        elif not dentro:
+            self._responder(insc.destino, txt.FORA_DA_AREA.format(raio=int(self.area.raio_km)), self._botoes_ponto(insc))
+        else:
+            melhor = dentro[0]
+            conversa.etapa, conversa.posicao_pendente, conversa.descricao_pendente = confirma, melhor.posicao, melhor.descricao
+            self._responder(
+                insc.destino,
+                txt.confirmar_ponto(melhor.descricao, papel),
+                (Botao(txt.BOTAO_SIM), Botao(txt.BOTAO_NAO)),
+                mapa=melhor.posicao,
+            )
+
+    def _confirmar_ponto(self, insc: Inscrito, conversa: Conversa, papel: str, texto: str) -> None:
+        resposta = _normalizar(texto.replace(txt.BOTAO_SIM, "sim").replace(txt.BOTAO_NAO, "não"))
+        if resposta in _SIM and conversa.posicao_pendente is not None:
+            self._ponto_do_trajeto(insc, conversa, papel, conversa.posicao_pendente)
+        elif resposta in _NAO:
+            conversa.etapa = TRAJETO_ORIGEM if papel == "origem" else TRAJETO_DESTINO
+            conversa.posicao_pendente = conversa.descricao_pendente = None
+            self._responder(insc.destino, txt.NAO_ERA.split("\n", 1)[0] + "\n" + txt.JEITOS_DE_MANDAR_PONTO, self._botoes_ponto(insc))
+        elif len(texto) >= 3:
+            self._resolver_ponto(insc, conversa, papel, texto)  # mandou outro endereço direto
+        else:
+            self._responder(insc.destino, txt.CONFIRMAR_DE_NOVO, (Botao(txt.BOTAO_SIM), Botao(txt.BOTAO_NAO)))
+
+    def _ponto_do_trajeto(self, insc: Inscrito, conversa: Conversa, papel: str, pos: Coordenada) -> None:
+        conversa.posicao_pendente = conversa.descricao_pendente = None
+        if not self.area.contem(pos):
+            conversa.etapa = TRAJETO_ORIGEM if papel == "origem" else TRAJETO_DESTINO
+            self._responder(insc.destino, txt.FORA_DA_AREA.format(raio=int(self.area.raio_km)), self._botoes_ponto(insc))
+            return
+        if papel == "origem":
+            conversa.origem = pos
+            if conversa.texto_destino:
+                pendente, conversa.texto_destino = conversa.texto_destino, None
+                self._resolver_ponto(insc, conversa, "destino", pendente)
+            else:
+                conversa.etapa = TRAJETO_DESTINO
+                self._responder(insc.destino, txt.PEDIR_DESTINO, self._botoes_ponto(insc))
+            return
+        if conversa.origem is None:  # não deveria acontecer; recomeça com segurança
+            self._iniciar_trajeto(insc, conversa, "")
+            return
+        if conversa.origem.distancia_km(pos) < DISTANCIA_MINIMA_KM:
+            conversa.etapa = TRAJETO_DESTINO
+            self._responder(insc.destino, txt.PERTO_DEMAIS, self._botoes_ponto(insc))
+            return
+        conversa.destino = pos
+        conversa.etapa = TRAJETO_SENTIDO
+        self._responder(insc.destino, txt.PEDIR_SENTIDO, (Botao(txt.BOTAO_SO_IDA), Botao(txt.BOTAO_IDA_E_VOLTA)))
+
+    def _receber_sentido(self, insc: Inscrito, conversa: Conversa, texto: str) -> None:
+        t = _normalizar(texto)
+        if "volta" in t:
+            conversa.ida_e_volta = True
+        elif "ida" in t or "so" in t.split() or "só" in t.split():
+            conversa.ida_e_volta = False
+        else:
+            self._responder(insc.destino, txt.SENTIDO_DE_NOVO, (Botao(txt.BOTAO_SO_IDA), Botao(txt.BOTAO_IDA_E_VOLTA)))
+            return
+        conversa.etapa = TRAJETO_HORARIOS
+        pedido = txt.PEDIR_HORAS_IDA_E_VOLTA if conversa.ida_e_volta else txt.PEDIR_HORA_IDA
+        self._responder(insc.destino, pedido, (Botao(txt.BOTAO_SEM_HORARIO),))
+
+    def _receber_horarios(self, insc: Inscrito, conversa: Conversa, texto: str) -> None:
+        horarios = ler_horarios(texto)
+        if horarios is None:
+            self._responder(insc.destino, txt.HORARIO_INVALIDO, (Botao(txt.BOTAO_SEM_HORARIO),))
+            return
+        conversa.hora_ida = horarios[0] if horarios else None
+        conversa.hora_volta = horarios[1] if conversa.ida_e_volta and len(horarios) > 1 else None
+        conversa.etapa = TRAJETO_NOME
+        self._responder(insc.destino, txt.PEDIR_NOME_TRAJETO, tuple(Botao(s) for s in txt.SUGESTOES_NOME_TRAJETO))
+
+    def _tracar(self, origem: Coordenada, destino: Coordenada) -> tuple[RotaEncontrada, bool]:
+        """Rota pelas ruas; se o roteador falhar, linha reta (e avisa)."""
+        if self.roteador is not None:
+            try:
+                return self.roteador.rota(origem, destino), False
+            except Exception as e:
+                log.warning("roteador falhou: %s", e)
+        if self.rota_reserva is None:
+            raise RuntimeError("sem roteador disponível")
+        return self.rota_reserva(origem, destino), True
+
+    def _receber_nome_trajeto(self, dados: Instantaneo, insc: Inscrito, conversa: Conversa, texto: str) -> None:
+        rotulo = _limpar_rotulo(texto)
+        if not rotulo:
+            self._responder(insc.destino, txt.NOME_TRAJETO_INVALIDO, tuple(Botao(s) for s in txt.SUGESTOES_NOME_TRAJETO))
+            return
+        if conversa.origem is None or conversa.destino is None:
+            conversa.limpar()
+            self._iniciar_trajeto(insc, conversa, "")
+            return
+        rota, linha_reta = self._tracar(conversa.origem, conversa.destino)
+        ids = {t.id for t in insc.trajetos}
+        base = _slug(rotulo)
+        novo_id, n = base, 2
+        while novo_id in ids:
+            novo_id, n = f"{base}-{n}", n + 1
+        try:
+            trajeto = Trajeto(
+                novo_id,
+                rotulo,
+                rota.pontos,
+                rota.distancia_km,
+                rota.duracao_min,
+                conversa.ida_e_volta,
+                conversa.hora_ida,
+                conversa.hora_volta,
+            )
+            dados.inscritos[insc.id] = insc.com_trajeto(trajeto)
+        except ErroDominio as e:
+            self._responder(insc.destino, escapar(str(e)))
+            return
+        conversa.limpar()
+        self._responder(insc.destino, txt.trajeto_salvo(trajeto, linha_reta), remover=True)
+
+    # ---------------- trajetos: consulta e remoção ----------------
+    def _indice_trajeto(self, insc: Inscrito, texto: str) -> int | None:
+        numero = _numero_no_inicio(texto)
+        if numero is not None and 1 <= numero <= len(insc.trajetos):
+            return numero - 1
+        alvo = _chave_busca(texto)
+        nomes = [_chave_busca(t.rotulo) for t in insc.trajetos]
+        exato = next((i for i, n in enumerate(nomes) if n == alvo and n != "--"), None)
+        if exato is not None:
+            return exato
+        # "vai chover no trabalho?" contém o nome "trabalho": fica com o nome mais longo que aparece
+        contidos = [(len(n), i) for i, n in enumerate(nomes) if n != "--" and n in alvo]
+        return max(contidos)[1] if contidos else None
+
+    def _botoes_trajetos(self, insc: Inscrito, remover: bool = False) -> tuple[Botao, ...]:
+        return (
+            *(Botao(txt.botao_trajeto(i, t.rotulo, remover)) for i, t in enumerate(insc.trajetos)),
+            Botao(txt.BOTAO_CANCELAR),
+        )
+
+    def _escolher_trajeto_para(self, insc: Inscrito, conversa: Conversa, etapa: str, pergunta: str) -> None:
+        if not insc.trajetos:
+            conversa.limpar()
+            self._responder(insc.destino, txt.SEM_TRAJETOS)
+            return
+        conversa.etapa = etapa
+        remover = etapa == ESCOLHENDO_REMOCAO_TRAJETO
+        self._responder(insc.destino, pergunta.format(lista=txt.lista_trajetos(insc)), self._botoes_trajetos(insc, remover))
+
+    def _perguntar_chuva(self, insc: Inscrito, conversa: Conversa, texto: str, explicito: bool) -> None:
+        if not insc.trajetos:
+            self._responder(insc.destino, txt.SEM_TRAJETOS)
+            return
+        indice = self._indice_trajeto(insc, texto) if texto else None
+        if indice is None and len(insc.trajetos) == 1:
+            indice = 0
+        if indice is None:
+            self._escolher_trajeto_para(insc, conversa, ESCOLHENDO_TRAJETO, txt.ESCOLHER_TRAJETO)
+            return
+        self._responder_chuva(insc, insc.trajetos[indice])
+
+    def _responder_chuva(self, insc: Inscrito, trajeto: Trajeto) -> None:
+        if self.consultor is None:
+            self._responder(insc.destino, txt.SEM_ROTEADOR, remover=True)
+            return
+        self._responder(insc.destino, txt.resposta_trajeto(self.consultor.consultar(trajeto)), remover=True)
+
+    def _escolher_trajeto(self, insc: Inscrito, conversa: Conversa, texto: str) -> None:
+        if _normalizar(texto) in {"cancelar", "nenhum", "deixa", "nao", "não"}:
+            conversa.limpar()
+            self._responder(insc.destino, txt.REMOCAO_CANCELADA.replace("removi", "consultei"), remover=True)
+            return
+        indice = self._indice_trajeto(insc, texto)
+        if indice is None:
+            self._responder(insc.destino, txt.TRAJETO_INVALIDO.format(lista=txt.lista_trajetos(insc)), self._botoes_trajetos(insc))
+            return
+        conversa.limpar()
+        self._responder_chuva(insc, insc.trajetos[indice])
+
+    def _escolher_remocao_trajeto(self, dados: Instantaneo, insc: Inscrito, conversa: Conversa, texto: str) -> None:
+        if _normalizar(texto) in {"cancelar", "nenhum", "deixa", "nao", "não"}:
+            conversa.limpar()
+            self._responder(insc.destino, txt.REMOCAO_CANCELADA, remover=True)
+            return
+        self._remover_trajeto(dados, insc, conversa, texto)
+
+    def _remover_trajeto(self, dados: Instantaneo, insc: Inscrito, conversa: Conversa, texto: str) -> None:
+        if not insc.trajetos:
+            conversa.limpar()
+            self._responder(insc.destino, txt.SEM_TRAJETOS)
+            return
+        indice = self._indice_trajeto(insc, texto)
+        if indice is None:
+            conversa.etapa = ESCOLHENDO_REMOCAO_TRAJETO
+            self._responder(
+                insc.destino, txt.TRAJETO_INVALIDO.format(lista=txt.lista_trajetos(insc)), self._botoes_trajetos(insc, remover=True)
+            )
+            return
+        removido = insc.trajetos[indice]
+        dados.inscritos[insc.id] = insc.sem_trajeto(indice)
+        conversa.limpar()
+        self._responder(insc.destino, txt.TRAJETO_REMOVIDO.format(rotulo=escapar(removido.rotulo)), remover=True)

@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from datetime import datetime, time
+
 from ..dominio.areas_risco import AreaRisco
-from ..dominio.modelos import Avaliacao, Inscrito, ModoAviso, Motivo
+from ..dominio.modelos import Avaliacao, Inscrito, ModoAviso, Motivo, Trajeto
 from ..dominio.modelos import CodigoMotivo as C
 from ..dominio.modelos import NivelRisco as N
 from ..dominio.politica import TipoAviso
 from ..dominio.radar import dbz_para_mm_h
+from ..dominio.trajetos import ChuvaNaJanela, Intensidade, RespostaTrajeto, TipoJanela
 from .html import escapar
 
 EMOJI = {N.NORMAL: "🟢", N.ATENCAO: "🟡", N.ALERTA: "🟠", N.PERIGO: "🔴"}
@@ -346,6 +349,7 @@ NAO_ENTENDI = (
     "• /novo — cadastrar um lugar (localização, CEP ou endereço)\n"
     "• /status — ver a chuva agora\n"
     "• /locais — ver seus lugares\n"
+    "• /trajeto — cadastrar um caminho e saber se vai chover nele\n"
     "• /ajuda — explicação completa"
 )
 COMANDO_DESCONHECIDO = "Não conheço o comando <b>{comando}</b> 🤔\n\n" + NAO_ENTENDI.split("\n", 1)[1]
@@ -361,6 +365,10 @@ AJUDA = (
     "/remover — apagar um lugar\n"
     "/modo — avisos simples ou detalhados (com números)\n"
     "/parar — pausar avisos · /voltar — reativar\n\n"
+    "<b>Trajetos</b> 🛣️\n"
+    "/trajeto — cadastrar um caminho que você faz (ex.: <code>/trajeto Rio Branco 2000 até Rua Halfeld 500</code>)\n"
+    "/chuva — vai chover no trajeto? (ou pergunte: <i>vai chover no trabalho?</i>)\n"
+    "/trajetos — ver seus trajetos · /remover_trajeto — apagar um\n\n"
     "Se um lugar seu fica numa área de risco de deslizamento mapeada pela Defesa Civil, também aviso quando "
     "a chuva acumulada deixa a encosta perigosa ⛰️\n\n"
     "<b>Níveis</b>: 🟡 atenção · 🟠 alerta · 🔴 perigo. "
@@ -418,6 +426,150 @@ def botao_remover(indice: int, rotulo: str) -> str:
     return f"🗑️ {indice + 1}. {rotulo}"
 
 
+# ---------------- Trajetos ----------------
+
+LIMITE_TRAJETOS = "Você já tem 5 trajetos, que é o máximo 📋 Pra cadastrar outro, remova um antes com /remover_trajeto."
+JEITOS_DE_MANDAR_PONTO = (
+    "• toque num dos seus lugares abaixo\n"
+    "• 📍 <b>Localização</b> (clipe → Localização → escolha no mapa)\n"
+    "• 🏠 <b>Endereço</b> ou CEP, ex. <code>Av. Barão do Rio Branco, 2000</code>"
+)
+PEDIR_ORIGEM = (
+    "Bora cadastrar um trajeto 🛣️\n\n"
+    "<b>De onde você sai?</b>\n" + JEITOS_DE_MANDAR_PONTO + "\n\n"
+    "<i>Dica: dá pra mandar tudo de uma vez, ex. <code>/trajeto Rio Branco 2000 até Rua Halfeld 500</code></i>"
+)
+PEDIR_DESTINO = "Anotado a saída ✅\n\n<b>E pra onde você vai?</b>\n" + JEITOS_DE_MANDAR_PONTO
+PERTO_DEMAIS = "A chegada ficou praticamente no mesmo lugar da saída 🤔 Me manda outro ponto de chegada."
+PAPEL = {"origem": "a saída", "destino": "a chegada"}
+CONFIRMAR_PONTO = "Achei isto: <b>{descricao}</b> 👆\n\nÉ aí {papel}? Se o pino estiver longe, toque em <b>Não é</b> e mande o 📍 alfinete."
+PEDIR_SENTIDO = "Beleza! Esse trajeto é <b>só de ida</b> ou <b>ida e volta</b>?"
+BOTAO_SO_IDA = "➡️ Só ida"
+BOTAO_IDA_E_VOLTA = "🔁 Ida e volta"
+SENTIDO_DE_NOVO = "Toque em <b>➡️ Só ida</b> ou <b>🔁 Ida e volta</b> 🙂"
+PEDIR_HORA_IDA = (
+    "Que horas você costuma sair? Ex.: <code>7:30</code>\n"
+    "Se varia, toque em <b>Sem horário fixo</b> que eu olho a partir da hora em que você perguntar."
+)
+PEDIR_HORAS_IDA_E_VOLTA = (
+    "Que horas costumam ser a ida e a volta? Ex.: <code>7:30 e 18:00</code>\n"
+    "Se varia, toque em <b>Sem horário fixo</b> que eu olho a partir da hora em que você perguntar."
+)
+BOTAO_SEM_HORARIO = "Sem horário fixo"
+HORARIO_INVALIDO = (
+    "Não entendi o horário 🤔 Manda assim: <code>7:30</code> ou <code>7h</code> "
+    "(ida e volta: <code>7:30 e 18h</code>), ou toque em <b>Sem horário fixo</b>."
+)
+PEDIR_NOME_TRAJETO = "Último passo ✍️ Como quer chamar esse trajeto? Ex.: <i>trabalho</i>, <i>escola</i>, <i>casa da vó</i> (até 30 letras)."
+SUGESTOES_NOME_TRAJETO = ("💼 Trabalho", "🏫 Escola", "🏠 Casa da família")
+NOME_TRAJETO_INVALIDO = "Preciso de um nome com 1 a 30 letras 🙂 Ex.: trabalho, escola, academia."
+SEM_TRAJETOS = (
+    "Você ainda não tem trajeto cadastrado 🛣️\n"
+    "Manda /trajeto que eu te ajudo, ou tudo de uma vez: <code>/trajeto Rio Branco 2000 até Rua Halfeld 500</code>"
+)
+ESCOLHER_TRAJETO = "Qual trajeto? Toque nele abaixo (ou mande o número):\n{lista}"
+TRAJETO_INVALIDO = "Não achei esse trajeto na sua lista 🤔 Toque num dos botões ou mande o número.\n{lista}"
+ESCOLHER_REMOCAO_TRAJETO = "Qual trajeto você quer remover? Toque nele abaixo (ou mande o número):\n{lista}"
+TRAJETO_REMOVIDO = "🗑️ Trajeto <b>{rotulo}</b> removido."
+SEM_ROTEADOR = "Por enquanto não consigo cadastrar trajetos 😓 Tenta de novo mais tarde."
+INTENSIDADE_EMOJI = {Intensidade.SECO: "🌤️", Intensidade.FRACA: "🌦️", Intensidade.MODERADA: "🌧️", Intensidade.FORTE: "⛈️"}
+INTENSIDADE_NOME = {
+    Intensidade.SECO: "sem chuva prevista",
+    Intensidade.FRACA: "pode chover fraco",
+    Intensidade.MODERADA: "chuva moderada",
+    Intensidade.FORTE: "chuva forte",
+}
+JANELA_NOME = {TipoJanela.AGORA: "Saindo agora", TipoJanela.IDA: "Ida", TipoJanela.VOLTA: "Volta"}
+
+
+def hora(t: time | datetime) -> str:
+    return f"{t.hour:02d}:{t.minute:02d}"
+
+
+def km(v: float) -> str:
+    return f"{v:.1f}".replace(".", ",")
+
+
+def descricao_trajeto(t: Trajeto) -> str:
+    sentido = "ida e volta" if t.ida_e_volta else "só ida"
+    horarios = ""
+    if t.hora_ida:
+        horarios = f" · sai {hora(t.hora_ida)}" + (f", volta {hora(t.hora_volta)}" if t.hora_volta else "")
+    return f"{km(t.distancia_km)} km, ~{t.duracao_min} min · {sentido}{horarios}"
+
+
+def lista_trajetos(inscrito: Inscrito) -> str:
+    if not inscrito.trajetos:
+        return SEM_TRAJETOS
+    return "\n".join(f"{i + 1}. <b>{escapar(t.rotulo)}</b> — {descricao_trajeto(t)}" for i, t in enumerate(inscrito.trajetos))
+
+
+def botao_trajeto(indice: int, rotulo: str, remover: bool = False) -> str:
+    return f"{'🗑️' if remover else '🛣️'} {indice + 1}. {rotulo}"
+
+
+def confirmar_ponto(descricao: str, papel: str) -> str:
+    return CONFIRMAR_PONTO.format(descricao=escapar(descricao), papel=PAPEL[papel])
+
+
+def trajeto_salvo(t: Trajeto, linha_reta: bool) -> str:
+    aviso_rota = "\n<i>Não consegui traçar pelas ruas agora, então considerei a linha reta entre os pontos.</i>" if linha_reta else ""
+    return (
+        f"✅ Trajeto <b>{escapar(t.rotulo)}</b> salvo! {descricao_trajeto(t)}{aviso_rota}\n\n"
+        f"Quando quiser saber se vai chover no caminho, é só perguntar: <i>vai chover no {escapar(t.rotulo.lower())}?</i> "
+        "ou mandar /chuva"
+    )
+
+
+def _dia(quando: datetime, agora: datetime) -> str:
+    dias = (quando.date() - agora.date()).days
+    return "hoje" if dias == 0 else "amanhã" if dias == 1 else quando.strftime("%d/%m")
+
+
+def _trecho(fracao: float | None) -> str:
+    if fracao is None:
+        return ""
+    if fracao < 0.25:
+        return ", perto da saída"
+    if fracao > 0.75:
+        return ", perto da chegada"
+    return ", no meio do caminho"
+
+
+def _linha_chuva(c: ChuvaNaJanela, agora: datetime) -> str:
+    j = c.janela
+    titulo = JANELA_NOME[j.tipo] if j.tipo is TipoJanela.AGORA else f"{JANELA_NOME[j.tipo]}, {_dia(j.partida, agora)} {hora(j.partida)}"
+    if c.sem_dado:
+        return f"❔ <b>{titulo}</b>: sem previsão para esse horário"
+    i = c.intensidade
+    chance = f" (chance {c.probabilidade_max}%)" if c.probabilidade_max is not None else ""
+    if i is Intensidade.SECO:
+        return f"{INTENSIDADE_EMOJI[i]} <b>{titulo}</b>: {INTENSIDADE_NOME[i]}{chance}"
+    detalhe = f"até {mm(c.mm_max)} mm/h" if c.mm_max >= 0.3 else "pouca água"
+    pico = f" por volta das {c.pico.hour}h" if c.pico else ""
+    onde = _trecho(c.fracao_do_caminho) if c.mm_max >= 0.3 else ""
+    return f"{INTENSIDADE_EMOJI[i]} <b>{titulo}</b>: {INTENSIDADE_NOME[i]} — {detalhe}{pico}{onde}{chance}"
+
+
+def resposta_trajeto(r: RespostaTrajeto) -> str:
+    t = r.trajeto
+    linhas = [f"🛣️ <b>{escapar(t.rotulo)}</b> · {descricao_trajeto(t)}", ""]
+    if r.previsao_falhou:
+        linhas.append("😓 A previsão não respondeu agora. Tenta de novo daqui a pouco.")
+    linhas += [_linha_chuva(c, r.agora) for c in r.chuvas]
+    preocupa = any(c.intensidade >= Intensidade.MODERADA for c in r.chuvas)
+    if r.situacao_atual is not None:
+        av = r.situacao_atual
+        motivo = f" — {texto_motivo(av.motivos[0])}" if av.motivos else ""
+        linhas += ["", f"{EMOJI[av.nivel]} <b>Agora</b>: {NOME[av.nivel]} no caminho{motivo}"]
+        preocupa = preocupa or av.nivel >= N.ATENCAO
+    if preocupa and r.pontos_alagamento:
+        nomes = "; ".join(escapar(p.nome) for p in r.pontos_alagamento[:3])
+        linhas += ["", f"⚠️ <b>Já alagou no caminho</b>: {nomes}"]
+    linhas += ["", "<i>Previsão por hora (Open-Meteo); chuva de verão muda rápido, confira de novo perto de sair.</i>"]
+    return "\n".join(linhas)
+
+
 # ---------------- Perfil do bot (menu "/" e tela inicial do Telegram) ----------------
 
 COMANDOS: tuple[tuple[str, str], ...] = (
@@ -425,6 +577,10 @@ COMANDOS: tuple[tuple[str, str], ...] = (
     ("locais", "Ver seus lugares"),
     ("status", "Situação da chuva agora"),
     ("remover", "Remover um lugar"),
+    ("trajeto", "Cadastrar um trajeto (ex.: casa → trabalho)"),
+    ("chuva", "Vai chover no meu trajeto?"),
+    ("trajetos", "Ver seus trajetos"),
+    ("remover_trajeto", "Remover um trajeto"),
     ("modo", "Avisos simples ou detalhados"),
     ("parar", "Pausar os avisos"),
     ("voltar", "Reativar os avisos"),

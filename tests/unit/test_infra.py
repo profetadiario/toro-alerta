@@ -291,3 +291,65 @@ def test_rodar_com_webhook_ativo_le_a_fila_do_worker(tmp_path, monkeypatch):
     urls = [c[1] for c in falso.chamadas]
     assert f"{worker}/getUpdates" in urls
     assert any(c[1].endswith("sendMessage") and "Como eu funciono" in c[2]["text"] for c in falso.chamadas)
+
+
+def test_trajeto_de_ponta_a_ponta_pela_cli(tmp_path, monkeypatch):
+    """Integração: cadastro de trajeto (OSRM falso) e pergunta "vai chover?" (Open-Meteo falso) pela CLI."""
+    from datetime import UTC, datetime
+
+    from tests.conftest import FIXTURES
+    from tests.contrato.test_cemaden import http_cemaden
+    from toro.adaptadores import repositorio as repo_mod
+
+    shutil.copytree(CONFIG, tmp_path / "config")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(cli, "RAIZ", tmp_path)
+    chave = Fernet.generate_key().decode()
+    monkeypatch.setenv("DADOS_CHAVE", chave)
+    monkeypatch.setenv("TELEGRAM_TOKEN", "123456789:AAH-token-de-teste-123")
+
+    def update(uid, texto=None, loc=None):  # type: ignore[no-untyped-def]
+        m = {
+            "message_id": uid,
+            "date": 1765000000,
+            "chat": {"id": 42, "type": "private"},
+            "from": {"id": 42, "is_bot": False, "first_name": "Ana"},
+        }
+        m.update({"text": texto} if texto else {"location": {"latitude": loc[0], "longitude": loc[1]}})
+        return {"update_id": uid, "message": m}
+
+    agora = int(datetime.now(UTC).replace(minute=0, second=0, microsecond=0).timestamp())
+    horas = [agora + 3600 * h for h in range(-2, 30)]
+    previsao = {"hourly": {"time": horas, "precipitation": [6.0] * len(horas), "precipitation_probability": [90] * len(horas)}}
+    falso = http_cemaden(
+        **{
+            "getUpdates": {
+                "ok": True,
+                "result": [
+                    update(1, "/trajeto"),
+                    update(2, loc=(-21.7540, -43.3420)),
+                    update(3, loc=(-21.7609, -43.3478)),
+                    update(4, "Só ida"),
+                    update(5, "Sem horário fixo"),
+                    update(6, "Trabalho"),
+                    update(7, "Toró, vai chover no trabalho?"),
+                ],
+            },
+            "sendMessage": {"ok": True, "result": {}},
+            "router.project-osrm.org": {
+                "code": "Ok",
+                "routes": [{"distance": 1500, "duration": 360, "geometry": {"coordinates": [[-43.342, -21.754], [-43.3478, -21.7609]]}}],
+            },
+            "open-meteo": lambda url: [previsao] * 3,
+            "weather-maps.json": json.loads((FIXTURES / "rainviewer_meta.json").read_text()),
+            ".png": (FIXTURES / "rainviewer_tile_48_71.png").read_bytes(),
+        }
+    )
+    monkeypatch.setattr(cli, "ClienteHttpUrllib", lambda: falso)
+    assert cli.main(["rodar"]) == 0
+
+    textos = [c[2]["text"] for c in falso.chamadas if c[0] == "POST" and c[1].endswith("sendMessage")]
+    assert "chuva moderada" in textos[6] and "<b>Trabalho</b>" in textos[6]
+    dados = repo_mod.RepositorioCriptografado(tmp_path / "dados" / "estado.enc", chave).carregar()
+    [t] = dados.inscritos["telegram:42"].trajetos
+    assert (t.rotulo, t.distancia_km, t.duracao_min) == ("Trabalho", 1.5, 6)
