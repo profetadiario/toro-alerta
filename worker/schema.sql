@@ -4,3 +4,9 @@ CREATE TABLE IF NOT EXISTS atualizacoes (
   payload     TEXT    NOT NULL,
   recebido_em TEXT    NOT NULL
 );
+
+-- Estado do vigia (cron): último relato do Python, último disparo, contagem do mês.
+CREATE TABLE IF NOT EXISTS vigia (
+  chave TEXT PRIMARY KEY,
+  valor TEXT NOT NULL
+);

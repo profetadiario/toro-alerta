@@ -25,6 +25,7 @@ COMANDO_VALIDO = re.compile(r"^[a-z0-9_]{1,32}$")
 CAMINHO_WEBHOOK = "/telegram/webhook"
 ROTULO_WEBHOOK = "toro-alerta/webhook"
 ROTULO_FILA = "toro-alerta/fila"
+ROTULO_VIGIA = "toro-alerta/vigia"
 
 
 def derivar_segredo(token: str, rotulo: str) -> str:
@@ -235,3 +236,11 @@ class CanalTelegram:
         resp = RespostaDTO.model_validate(self.http.enviar_json(self._url("deleteWebhook"), {"drop_pending_updates": False}))
         if not resp.ok:
             raise ErroTelegram(f"deleteWebhook falhou: {resp.description}")
+
+
+def publicar_relato_vigia(http: ClienteHttp, token: str, base_worker: str, relato: dict[str, Any]) -> None:
+    """Manda ao worker o resumo da rodada (sem dados pessoais) para o cron decidir o ritmo."""
+    cab = {"Authorization": f"Bearer {derivar_segredo(token, ROTULO_VIGIA)}"}
+    resp = http.enviar_json(f"{base_worker.rstrip('/')}/vigia", relato, cab)
+    if not isinstance(resp, dict) or not resp.get("ok"):
+        raise ErroTelegram(f"worker recusou o relato: {resp!r}"[:200])

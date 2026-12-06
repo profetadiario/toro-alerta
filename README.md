@@ -54,7 +54,8 @@ backtest garante que os 9 eventos reais dariam "perigo".
 2. **Cadastre o token** no repositório: *Settings → Secrets and variables → Actions
    → New repository secret*, com nome `TELEGRAM_TOKEN` e o token como valor.
 3. **Rode uma vez à mão**: aba *Actions → monitor → Run workflow*. Daí em diante
-   ele roda sozinho a cada ~5 minutos.
+   quem acorda o monitor é o worker do Cloudflare (veja "Webhook" e "Ritmo"
+   abaixo); sem o worker, ele roda só 1x por dia.
 4. **Menu de comandos**: aba *Actions → configurar-bot → Run workflow*. Ele
    registra o menu "/" e a descrição do bot no Telegram (também roda sozinho
    quando os textos em `apresentacao/mensagens.py` mudam).
@@ -87,9 +88,27 @@ Opcional: `DADOS_CHAVE` (gere com `toro gerar-chave`). Sem ela, a chave que
 cifra os cadastros é derivada do token do bot; se um dia você trocar o token, os
 cadastros antigos ficam ilegíveis e as pessoas precisam se cadastrar de novo.
 
+### Ritmo do monitoramento (o "vigia")
+
+Rodar o monitor a cada 5 min o tempo todo gastaria ~8,6 mil min/mês de Actions,
+e o plano grátis em repositório privado dá 2 mil. Por isso o worker tem um cron
+de 5 min (grátis no Cloudflare) que consulta só os pluviômetros da cidade e o
+último resumo enviado pelo Python, e acorda o monitor no ritmo que o tempo pede:
+
+| situação | ritmo |
+|---|---|
+| chuva ≥ 5 mm/h num pluviômetro, radar forte perto, rio em atenção ou alguém em ALERTA/PERIGO | 5 min |
+| chuva fraca, radar moderado perto ou alguém em ATENÇÃO | 15 min |
+| fontes sem resposta (modo seguro) | 30 min |
+| tempo seco | 3 h |
+
+Mensagens ao bot continuam acordando o monitor na hora. Se o mês passar de
+1.500 disparos, o ritmo mínimo vira 15 min; de 1.800, 30 min. Os números ficam
+em `worker/src/vigia.js`.
+
 O repositório pode ser público: os cadastros (localizações e chat_id) ficam
-criptografados no branch `dados`, e os logs nunca mostram o token. Em
-repositório privado, o plano grátis do Actions não cobre um ciclo a cada 5 min.
+criptografados no branch `dados`, e os logs nunca mostram o token. Aí o Actions
+é ilimitado e o vigia continua funcionando do mesmo jeito.
 
 ## Desenvolvimento
 
@@ -111,8 +130,11 @@ Arquitetura, decisões e como estender: [`docs/ARQUITETURA.md`](docs/ARQUITETURA
 
 ## Limitações conhecidas
 
-- **Respostas com atraso**: o bot responde no próximo ciclo (o GitHub agenda no
-  mínimo a cada 5 min e às vezes atrasa).
+- **Respostas com atraso**: sem o webhook, o bot só responde no próximo ciclo.
+  Com o webhook, leva uns 30 a 60 s (o tempo de subir o Actions).
+- **Tempo seco**: no ritmo de 3 h, um temporal que chega de fora só é notado
+  quando começa a chover num pluviômetro da cidade (aí o ritmo cai para 5 min
+  em até 5 min).
 - **Nível do rio**: calculado como `offset − leitura do sensor`. É a convenção que
   fica coerente com as cotas em todas as estações do Cemaden, mas ainda não foi
   confirmada oficialmente.
@@ -121,7 +143,7 @@ Arquitetura, decisões e como estender: [`docs/ARQUITETURA.md`](docs/ARQUITETURA
 - **Pontos de alagamento**: vêm de reportagens, não de uma base oficial, e a
   lista não é completa.
 - **Inatividade**: o GitHub desativa workflows agendados de repositórios públicos
-  depois de 60 dias sem atividade no repositório. Se acontecer, o GitHub avisa por
-  e-mail e basta reativar na aba Actions.
+  depois de 60 dias sem atividade no repositório (só afeta a rede de segurança
+  diária; o vigia do worker não depende disso).
 
 Dados: Cemaden/MCTI · RainViewer · OpenStreetMap/Nominatim (ODbL) · ViaCEP.

@@ -1,11 +1,17 @@
 name: monitor
 
-# Roda o bot (cadastros) e o ciclo de alertas. O GitHub aceita no mínimo
-# 5 minutos entre execuções agendadas e pode atrasar alguns minutos em
-# horários de pico.
+# Roda o bot (cadastros) e o ciclo de alertas.
+#
+# Quem acorda este workflow é o worker do Cloudflare (workflow_dispatch):
+# - na hora, quando alguém manda mensagem ao bot;
+# - pelo cron do worker (o "vigia", worker/src/vigia.js), num ritmo que segue o
+#   tempo: 5 min com chuva forte/alerta, 15 min com chuva fraca, 3 h no seco.
+# Assim o repositório privado cabe nos 2 mil min/mês grátis do Actions.
+#
+# O agendamento abaixo é só rede de segurança, 1x por dia, caso o worker caia.
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "37 10 * * *"
   workflow_dispatch:
 
 # Nunca duas execuções ao mesmo tempo (evita estado sobrescrito).
