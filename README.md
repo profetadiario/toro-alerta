@@ -37,6 +37,30 @@ dizendo o que fazer) ou **detalhado** (chuva agora, última hora, quanto falta p
 deve parar pelo radar e o histórico de 3 h, 12 h, 1 dia e 3 dias).
 Sem parâmetro, o bot explica o que falta e oferece botões.
 
+### Trajetos: "vai chover no meu caminho?"
+
+1. `/trajeto` (ou tudo de uma vez: `/trajeto Olegário Maciel 1930 até Rua Halfeld 500`).
+   Saída e chegada aceitam endereço, CEP, 📍 ou o nome de um lugar já cadastrado ("casa").
+2. Só ida ou ida e volta; horários opcionais (`7:30 e 18h`) ou "Sem horário fixo".
+3. Dá um nome. A rota pelas ruas vem do OSRM (OpenStreetMap) e é guardada já
+   resumida (até 12 pontos).
+4. Pergunta quando quiser: `/chuva`, ou em texto livre — *"Toró, vai chover no trabalho?"*
+
+```
+🛣️ Trabalho · 4,2 km, ~12 min · ida e volta · sai 07:30, volta 18:00
+
+🌤️ Ida, amanhã 07:30: sem chuva prevista (chance 10%)
+⛈️ Volta, hoje 18:00: chuva forte — até 12 mm/h por volta das 18h, perto da chegada (chance 85%)
+
+⚠️ Já alagou no caminho: R. Sen. Feliciano Pena × Av. Brasil
+```
+
+A previsão é a do Open-Meteo, por hora, consultada em todos os pontos da rota
+(um pedido só); o bot também junta a situação de agora (pluviômetros, radar e
+rio, as mesmas regras dos alertas). Comandos: `/trajeto` `/chuva [nome]`
+`/trajetos` `/remover_trajeto [número]`. Por enquanto o bot **só responde quando
+perguntado**: não manda aviso sozinho antes do horário do trajeto.
+
 ## Regras de risco (resumo)
 
 | Sinal | Atenção 🟡 | Alerta 🟠 | Perigo 🔴 |
@@ -148,10 +172,13 @@ Arquitetura, decisões e como estender: [`docs/ARQUITETURA.md`](docs/ARQUITETURA
   confirmada oficialmente.
 - **Radar**: no zoom 7, cada pixel cobre por volta de 1 km. Serve para ver o
   temporal chegando, não para acertar a rua.
+- **Previsão dos trajetos**: o Open-Meteo tem grade de alguns km e passo de 1 hora;
+  pancada de verão localizada pode escapar. Por isso a resposta também traz o
+  que os pluviômetros e o radar mostram agora.
 - **Pontos de alagamento**: vêm de reportagens, não de uma base oficial, e a
   lista não é completa.
 - **Inatividade**: o GitHub desativa workflows agendados de repositórios públicos
   depois de 60 dias sem atividade no repositório (só afeta a rede de segurança
   diária; o vigia do worker não depende disso).
 
-Dados: Cemaden/MCTI · RainViewer · OpenStreetMap/Nominatim (ODbL) · ViaCEP.
+Dados: Cemaden/MCTI · RainViewer · OpenStreetMap/Nominatim/OSRM (ODbL) · ViaCEP · Open-Meteo (CC BY 4.0).
