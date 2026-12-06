@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from ..dominio.agregacao import acumular, combinar_pior, estacoes_proximas
+from ..dominio.areas_risco import AreaRisco, areas_no_ponto
 from ..dominio.limiares import Limiares
 from ..dominio.modelos import (
     CondicoesLocais,
@@ -33,6 +34,7 @@ class Panorama:
     radar: FonteRadar | None
     pontos: tuple[PontoAlagamento, ...]
     falhas: tuple[str, ...]
+    areas_risco: tuple[AreaRisco, ...] = ()
 
 
 def coletar(
@@ -42,6 +44,7 @@ def coletar(
     radar_fabrica: Callable[[], FonteRadar],
     pontos: Sequence[PontoAlagamento],
     paralelismo: int = 6,
+    areas_risco: Sequence[AreaRisco] = (),
 ) -> Panorama:
     falhas: list[str] = []
 
@@ -77,7 +80,7 @@ def coletar(
         falhas.append(f"radar: {e}")
         radar = None
 
-    return Panorama(agora, leituras, rios, radar, tuple(pontos), tuple(falhas))
+    return Panorama(agora, leituras, rios, radar, tuple(pontos), tuple(falhas), tuple(areas_risco))
 
 
 def condicoes_no_ponto(p: Panorama, ponto: Coordenada, perto_do_rio: bool, lim: Limiares) -> CondicoesLocais:
@@ -109,4 +112,5 @@ def condicoes_no_ponto(p: Panorama, ponto: Coordenada, perto_do_rio: bool, lim: 
         radar_aproximacao=radar_aprox,
         rio=rio,
         pontos_proximos=pontos,
+        areas_risco=areas_no_ponto(ponto, p.areas_risco),
     )

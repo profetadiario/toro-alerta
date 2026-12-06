@@ -1,0 +1,103 @@
+"""Avisos de deslizamento para locais dentro de área de risco geológico."""
+
+import pytest
+
+from tests.conftest import AGORA, PRACA_SAO_MATEUS, acumulados, condicoes, local
+from toro.aplicacao.coleta import Panorama, condicoes_no_ponto
+from toro.apresentacao import mensagens as txt
+from toro.dominio.areas_risco import AreaRisco, Frente, GrauRisco
+from toro.dominio.limiares import Limiares
+from toro.dominio.modelos import CodigoMotivo as C
+from toro.dominio.modelos import ErroDominio
+from toro.dominio.modelos import NivelRisco as N
+from toro.dominio.politica import TipoAviso
+from toro.dominio.regras import avaliar
+
+LIM = Limiares()
+P = PRACA_SAO_MATEUS
+LADO = 0.002
+ANEL = ((P.lon - LADO, P.lat - LADO), (P.lon + LADO, P.lat - LADO), (P.lon + LADO, P.lat + LADO), (P.lon - LADO, P.lat - LADO))
+
+
+def area(grau=GrauRisco.R4, frente=Frente.GEOLOGICA, id="a"):  # type: ignore[no-untyped-def]
+    return AreaRisco(id, frente, grau, "Escorregamento planar", "São Mateus", "S1", ((ANEL,),))
+
+
+def nivel_e_codigos(chuva, *areas):  # type: ignore[no-untyped-def]
+    av = avaliar(local(), condicoes(chuva, areas=areas), LIM)
+    return av.nivel, {m.codigo for m in av.motivos}
+
+
+@pytest.mark.parametrize(
+    ("chuva", "nivel", "codigo"),
+    [
+        (acumulados(mm_72h=55), N.ATENCAO, C.DESLIZAMENTO_ATENCAO),
+        (acumulados(mm_72h=85), N.ALERTA, C.DESLIZAMENTO_ALERTA),
+        (acumulados(mm_24h=62), N.ALERTA, C.DESLIZAMENTO_ALERTA),
+        (acumulados(mm_72h=125), N.PERIGO, C.DESLIZAMENTO_PERIGO),
+        (acumulados(mm_24h=95), N.PERIGO, C.DESLIZAMENTO_PERIGO),
+    ],
+)
+def test_chuva_acumulada_em_area_r4(chuva, nivel, codigo):
+    n, codigos = nivel_e_codigos(chuva, area())
+    assert n == nivel and codigo in codigos
+
+
+def test_pouca_chuva_nao_avisa():
+    assert nivel_e_codigos(acumulados(mm_72h=30), area()) == (N.NORMAL, set())
+
+
+def test_fora_de_area_ou_area_de_grau_baixo_nao_gera_aviso_de_deslizamento():
+    chuva = acumulados(mm_72h=125)  # também deixa o solo encharcado (regra de alagamento)
+    for areas in [(), (area(GrauRisco.R2),), (area(frente=Frente.HIDROLOGICA),)]:
+        _, codigos = nivel_e_codigos(chuva, *areas)
+        assert not codigos & {C.DESLIZAMENTO_ATENCAO, C.DESLIZAMENTO_ALERTA, C.DESLIZAMENTO_PERIGO}
+
+
+def test_sem_pluviometro_nao_avisa():
+    assert nivel_e_codigos(None, area()) == (N.NORMAL, set())
+
+
+def test_usa_a_area_mais_grave():
+    av = avaliar(local(), condicoes(acumulados(mm_72h=90), areas=(area(GrauRisco.R3, id="r3"), area(GrauRisco.R4, id="r4"))), LIM)
+    motivo = next(m for m in av.motivos if m.codigo is C.DESLIZAMENTO_ALERTA)
+    assert motivo.valores["grau"] == "R4"
+
+
+def test_area_de_inundacao_aparece_como_contexto_so_em_alerta():
+    hid = area(GrauRisco.R3, Frente.HIDROLOGICA, "h")
+    _, codigos = nivel_e_codigos(acumulados(mm_1h=16), hid)
+    assert C.AREA_INUNDACAO in codigos
+    _, codigos = nivel_e_codigos(acumulados(mm_72h=72), hid)  # só atenção
+    assert C.AREA_INUNDACAO not in codigos
+
+
+def test_mensagem_de_perigo_de_deslizamento_orienta_sair_de_casa():
+    av = avaliar(local(), condicoes(acumulados(mm_72h=130), areas=(area(),)), LIM)
+    texto = txt.aviso(av, TipoAviso.SUBIU)
+    assert "deslizamento" in texto and "saia de casa" in texto and "199" in texto
+    assert "ruas alagadas" not in texto  # perigo é só de deslizamento
+
+
+def test_mensagem_de_alerta_de_deslizamento_pede_atencao_aos_sinais():
+    av = avaliar(local(), condicoes(acumulados(mm_72h=85), areas=(area(),)), LIM)
+    assert "rachaduras" in txt.aviso(av, TipoAviso.SUBIU)
+
+
+def test_coleta_marca_as_areas_do_ponto():
+    p = Panorama(AGORA, (), (), None, (), (), (area(), area(frente=Frente.HIDROLOGICA, id="h")))
+    cond = condicoes_no_ponto(p, P, False, LIM)
+    assert {a.id for a in cond.areas_risco} == {"a", "h"}
+
+
+@pytest.mark.parametrize(
+    "valores",
+    [
+        {"deslizamento_grau_minimo": 5},
+        {"deslizamento_72h_atencao_mm": 100, "deslizamento_72h_alerta_mm": 80},
+        {"deslizamento_24h_alerta_mm": 100, "deslizamento_24h_perigo_mm": 90},
+    ],
+)
+def test_limiares_de_deslizamento_validados(valores):
+    with pytest.raises(ErroDominio):
+        Limiares(**valores)
