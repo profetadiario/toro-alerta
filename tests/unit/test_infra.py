@@ -260,3 +260,34 @@ def test_cadastro_por_cep_de_ponta_a_ponta_pela_cli(tmp_path, monkeypatch):
     assert local.rotulo == "Escola"
     assert local.posicao.lat == pytest.approx(-21.7561, abs=1e-3)
     assert dados.cursores["telegram"] == 3
+
+
+def test_rodar_com_webhook_ativo_le_a_fila_do_worker(tmp_path, monkeypatch):
+    """Integração: com webhook registrado, o ciclo lê a fila do worker (não o getUpdates do Telegram)."""
+    from tests.conftest import FIXTURES
+    from tests.contrato.test_cemaden import http_cemaden
+
+    shutil.copytree(CONFIG, tmp_path / "config")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(cli, "RAIZ", tmp_path)
+    monkeypatch.setenv("DADOS_CHAVE", Fernet.generate_key().decode())
+    monkeypatch.setenv("TELEGRAM_TOKEN", "123456789:AAH-token-de-teste-123")
+    worker = "https://toro-alerta.exemplo.workers.dev"
+    remetente = {"id": 42, "is_bot": False}
+    mensagem = {"message_id": 5, "date": 1, "chat": {"id": 42, "type": "private"}, "from": remetente, "text": "/ajuda"}
+    upd = {"update_id": 5, "message": mensagem}
+    falso = http_cemaden(
+        **{
+            "getWebhookInfo": {"ok": True, "result": {"url": f"{worker}/telegram/webhook"}},
+            "workers.dev/getUpdates": {"ok": True, "result": [upd]},
+            "api.telegram.org/bot123456789:AAH-token-de-teste-123/getUpdates": AssertionError("não deveria fazer polling"),
+            "sendMessage": {"ok": True, "result": {}},
+            "weather-maps.json": json.loads((FIXTURES / "rainviewer_meta.json").read_text()),
+            ".png": (FIXTURES / "rainviewer_tile_48_71.png").read_bytes(),
+        }
+    )
+    monkeypatch.setattr(cli, "ClienteHttpUrllib", lambda: falso)
+    assert cli.main(["rodar"]) == 0
+    urls = [c[1] for c in falso.chamadas]
+    assert f"{worker}/getUpdates" in urls
+    assert any(c[1].endswith("sendMessage") and "Como eu funciono" in c[2]["text"] for c in falso.chamadas)

@@ -62,6 +62,25 @@ backtest garante que os 9 eventos reais dariam "perigo".
 
 Bot oficial: [@AlertaToro_bot](https://t.me/AlertaToro_bot).
 
+### Resposta rápida (opcional): webhook no Cloudflare
+
+Sem webhook, o bot lê as mensagens a cada ciclo (até ~5–10 min). Com o webhook,
+a mensagem chega na hora a um Cloudflare Worker grátis (`worker/`), que mostra
+"digitando…" e acorda o workflow `monitor`: a resposta sai em ~30–60 s.
+
+1. Crie uma conta grátis no Cloudflare e abra **Workers & Pages** uma vez.
+2. Gere um token em *My Profile → API Tokens → Create Token → "Edit Cloudflare
+   Workers"*, adicionando a permissão **Account · D1 · Edit**.
+3. Gere um token do GitHub em *Settings → Developer settings → Fine-grained
+   tokens*: só o repositório `toro-alerta`, permissão **Actions: Read and write**.
+4. Cadastre os segredos `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` e
+   `GH_DISPATCH_TOKEN` e rode *Actions → webhook → Run workflow*.
+
+O workflow cria o banco D1, publica o worker, cadastra os segredos dele e
+registra o webhook no Telegram. O `monitor` percebe sozinho que o webhook está
+ativo e passa a ler a fila do worker; para voltar ao modo antigo:
+`toro remover-webhook`.
+
 Opcional: `DADOS_CHAVE` (gere com `toro gerar-chave`). Sem ela, a chave que
 cifra os cadastros é derivada do token do bot; se um dia você trocar o token, os
 cadastros antigos ficam ilegíveis e as pessoas precisam se cadastrar de novo.

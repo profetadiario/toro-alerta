@@ -24,3 +24,15 @@ jobs:
         run: mypy src
       - name: Testes + cobertura (mínimo 85%)
         run: pytest --cov --cov-report=term-missing
+
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Testes do webhook (Cloudflare Worker)
+        working-directory: worker
+        run: npm test

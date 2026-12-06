@@ -6,6 +6,8 @@ os demais, e o cursor avança mesmo assim para não reprocessar lixo.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import logging
 import re
 from collections.abc import Sequence
@@ -20,6 +22,21 @@ from ..portas import ClienteHttp, MensagemRecebida, MensagemSaida
 log = logging.getLogger(__name__)
 API = "https://api.telegram.org/bot{token}/{metodo}"
 COMANDO_VALIDO = re.compile(r"^[a-z0-9_]{1,32}$")
+CAMINHO_WEBHOOK = "/telegram/webhook"
+ROTULO_WEBHOOK = "toro-alerta/webhook"
+ROTULO_FILA = "toro-alerta/fila"
+
+
+def derivar_segredo(token: str, rotulo: str) -> str:
+    """Segredo derivado do token do bot (HMAC-SHA256, hex). O worker deriva igual."""
+    return hmac.new(token.encode(), rotulo.encode(), hashlib.sha256).hexdigest()
+
+
+def base_da_fila(url_webhook: str) -> str | None:
+    """URL do webhook registrado -> base da fila no worker; None se não for o nosso worker."""
+    if url_webhook.startswith("https://") and url_webhook.endswith(CAMINHO_WEBHOOK):
+        return url_webhook[: -len(CAMINHO_WEBHOOK)]
+    return None
 
 
 class _Base(BaseModel):
@@ -68,11 +85,15 @@ class ErroTelegram(RuntimeError):
 class CanalTelegram:
     nome = "telegram"
 
-    def __init__(self, http: ClienteHttp, token: str) -> None:
+    def __init__(self, http: ClienteHttp, token: str, fila_url: str | None = None) -> None:
+        """`fila_url`: base do worker do webhook. Sem ela, lê direto do Telegram (getUpdates)."""
         if not token or ":" not in token:
             raise ValueError("token do bot do Telegram ausente ou inválido")
+        if fila_url is not None and not fila_url.startswith("https://"):
+            raise ValueError("a fila do webhook precisa ser https")
         self.http = http
         self._token = token
+        self.fila_url = fila_url.rstrip("/") if fila_url else None
 
     def _url(self, metodo: str) -> str:
         return API.format(token=self._token, metodo=metodo)
@@ -81,7 +102,12 @@ class CanalTelegram:
         params: dict[str, Any] = {"timeout": 0, "allowed_updates": '["message"]'}
         if a_partir_de is not None:
             params["offset"] = a_partir_de
-        resp = RespostaDTO.model_validate(self.http.obter_json(self._url("getUpdates"), params))
+        if self.fila_url:
+            cab = {"Authorization": f"Bearer {derivar_segredo(self._token, ROTULO_FILA)}"}
+            bruto = self.http.obter_json(f"{self.fila_url}/getUpdates", params, cab)
+        else:
+            bruto = self.http.obter_json(self._url("getUpdates"), params)
+        resp = RespostaDTO.model_validate(bruto)
         if not resp.ok or not isinstance(resp.result, list):
             raise ErroTelegram(f"getUpdates falhou: {resp.description}")
         saida: list[MensagemRecebida] = []
@@ -177,3 +203,35 @@ class CanalTelegram:
             resp = RespostaDTO.model_validate(self.http.enviar_json(self._url(metodo), corpo))
             if not resp.ok:
                 raise ErroTelegram(f"{metodo} falhou: {resp.description}")
+
+    # ---------------- Webhook ----------------
+
+    def url_webhook(self) -> str:
+        """URL de webhook registrada no Telegram ('' se o bot usa polling)."""
+        resp = RespostaDTO.model_validate(self.http.obter_json(self._url("getWebhookInfo")))
+        if not resp.ok or not isinstance(resp.result, dict):
+            raise ErroTelegram(f"getWebhookInfo falhou: {resp.description}")
+        url = resp.result.get("url", "")
+        return url if isinstance(url, str) else ""
+
+    def registrar_webhook(self, base_worker: str) -> str:
+        base = base_worker.rstrip("/")
+        if not base.startswith("https://") or "?" in base or "#" in base:
+            raise ValueError("a URL do worker precisa ser https, sem parâmetros")
+        url = base + CAMINHO_WEBHOOK
+        corpo = {
+            "url": url,
+            "secret_token": derivar_segredo(self._token, ROTULO_WEBHOOK),
+            "allowed_updates": ["message"],
+            "max_connections": 5,
+        }
+        resp = RespostaDTO.model_validate(self.http.enviar_json(self._url("setWebhook"), corpo))
+        if not resp.ok:
+            raise ErroTelegram(f"setWebhook falhou: {resp.description}")
+        return url
+
+    def remover_webhook(self) -> None:
+        """Volta ao polling (as mensagens pendentes são mantidas)."""
+        resp = RespostaDTO.model_validate(self.http.enviar_json(self._url("deleteWebhook"), {"drop_pending_updates": False}))
+        if not resp.ok:
+            raise ErroTelegram(f"deleteWebhook falhou: {resp.description}")

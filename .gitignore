@@ -9,3 +9,5 @@ __pycache__/
 dados/
 .dados/
 docs/data/
+worker/node_modules/
+worker/.wrangler/
