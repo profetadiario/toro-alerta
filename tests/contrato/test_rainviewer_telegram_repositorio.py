@@ -146,7 +146,9 @@ def test_ida_e_volta_criptografada(tmp_path):
     assert repo.carregar() == Instantaneo()
     repo.salvar(instantaneo())
     bruto = (tmp_path / "d" / "estado.enc").read_bytes()
-    assert b"Ana" not in bruto and b"-21.77" not in bruto  # nada legível em disco
+    # nada legível em disco. Aspas e ponto não existem no base64 do Fernet: buscar só
+    # b"Ana" falhava de vez em quando, porque o texto cifrado aleatório pode conter "Ana".
+    assert b'"Ana"' not in bruto and b"-21.77" not in bruto
     assert repo.carregar() == instantaneo()
 
 
