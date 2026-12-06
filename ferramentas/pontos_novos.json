@@ -1,21 +1,63 @@
 [
- {"id": "luizfavero", "tipo": "cruzamento", "ruas": ["Rua Luiz Fávero", "Rua Diva Garcia"], "bairro": "Linhares"},
- {"id": "italia", "tipo": "rua", "ruas": ["Rua Itália"], "bairro": "Linhares"},
- {"id": "josesobreira", "tipo": "rua", "ruas": ["Rua José Sobreira"], "bairro": "Linhares"},
- {"id": "malvaccini", "tipo": "rua", "ruas": ["Rua Octávio Malvaccini"], "bairro": "São Pedro"},
- {"id": "badygeara", "tipo": "cruzamento", "ruas": ["Rua Salvador de Moura Fontes", "Rua Bady Geara"], "bairro": "Santa Efigênia"},
- {"id": "marciano", "tipo": "rua", "ruas": ["Rua Marciano Pinto"], "bairro": "Santa Efigênia"},
- {"id": "ettiene", "tipo": "rua", "ruas": ["Rua Doutor Ettiene Loures"], "bairro": "Ipiranga"},
- {"id": "sebastiaorezende", "tipo": "rua", "ruas": ["Avenida Sebastião Carlos Rezende"], "bairro": "Cachoeira"},
- {"id": "cerqueira", "tipo": "cruzamento", "ruas": ["Rua Francisco Cerqueira Cruzeiro", "Estrada Athos Branco da Rosa"], "bairro": "Santo Antônio"},
- {"id": "brasillourdes", "tipo": "cruzamento", "ruas": ["Avenida Brasil", "Rua Ewbank da Câmara"], "bairro": "Nossa Senhora de Lourdes"},
- {"id": "bernardo", "tipo": "rua", "ruas": ["Rua Bernardo Mascarenhas"], "bairro": "Democrata"},
- {"id": "acessonorte", "tipo": "rua", "ruas": ["Avenida Garcia Rodrigues Paes"], "bairro": "Industrial"},
- {"id": "eutropio", "tipo": "rua", "ruas": ["Rua Doutor José Eutrópio"], "bairro": "Santa Terezinha"},
- {"id": "franciscoalmeida", "tipo": "rua", "ruas": ["Rua Francisco de Almeida"], "bairro": "Cerâmica"},
- {"id": "industrial", "tipo": "bairro", "ruas": [], "bairro": "Industrial"},
- {"id": "jardimesperanca", "tipo": "bairro", "ruas": [], "bairro": "Jardim Esperança"},
- {"id": "viladossonhos", "tipo": "bairro", "ruas": [], "bairro": "Vila dos Sonhos"},
- {"id": "sargentocunha", "tipo": "cruzamento", "ruas": ["Rua Sargento Cunha", "Rua Paracatu"], "bairro": "Bandeirantes"},
- {"id": "olavobilac", "tipo": "cruzamento", "ruas": ["Rua Olavo Bilac", "Rua Eunice Weaver"], "bairro": "Cerâmica"}
+ {
+  "id": "luizfavero",
+  "tipo": "cruzamento",
+  "ruas": [
+   "Rua Luiz Fávero",
+   "Rua Diva Garcia"
+  ],
+  "bairro": "Linhares"
+ },
+ {
+  "id": "badygeara",
+  "tipo": "cruzamento",
+  "ruas": [
+   "Rua Salvador de Moura Fontes",
+   "Rua Bady Geara"
+  ],
+  "bairro": "Santa Efigênia"
+ },
+ {
+  "id": "ettiene",
+  "tipo": "rua",
+  "ruas": [
+   "Rua Doutor Ettiene Loures"
+  ],
+  "bairro": "Ipiranga",
+  "variantes": [
+   "Rua Ettiene Loures",
+   "Rua Etienne Loures",
+   "Rua Dr. Ettiene Loures"
+  ]
+ },
+ {
+  "id": "sebastiaorezende",
+  "tipo": "rua",
+  "ruas": [
+   "Avenida Sebastião Carlos Rezende"
+  ],
+  "bairro": "Cachoeira",
+  "variantes": [
+   "Rua Sebastião Carlos Rezende",
+   "Avenida Sebastião Carlos de Rezende",
+   "Sebastião Carlos Rezende"
+  ]
+ },
+ {
+  "id": "brasillourdes",
+  "tipo": "rua",
+  "ruas": [
+   "Avenida Brasil"
+  ],
+  "bairro": "Nossa Senhora de Lourdes"
+ },
+ {
+  "id": "sargentocunha",
+  "tipo": "cruzamento",
+  "ruas": [
+   "Rua Sargento Cunha",
+   "Rua Paracatu"
+  ],
+  "bairro": "Bandeirantes"
+ }
 ]
