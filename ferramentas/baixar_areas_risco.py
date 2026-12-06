@@ -3,8 +3,8 @@
 Uso: python ferramentas/baixar_areas_risco.py [pasta_saida]   (padrão: config/areas_risco)
 
 Grava uma base por frente:
-- geologico.geojson   (deslizamento): SISURB da PJF; se o SISURB falhar, usa as
-  camadas geológicas do My Maps.
+- geologico.geojson   (deslizamento): camadas geológicas do My Maps; se vierem
+  vazias, usa o SISURB da PJF.
 - hidrologico.geojson (inundação/alagamento): camadas hidrológicas do My Maps.
 
 Roda no GitHub Actions (workflow areas-risco), porque precisa de internet aberta.
@@ -89,7 +89,6 @@ def gravar(arquivo: Path, feicoes: list[dict[str, Any]], fontes: list[str]) -> N
 
 def main() -> int:
     saida = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("config/areas_risco")
-    erros = 0
 
     desc_kml = Descartes()
     try:
@@ -99,25 +98,28 @@ def main() -> int:
             print(f"My Maps · {frente} · {fonte}: {n}")
     except Exception as e:
         print(f"!! My Maps falhou: {e!r}")
-        kml, erros = [], erros + 1
+        kml = []
     if desc_kml:
         print(f"My Maps descartadas: {dict(desc_kml)}")
 
-    desc_sis = Descartes()
-    try:
-        geo = areas_do_sisurb(baixar_sisurb(), desc_sis)
-        fontes_geo = [SISURB.rsplit("/query", 1)[0]]
-        print(f"SISURB: {len(geo)} áreas")
-    except Exception as e:
-        print(f"!! SISURB falhou: {e!r}; usando camadas geológicas do My Maps")
-        geo = [f for f in kml if f["properties"]["frente"] == "geologica"]
-        fontes_geo, erros = [MYMAPS_VER], erros + 1
-    if desc_sis:
-        print(f"SISURB descartadas: {dict(desc_sis)}")
+    # Geológico: o My Maps é o mais novo e completo (jan/2026). O SISURB
+    # (ago/2025) fica de reserva; ele nem sempre resolve fora do Brasil.
+    geo = [f for f in kml if f["properties"]["frente"] == "geologica"]
+    fontes_geo = [MYMAPS_VER]
+    if not geo:
+        desc_sis = Descartes()
+        try:
+            geo = areas_do_sisurb(baixar_sisurb(), desc_sis)
+            fontes_geo = [SISURB.rsplit("/query", 1)[0]]
+            print(f"SISURB: {len(geo)} áreas")
+        except Exception as e:
+            print(f"!! SISURB falhou: {e!r}")
+        if desc_sis:
+            print(f"SISURB descartadas: {dict(desc_sis)}")
 
     gravar(saida / "geologico.geojson", geo, fontes_geo)
     gravar(saida / "hidrologico.geojson", [f for f in kml if f["properties"]["frente"] == "hidrologica"], [MYMAPS_VER])
-    return 1 if erros == 2 else 0
+    return 1 if not kml and not geo else 0  # falha só se nenhuma fonte respondeu
 
 
 if __name__ == "__main__":

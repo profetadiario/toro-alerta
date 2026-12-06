@@ -14,6 +14,8 @@ polígono válido são descartadas e contadas em `Descartes`.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import unicodedata
 import xml.etree.ElementTree as ET
 from collections import Counter
@@ -39,6 +41,16 @@ def _texto(valor: Any) -> str:
         return ""
     s = str(valor).strip()
     return "" if s in {"-", "None", "null", "<Null>"} else " ".join(s.split())
+
+
+def _frase(texto: str) -> str:
+    """'ESCORREGAMENTO PLANAR' e 'Escorregamento Planar' viram 'Escorregamento planar'."""
+    return texto[:1].upper() + texto[1:].lower() if texto else ""
+
+
+def _impressao(poligonos: list[list[list[list[float]]]]) -> str:
+    """Id estável para quem não tem id na fonte: muda só se o desenho mudar."""
+    return hashlib.sha1(json.dumps(poligonos).encode(), usedforsecurity=False).hexdigest()[:10]
 
 
 def _inteiro(valor: Any) -> int | None:
@@ -123,7 +135,7 @@ def areas_do_sisurb(geojson: dict[str, Any], descartes: Descartes | None = None)
         if not poligonos:
             descartes["sem polígono"] += 1
             continue
-        processo = _texto(p.get("PROCESSO")) or _texto(p.get("TIPOLOGIA"))
+        processo = _frase(_texto(p.get("PROCESSO")) or _texto(p.get("TIPOLOGIA")))
         oid = _texto(p.get("OBJECTID")) or str(len(saida) + 1)
         saida.append(
             feicao(
@@ -188,7 +200,7 @@ def areas_do_kml(kml: bytes, descartes: Descartes | None = None) -> list[dict[st
 
     def ler(pm: ET.Element, camada: str) -> None:
         d = _dados_kml(pm)
-        processo = _primeiro(d, "processo", "tipologia")
+        processo = _frase(_primeiro(d, "processo", "tipologia"))
         frente = frente_do_texto(_primeiro(d, "tipo_risco", "tipo"), camada, processo)
         if frente is None:
             descartes["frente desconhecida"] += 1
@@ -203,7 +215,7 @@ def areas_do_kml(kml: bytes, descartes: Descartes | None = None) -> list[dict[st
             descartes["sem polígono"] += 1
             return
         prefixo = "mymaps-hid" if frente is Frente.HIDROLOGICA else "mymaps-geo"
-        base = f"{prefixo}-{_primeiro(d, 'fid', 'objectid', 'id') or 'x'}"
+        base = f"{prefixo}-{_primeiro(d, 'fid', 'objectid', 'id') or _impressao(poligonos)}"
         vistos[base] += 1
         ident = base if vistos[base] == 1 else f"{base}-{vistos[base]}"  # camadas diferentes repetem o fid
         saida.append(

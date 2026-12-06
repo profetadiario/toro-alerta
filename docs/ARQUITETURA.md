@@ -162,7 +162,7 @@ Base separada por frente em `config/areas_risco/`, uma feição GeoJSON por linh
 
 | Arquivo | Frente | Fonte |
 |---|---|---|
-| `geologico.geojson` | deslizamento, escorregamento, queda de blocos | SISURB da PJF, camada `SISURB_dcivil/Risco_Geológico_2025_08` (reserva: camadas geológicas do My Maps) |
+| `geologico.geojson` | deslizamento, escorregamento, queda de blocos | camadas geológicas do My Maps abaixo (jan/2026); reserva: SISURB da PJF, camada `SISURB_dcivil/Risco_Geológico_2025_08` (ago/2025) |
 | `hidrologico.geojson` | inundação, alagamento | My Maps da Defesa Civil "Mapeamento de Áreas de Risco Geológico e Hidrológico - Juiz de Fora/MG" (KML) |
 
 Cada área tem `id`, `frente`, `grau` (R1 baixo a R4 muito alto), `processo`,

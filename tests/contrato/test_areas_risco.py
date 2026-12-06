@@ -62,6 +62,18 @@ def test_ids_repetidos_no_kml_ganham_sufixo():
     assert ids == ["mymaps-hid-4", "mymaps-hid-4-2"]
 
 
+def test_sem_fid_o_id_vem_do_desenho_e_e_estavel():
+    kml = (FIXTURES / "mymaps_areas_risco.kml").read_bytes().replace(b'<Data name="fid"><value>4</value></Data>', b"")
+    ids = [f["properties"]["id"] for f in areas_do_kml(kml)]
+    assert ids == [f["properties"]["id"] for f in areas_do_kml(kml)]
+    assert all(len(i.rsplit("-", 1)[1]) == 10 for i in ids) and ids[0].startswith("mymaps-hid-")
+
+
+def test_processo_em_caixa_de_frase():
+    kml = (FIXTURES / "mymaps_areas_risco.kml").read_bytes()
+    assert {f["properties"]["processo"] for f in areas_do_kml(kml)} == {"Alagamento", "Escorregamento planar"}
+
+
 def test_frente_do_texto():
     assert frente_do_texto("HIDROLOGICO") is Frente.HIDROLOGICA
     assert frente_do_texto("H") is Frente.HIDROLOGICA
