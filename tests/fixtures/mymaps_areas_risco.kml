@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>Mapeamento de Áreas de Risco Geológico e Hidrológico - Juiz de Fora/MG</name>
+    <Folder>
+      <name>Mapeamento de Áreas de Risco Hidrológico</name>
+      <Placemark>
+        <name/>
+        <ExtendedData>
+          <Data name="fid"><value>4</value></Data>
+          <Data name="Bairro"><value>ARAUJO</value></Data>
+          <Data name="Regiao"><value>NORTE</value></Data>
+          <Data name="Risco"><value>R2</value></Data>
+          <Data name="Processo"><value>ALAGAMENTO</value></Data>
+          <Data name="Populacao"><value>292</value></Data>
+          <Data name="Setor"><value>N_21_L2_S10</value></Data>
+          <Data name="Tipo_Risco"><value>HIDROLOGICO</value></Data>
+        </ExtendedData>
+        <Polygon><outerBoundaryIs><LinearRing><coordinates>
+          -43.40,-21.70,0 -43.39,-21.70,0 -43.39,-21.69,0 -43.40,-21.69,0 -43.40,-21.70,0
+        </coordinates></LinearRing></outerBoundaryIs></Polygon>
+      </Placemark>
+      <Placemark>
+        <ExtendedData>
+          <Data name="fid"><value>5</value></Data>
+          <Data name="Bairro"><value>SEM GRAU</value></Data>
+          <Data name="Risco"><value></value></Data>
+          <Data name="Tipo_Risco"><value>HIDROLOG</value></Data>
+        </ExtendedData>
+        <Polygon><outerBoundaryIs><LinearRing><coordinates>
+          -43.40,-21.70 -43.39,-21.70 -43.39,-21.69 -43.40,-21.70
+        </coordinates></LinearRing></outerBoundaryIs></Polygon>
+      </Placemark>
+    </Folder>
+    <Folder>
+      <name>Mapeamento de Áreas de Risco Geológico</name>
+      <Placemark>
+        <ExtendedData>
+          <Data name="fid"><value>4</value></Data>
+          <Data name="Bairro"><value>Vila Ideal</value></Data>
+          <Data name="Risco"><value>R4</value></Data>
+          <Data name="Processo"><value>Escorregamento planar</value></Data>
+        </ExtendedData>
+        <MultiGeometry>
+          <Polygon><outerBoundaryIs><LinearRing><coordinates>
+            -43.33,-21.78 -43.32,-21.78 -43.32,-21.77 -43.33,-21.77
+          </coordinates></LinearRing></outerBoundaryIs></Polygon>
+        </MultiGeometry>
+      </Placemark>
+    </Folder>
+  </Document>
+</kml>
