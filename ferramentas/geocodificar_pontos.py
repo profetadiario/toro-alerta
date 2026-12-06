@@ -20,7 +20,7 @@ import urllib.request
 
 UA = "toro-alerta/1.0 (+https://github.com/profetadiario/toro-alerta)"
 CAIXA = (-21.95, -43.55, -21.60, -43.20)  # sul, oeste, norte, leste (JF)
-OVERPASS = "https://overpass-api.de/api/interpreter"
+OVERPASSES = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
 NOMINATIM = "https://nominatim.openstreetmap.org/search"
 
 
@@ -54,7 +54,15 @@ way["highway"]["name"~"{a}",i]({s},{o},{n},{l})->.a;
 way["highway"]["name"~"{b}",i]({s},{o},{n},{l})->.b;
 node(w.a)(w.b);
 out;"""
-    r = pedir(OVERPASS, urllib.parse.urlencode({"data": q}).encode())
+    r: object = None
+    for tentativa in range(6):  # servidores públicos do Overpass dão 502/429 com frequência
+        try:
+            r = pedir(OVERPASSES[tentativa % len(OVERPASSES)], urllib.parse.urlencode({"data": q}).encode())
+            break
+        except Exception:  # noqa: BLE001
+            time.sleep(3 * (tentativa + 1))
+    else:
+        raise RuntimeError("Overpass indisponível")
     nos = r.get("elements", []) if isinstance(r, dict) else []
     if not nos:
         return None
@@ -74,7 +82,9 @@ def main() -> None:
                 if res is None:  # sem nó em comum: cai para a primeira rua
                     it = {**it, "tipo": "rua"}
             if res is None and it["tipo"] == "rua":
-                achado = nominatim(f"{it['ruas'][0]}, {it.get('bairro', '')}, Juiz de Fora, MG") or nominatim(f"{it['ruas'][0]}, Juiz de Fora, MG")
+                achado = None
+                for nome in it["ruas"][:1] + it.get("variantes", []):
+                    achado = achado or nominatim(f"{nome}, {it.get('bairro', '')}, Juiz de Fora, MG") or nominatim(f"{nome}, Juiz de Fora, MG")
                 if achado:
                     res = {"lat": round(float(achado["lat"]), 5), "lon": round(float(achado["lon"]), 5), "fonte": "nominatim: " + achado["display_name"][:120]}
             if res is None and it["tipo"] == "bairro":
