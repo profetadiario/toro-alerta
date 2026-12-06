@@ -30,7 +30,11 @@ GitHub Actions, sem servidor.
 • pontos que já alagaram perto: R. Sen. Feliciano Pena × Av. Brasil, Mergulhão
 ```
 
-Comandos: `/novo [CEP ou endereço]` `/locais` `/status` `/remover [número]` `/parar` `/voltar` `/ajuda`.
+Comandos: `/novo [CEP ou endereço]` `/locais` `/status [detalhado]` `/modo [simples|detalhado]` `/remover [número]` `/parar` `/voltar` `/ajuda`.
+
+Cada pessoa escolhe como recebe os avisos com `/modo`: **simples** (padrão: uma frase curta, sem números,
+dizendo o que fazer) ou **detalhado** (chuva agora, última hora, quanto falta para alagar, quando a chuva
+deve parar pelo radar e o histórico de 3 h, 12 h, 1 dia e 3 dias).
 Sem parâmetro, o bot explica o que falta e oferece botões.
 
 ### Trajetos: "vai chover no meu caminho?"
@@ -65,9 +69,13 @@ perguntado**: não manda aviso sozinho antes do horário do trajeto.
 | Chuva em 3 h | | | ≥ 35 mm |
 | Solo (72 h) | ≥ 70 mm | | |
 | Radar | moderada a ≤ 25 km | núcleo forte (≥ 45 dBZ) a ≤ 25 km | forte sobre o local |
+| Deslizamento, só para locais em área de risco R3/R4 da Defesa Civil | 3 dias ≥ 50 mm | 3 dias ≥ 80 mm ou 24 h ≥ 60 mm | 3 dias ≥ 120 mm ou 24 h ≥ 90 mm |
 | Rio, só para locais a ≤ 500 m dele | 7 dias ≥ 100 mm | 7 dias ≥ 150 mm · nível ≥ cota de atenção | 7 dias ≥ 190 mm · nível ≥ cota de alerta |
 
-Os limiares vêm de 9 temporais com alagamento (2022–2026) e de 19 anos da estação
+Os limiares de deslizamento são valores iniciais, no padrão de chuva acumulada dos
+planos de contingência, e ainda precisam ser calibrados com as ocorrências de JF.
+As áreas de risco vêm do mapa da Defesa Civil (`config/areas_risco/`). Os demais
+limiares vêm de 9 temporais com alagamento (2022–2026) e de 19 anos da estação
 A518 do INMET. Estão em `config/limiares.json` e podem ser ajustados. O teste de
 backtest garante que os 9 eventos reais dariam "perigo".
 

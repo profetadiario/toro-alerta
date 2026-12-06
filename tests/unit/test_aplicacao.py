@@ -14,6 +14,7 @@ from toro.dominio.modelos import (
     Estacao,
     Inscrito,
     Local,
+    ModoAviso,
     Motivo,
 )
 from toro.dominio.modelos import (
@@ -57,6 +58,9 @@ class RadarFixo:
 
     def amostrar(self, centro, raio_km, dbz_forte):  # type: ignore[no-untyped-def]
         return AmostraRadar(self.dbz, self.km if raio_km > 5 else None)
+
+    def previsao(self, centro):  # type: ignore[no-untyped-def]
+        return None
 
 
 def panorama(radar=None, falha_lista=False):  # type: ignore[no-untyped-def]
@@ -105,7 +109,7 @@ def test_ciclo_avisa_ao_subir_e_nao_repete_no_ciclo_seguinte(lim):
     r1 = monitorar.ciclo(p, dados, {"telegram": c}, lim)
     r2 = monitorar.ciclo(p, dados, {"telegram": c}, lim)
     assert (r1.avisos_enviados, r2.avisos_enviados) == (1, 0)
-    assert "🔴 <b>Trabalho: PERIGO</b>" in c.textos()[0]
+    assert "🔴 <b>Trabalho: RISCO DE ALAGAMENTO: rio Paraibuna cheio</b>" in c.textos()[0]
     assert "Bombeiros 193" in c.textos()[0]
     assert dados.avisos["telegram:42|trabalho"].nivel is N.PERIGO
 
@@ -155,6 +159,9 @@ def test_todo_motivo_tem_texto_proprio(codigo):
         "limite_1h": 15,
         "falta_3h": 10,
         "nomes": "Mergulhão",
+        "grau": "R4",
+        "processo": "Escorregamento planar",
+        "mm_24h": 40,
     }
     texto = txt.texto_motivo(Motivo(codigo, N.ALERTA, valores))
     assert texto != codigo.value and len(texto) > 10
@@ -162,12 +169,14 @@ def test_todo_motivo_tem_texto_proprio(codigo):
 
 def test_aviso_de_normalizacao_e_de_continuidade():
     av = Avaliacao(Local("c", "Casa <1>", PRACA_SAO_MATEUS, False), N.ALERTA, (), condicoes())
-    assert "voltou ao normal" in txt.aviso(av, TipoAviso.NORMALIZOU)
+    assert "a chuva passou" in txt.aviso(av, TipoAviso.NORMALIZOU)
     assert "Casa &lt;1&gt;" in txt.aviso(av, TipoAviso.NORMALIZOU)
-    assert "continua em ALERTA" in txt.aviso(av, TipoAviso.CONTINUA)
+    assert "Casa &lt;1&gt; (continua)" in txt.aviso(av, TipoAviso.CONTINUA)
+    assert "continua em ALERTA" in txt.aviso(av, TipoAviso.CONTINUA, ModoAviso.DETALHADO)
 
 
 def test_status_sem_locais_e_sem_pluviometro():
     assert txt.status([]) == txt.SEM_LOCAIS
     av = Avaliacao(Local("c", "Casa", PRACA_SAO_MATEUS, False), N.NORMAL, (), condicoes())
-    assert "sem pluviômetro" in txt.status([av])
+    assert "Sem pluviômetro" in txt.status([av])
+    assert "sem pluviômetro" in txt.status([av], ModoAviso.DETALHADO)

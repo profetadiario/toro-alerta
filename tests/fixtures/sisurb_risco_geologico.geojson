@@ -1,0 +1,7 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":1,"geometry":{"type":"Polygon","coordinates":[[[-43.35,-21.76,0],[-43.34,-21.76,0],[-43.34,-21.75,0],[-43.35,-21.75,0],[-43.35,-21.76,0]],[[-43.346,-21.756],[-43.344,-21.756],[-43.344,-21.754],[-43.346,-21.754],[-43.346,-21.756]]]},
+ "properties":{"OBJECTID":1,"IDENTIDADE":10,"BAIRRO":"Morro do Cristo","REGIAO":"CENTRO","TIPOLOGIA":"Encosta","PROCESSO":null,"RISCO":"R3","POPULACAO":120.0,"NOME_SETOR":"MG_JUIZDEF_SR_12"}},
+{"type":"Feature","id":2,"geometry":{"type":"Polygon","coordinates":[[[-43.30,-21.80],[-43.29,-21.80],[-43.29,-21.79],[-43.30,-21.80]]]},
+ "properties":{"OBJECTID":2,"BAIRRO":"Sem risco","RISCO":"-","PROCESSO":"Escorregamento"}},
+{"type":"Feature","id":3,"geometry":null,"properties":{"OBJECTID":3,"BAIRRO":"Sem forma","RISCO":"R2"}}
+]}

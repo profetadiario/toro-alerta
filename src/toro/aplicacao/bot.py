@@ -7,6 +7,7 @@
                               confirmando_local ─────────────────────────┘
 
     ociosa ──/remover (sem número)──▶ escolhendo_remocao ──número/botão──▶ ociosa
+    ociosa ──/modo (sem parâmetro)──▶ escolhendo_modo ──simples/detalhado──▶ ociosa
 
     Trajeto (rota entre dois pontos, com horários opcionais):
     ociosa ──/trajeto──▶ trajeto_origem ⇄ trajeto_confirma_origem ──▶ trajeto_destino ⇄ trajeto_confirma_destino
@@ -33,7 +34,8 @@ from datetime import time
 from ..apresentacao import mensagens as txt
 from ..apresentacao.html import escapar
 from ..dominio.agregacao import distancia_ate_linha_km
-from ..dominio.modelos import Avaliacao, Coordenada, ErroDominio, Inscrito, Local, Trajeto
+from ..dominio.areas_risco import AreaRisco, areas_no_ponto
+from ..dominio.modelos import Avaliacao, Coordenada, ErroDominio, Inscrito, Local, ModoAviso, Trajeto
 from ..dominio.trajetos import RotaEncontrada
 from ..portas import Botao, CanalMensagens, Conversa, Geocodificador, Instantaneo, MensagemRecebida, MensagemSaida, Roteador
 from .trajetos import ConsultorTrajetos
@@ -62,6 +64,7 @@ _PEDINDO_PONTO = {
     TRAJETO_CONFIRMA_DESTINO: "destino",
 }
 DISTANCIA_MINIMA_KM = 0.2
+ESCOLHENDO_MODO = "escolhendo_modo"
 
 _SIM = {"sim", "s", "isso", "e ai", "e aí", "eh ai", "é aí", "isso mesmo", "certo", "exato", "ok", "👍"}
 _NAO = {"nao", "não", "n", "nao e", "não é", "errado", "nope"}
@@ -80,6 +83,19 @@ _SEPARADORES_TRAJETO = (
 )
 _HORARIO = re.compile(r"\b([01]?\d|2[0-3])\s*(?:[:h.]\s*([0-5]\d))?\s*(?:h(?:s|oras?)?\b)?")
 _SEM_HORARIO = re.compile(r"\b(sem|n[aã]o|varia|tanto faz|qualquer|agora)\b", re.IGNORECASE)
+
+
+_BOTOES_MODO = (Botao(txt.BOTAO_SIMPLES), Botao(txt.BOTAO_DETALHADO))
+
+
+def _modo_por_texto(texto: str) -> ModoAviso | None:
+    """'simples', '🙂 Simples', 'detalhado', 'detalhes', 'completo' -> modo."""
+    t = _normalizar(unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode())
+    if t.startswith(("simples", "simple", "curto", "resumido")):
+        return ModoAviso.SIMPLES
+    if t.startswith(("detalh", "complet", "numeros")):
+        return ModoAviso.DETALHADO
+    return None
 
 
 @dataclass(frozen=True)
@@ -150,6 +166,7 @@ class ProcessadorBot:
         roteador: Roteador | None = None,
         consultor: ConsultorTrajetos | None = None,
         rota_reserva: Callable[[Coordenada, Coordenada], RotaEncontrada] | None = None,
+        areas_deslizamento: Sequence[AreaRisco] = (),
     ) -> None:
         self.canal = canal
         self.area = area
@@ -160,6 +177,7 @@ class ProcessadorBot:
         self.roteador = roteador
         self.consultor = consultor
         self.rota_reserva = rota_reserva
+        self.areas_deslizamento = tuple(areas_deslizamento)  # só as que geram aviso
 
     # ------------------------------------------------------------------
     def processar(self, dados: Instantaneo) -> int:
@@ -242,6 +260,8 @@ class ProcessadorBot:
                 self._escolher_trajeto(insc, conversa, texto)
             case "escolhendo_remocao_trajeto":
                 self._escolher_remocao_trajeto(dados, insc, conversa, texto)
+            case "escolhendo_modo":
+                self._escolher_modo(dados, insc, conversa, texto)
             case _:
                 self._texto_livre(insc, conversa, texto)
 
@@ -261,7 +281,14 @@ class ProcessadorBot:
             case "/locais":
                 self._responder(insc.destino, txt.lista_locais(insc))
             case "/status":
-                self._responder(insc.destino, txt.status(self.avaliar_locais(insc.locais)))
+                modo = _modo_por_texto(arg) or insc.modo
+                self._responder(insc.destino, txt.status(self.avaliar_locais(insc.locais), modo))
+            case "/modo":
+                if _modo_por_texto(arg):
+                    self._escolher_modo(dados, insc, conversa, arg)
+                else:
+                    conversa.etapa = ESCOLHENDO_MODO
+                    self._responder(insc.destino, txt.ESCOLHER_MODO.format(atual=insc.modo.value), _BOTOES_MODO)
             case "/remover":
                 if arg:
                     self._remover(dados, insc, conversa, arg)
@@ -373,7 +400,19 @@ class ProcessadorBot:
             return
         dados.inscritos[insc.id] = atualizado
         conversa.limpar()
-        self._responder(insc.destino, txt.local_salvo(rotulo, perto), remover=True)
+        risco = areas_no_ponto(pos, self.areas_deslizamento)
+        self._responder(insc.destino, txt.local_salvo(rotulo, perto, risco[0] if risco else None), remover=True)
+
+    # ---------------- modo dos avisos ----------------
+    def _escolher_modo(self, dados: Instantaneo, insc: Inscrito, conversa: Conversa, texto: str) -> None:
+        modo = _modo_por_texto(texto)
+        if modo is None:
+            conversa.etapa = ESCOLHENDO_MODO
+            self._responder(insc.destino, txt.MODO_INVALIDO, _BOTOES_MODO)
+            return
+        dados.inscritos[insc.id] = insc.com_modo(modo)
+        conversa.limpar()
+        self._responder(insc.destino, txt.MODO_SIMPLES if modo is ModoAviso.SIMPLES else txt.MODO_DETALHADO, remover=True)
 
     # ---------------- remoção ----------------
     def _botoes_remocao(self, insc: Inscrito) -> tuple[Botao, ...]:

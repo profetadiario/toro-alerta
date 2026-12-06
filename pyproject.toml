@@ -12,6 +12,7 @@ dependencies = [
   "pydantic-settings>=2.3",
   "cryptography>=42",
   "pillow>=10",
+  "numpy>=1.26",
 ]
 
 [project.optional-dependencies]

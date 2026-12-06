@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from ..dominio.agregacao import acumular, combinar_pior, estacoes_proximas
+from ..dominio.areas_risco import AreaRisco, areas_no_ponto
 from ..dominio.limiares import Limiares
 from ..dominio.modelos import (
     CondicoesLocais,
@@ -33,6 +34,7 @@ class Panorama:
     radar: FonteRadar | None
     pontos: tuple[PontoAlagamento, ...]
     falhas: tuple[str, ...]
+    areas_risco: tuple[AreaRisco, ...] = ()
 
 
 def coletar(
@@ -42,6 +44,7 @@ def coletar(
     radar_fabrica: Callable[[], FonteRadar],
     pontos: Sequence[PontoAlagamento],
     paralelismo: int = 6,
+    areas_risco: Sequence[AreaRisco] = (),
 ) -> Panorama:
     falhas: list[str] = []
 
@@ -77,20 +80,24 @@ def coletar(
         falhas.append(f"radar: {e}")
         radar = None
 
-    return Panorama(agora, leituras, rios, radar, tuple(pontos), tuple(falhas))
+    return Panorama(agora, leituras, rios, radar, tuple(pontos), tuple(falhas), tuple(areas_risco))
 
 
 def condicoes_no_ponto(p: Panorama, ponto: Coordenada, perto_do_rio: bool, lim: Limiares) -> CondicoesLocais:
     vizinhas = estacoes_proximas(ponto, p.leituras, p.agora, lim.pluviometro_raio_km, lim.dados_velhos_min)
     chuva = combinar_pior(lt.acumulados for lt in vizinhas if lt.acumulados)
 
-    radar_local = radar_aprox = None
+    radar_local = radar_aprox = previsao = None
     if p.radar is not None:
         try:
             radar_local = p.radar.amostrar(ponto, lim.radar_raio_local_km, lim.radar_dbz_forte)
             radar_aprox = p.radar.amostrar(ponto, lim.radar_raio_aproximacao_km, lim.radar_dbz_forte)
         except Exception as e:
             log.warning("falha ao amostrar radar: %s", e)
+        try:
+            previsao = p.radar.previsao(ponto)
+        except Exception as e:  # estimativa é enfeite: se falhar, o aviso sai sem ela
+            log.warning("falha ao estimar movimento da chuva: %s", e)
 
     rio = None
     if perto_do_rio and p.rios:
@@ -109,4 +116,6 @@ def condicoes_no_ponto(p: Panorama, ponto: Coordenada, perto_do_rio: bool, lim: 
         radar_aproximacao=radar_aprox,
         rio=rio,
         pontos_proximos=pontos,
+        areas_risco=areas_no_ponto(ponto, p.areas_risco),
+        previsao=previsao,
     )

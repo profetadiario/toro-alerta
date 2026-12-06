@@ -19,7 +19,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from pydantic import BaseModel, ConfigDict, Field
 
-from ..dominio.modelos import Coordenada, Inscrito, Local, NivelRisco, Trajeto
+from ..dominio.modelos import Coordenada, Inscrito, Local, ModoAviso, NivelRisco, Trajeto
 from ..dominio.politica import EstadoAviso
 from ..portas import Conversa, Instantaneo
 
@@ -61,6 +61,7 @@ class InscritoDTO(_Base):
     locais: list[LocalDTO] = Field(default_factory=list, max_length=Inscrito.LIMITE_LOCAIS)
     ativo: bool = True
     trajetos: list[TrajetoDTO] = Field(default_factory=list, max_length=Inscrito.LIMITE_TRAJETOS)
+    modo: ModoAviso = ModoAviso.SIMPLES  # estados antigos (sem o campo) entram no simples
 
 
 class ConversaDTO(_Base):
@@ -105,6 +106,7 @@ def _para_dto(d: Instantaneo) -> InstantaneoDTO:
                 destino=i.destino,
                 nome=i.nome,
                 ativo=i.ativo,
+                modo=i.modo,
                 locais=[
                     LocalDTO(
                         id=loc.id,
@@ -158,6 +160,7 @@ def _de_dto(dto: InstantaneoDTO) -> Instantaneo:
                 destino=i.destino,
                 nome=i.nome,
                 ativo=i.ativo,
+                modo=i.modo,
                 locais=tuple(Local(loc.id, loc.rotulo, Coordenada(loc.posicao.lat, loc.posicao.lon), loc.perto_do_rio) for loc in i.locais),
                 trajetos=tuple(
                     Trajeto(

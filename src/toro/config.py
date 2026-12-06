@@ -7,11 +7,13 @@ clara, antes de tocar em qualquer API.
 from __future__ import annotations
 
 import json
+from functools import cached_property
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from .dominio.areas_risco import AreaRisco, Frente, GrauRisco
 from .dominio.limiares import Limiares
 from .dominio.modelos import Coordenada, PontoAlagamento
 
@@ -47,6 +49,61 @@ class PontoDTO(BaseModel):
     datas: list[str]
 
 
+class PropriedadesAreaDTO(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(min_length=1)
+    frente: Frente
+    grau: str = Field(pattern=r"^R[1-4]$")
+    processo: str = ""
+    bairro: str = ""
+    setor: str = ""
+    populacao: int | None = Field(default=None, ge=0)
+
+
+class GeometriaAreaDTO(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    type: str = Field(pattern=r"^MultiPolygon$")
+    coordinates: list[list[list[tuple[float, float]]]] = Field(min_length=1)
+
+
+class FeicaoAreaDTO(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    properties: PropriedadesAreaDTO
+    geometry: GeometriaAreaDTO
+
+
+ARQUIVOS_AREAS = {Frente.GEOLOGICA: "geologico.geojson", Frente.HIDROLOGICA: "hidrologico.geojson"}
+
+
+def carregar_areas_risco(pasta: Path) -> tuple[AreaRisco, ...]:
+    """Lê config/areas_risco/*.geojson. Arquivo ausente = frente ainda sem carga."""
+    areas: list[AreaRisco] = []
+    for frente, nome in ARQUIVOS_AREAS.items():
+        arquivo = pasta / nome
+        if not arquivo.exists():
+            continue
+        for bruto in json.loads(arquivo.read_text(encoding="utf-8")).get("features", []):
+            f = FeicaoAreaDTO.model_validate(bruto)
+            if f.properties.frente is not frente:
+                raise ValueError(f"{nome}: área {f.properties.id} é da frente {f.properties.frente}")
+            areas.append(
+                AreaRisco(
+                    id=f.properties.id,
+                    frente=frente,
+                    grau=GrauRisco.de_texto(f.properties.grau),
+                    processo=f.properties.processo,
+                    bairro=f.properties.bairro,
+                    setor=f.properties.setor,
+                    poligonos=tuple(tuple(tuple(anel) for anel in poligono) for poligono in f.geometry.coordinates),
+                    populacao=f.properties.populacao,
+                )
+            )
+    ids = [a.id for a in areas]
+    if len(ids) != len(set(ids)):
+        raise ValueError("areas_risco: ids repetidos")
+    return tuple(areas)
+
+
 class Configuracao:
     def __init__(self, pasta: Path) -> None:
         self.pasta = pasta
@@ -59,6 +116,12 @@ class Configuracao:
         rio = self._json("rio_paraibuna.json")
         self.rio = tuple(Coordenada(lat, lon) for trecho in rio["trechos"] for lat, lon in trecho)
         self.paleta_radar = pasta / "rainviewer_cores.csv"
+
+    @cached_property
+    def areas_risco(self) -> tuple[AreaRisco, ...]:
+        # Sob demanda: a base é grande e ainda não entra no ciclo de alertas,
+        # então um arquivo com problema não pode derrubar o monitor.
+        return carregar_areas_risco(self.pasta / "areas_risco")
 
     def _json(self, nome: str):  # type: ignore[no-untyped-def]
         return json.loads((self.pasta / nome).read_text(encoding="utf-8"))
