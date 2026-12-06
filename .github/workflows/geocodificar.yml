@@ -1,0 +1,25 @@
+name: geocodificar
+
+# Ferramenta de manutenção: geocodifica ferramentas/pontos_novos.json
+# (pontos de alagamento a incluir na base) e mostra o resultado no log.
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main, dados]
+    paths:
+      - ferramentas/pontos_novos.json
+      - ferramentas/geocodificar_pontos.py
+
+permissions:
+  contents: read
+
+jobs:
+  geocodificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python ferramentas/geocodificar_pontos.py ferramentas/pontos_novos.json
