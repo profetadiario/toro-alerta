@@ -1,0 +1,60 @@
+name: monitor
+
+# Roda o bot (cadastros) e o ciclo de alertas. O GitHub aceita no mínimo
+# 5 minutos entre execuções agendadas e pode atrasar alguns minutos em
+# horários de pico.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+# Nunca duas execuções ao mesmo tempo (evita estado sobrescrito).
+concurrency:
+  group: monitor
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  rodar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+
+      # O estado (criptografado) e o status público ficam no branch "dados",
+      # separado do código, para não poluir o histórico do main.
+      - name: Baixar branch de dados
+        run: |
+          if git ls-remote --exit-code --heads origin dados >/dev/null; then
+            git clone --depth 1 --branch dados "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .dados
+          else
+            mkdir .dados && git -C .dados init -b dados
+            git -C .dados remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          fi
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install .
+
+      - name: Rodar bot + monitoramento
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          DADOS_CHAVE: ${{ secrets.DADOS_CHAVE }}
+        run: toro rodar --dados .dados/estado.enc --status .dados/status.json
+
+      - name: Salvar estado
+        if: always()
+        working-directory: .dados
+        run: |
+          git config user.name "toro-alerta-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "sem mudanças"; exit 0; fi
+          git commit -q -m "estado $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q origin HEAD:dados

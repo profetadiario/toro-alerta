@@ -1,0 +1,201 @@
+"""Entidades e objetos de valor do domínio.
+
+Regras deste módulo:
+- nada de I/O (rede, disco, relógio);
+- objetos imutáveis (frozen) e que se validam ao nascer;
+- unidades sempre explícitas no nome (mm, km, m, dbz).
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from datetime import datetime
+from enum import IntEnum, StrEnum
+
+RAIO_TERRA_KM = 6371.0
+
+
+class ErroDominio(ValueError):
+    """Valor inválido para uma regra de negócio."""
+
+
+class NivelRisco(IntEnum):
+    NORMAL = 0
+    ATENCAO = 1
+    ALERTA = 2
+    PERIGO = 3
+
+
+@dataclass(frozen=True, slots=True)
+class Coordenada:
+    lat: float
+    lon: float
+
+    def __post_init__(self) -> None:
+        if not (math.isfinite(self.lat) and -90 <= self.lat <= 90):
+            raise ErroDominio(f"latitude inválida: {self.lat}")
+        if not (math.isfinite(self.lon) and -180 <= self.lon <= 180):
+            raise ErroDominio(f"longitude inválida: {self.lon}")
+
+    def distancia_km(self, outra: Coordenada) -> float:
+        p1, p2 = math.radians(self.lat), math.radians(outra.lat)
+        dp = p2 - p1
+        dl = math.radians(outra.lon - self.lon)
+        a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+        return 2 * RAIO_TERRA_KM * math.asin(min(1.0, math.sqrt(a)))
+
+
+@dataclass(frozen=True, slots=True)
+class Estacao:
+    id: int
+    nome: str
+    posicao: Coordenada
+
+
+@dataclass(frozen=True, slots=True)
+class Acumulados:
+    """Chuva somada em janelas móveis até `ultimo_dado` (UTC)."""
+
+    mm_1h: float
+    mm_3h: float
+    mm_24h: float
+    mm_72h: float
+    mm_7d: float
+    ultimo_dado: datetime
+
+    def __post_init__(self) -> None:
+        janelas = (self.mm_1h, self.mm_3h, self.mm_24h, self.mm_72h, self.mm_7d)
+        if any(v < 0 or not math.isfinite(v) for v in janelas):
+            raise ErroDominio(f"acumulado inválido: {janelas}")
+        if self.ultimo_dado.tzinfo is None:
+            raise ErroDominio("ultimo_dado precisa de fuso horário")
+
+
+@dataclass(frozen=True, slots=True)
+class LeituraPluviometro:
+    estacao: Estacao
+    acumulados: Acumulados | None
+
+    def recente(self, agora: datetime, tolerancia_min: int) -> bool:
+        if self.acumulados is None:
+            return False
+        idade = (agora - self.acumulados.ultimo_dado).total_seconds() / 60
+        return idade <= tolerancia_min
+
+
+@dataclass(frozen=True, slots=True)
+class EstacaoNivelRio:
+    id: int
+    nome: str
+    posicao: Coordenada
+    nivel_m: float | None
+    cota_atencao_m: float | None
+    cota_alerta_m: float | None
+    cota_transbordamento_m: float | None
+
+
+@dataclass(frozen=True, slots=True)
+class AmostraRadar:
+    """Resumo do radar num círculo em volta de um ponto."""
+
+    dbz_max: int | None
+    km_ate_nucleo_forte: float | None
+
+
+@dataclass(frozen=True, slots=True)
+class PontoAlagamento:
+    id: str
+    nome: str
+    bairro: str
+    posicao: Coordenada
+    datas: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Local:
+    """Lugar monitorado de um inscrito."""
+
+    id: str
+    rotulo: str
+    posicao: Coordenada
+    perto_do_rio: bool
+
+    def __post_init__(self) -> None:
+        if not 1 <= len(self.rotulo) <= 30:
+            raise ErroDominio("o nome do local precisa ter de 1 a 30 caracteres")
+
+
+@dataclass(frozen=True, slots=True)
+class Inscrito:
+    id: str  # ex.: "telegram:123456"
+    canal: str
+    destino: str
+    nome: str
+    locais: tuple[Local, ...] = ()
+    ativo: bool = True
+
+    LIMITE_LOCAIS = 5
+
+    def com_local(self, local: Local) -> Inscrito:
+        if len(self.locais) >= self.LIMITE_LOCAIS:
+            raise ErroDominio(f"limite de {self.LIMITE_LOCAIS} locais por pessoa")
+        return Inscrito(self.id, self.canal, self.destino, self.nome, (*self.locais, local), self.ativo)
+
+    def sem_local(self, indice: int) -> Inscrito:
+        if not 0 <= indice < len(self.locais):
+            raise ErroDominio("local inexistente")
+        restantes = tuple(loc for i, loc in enumerate(self.locais) if i != indice)
+        return Inscrito(self.id, self.canal, self.destino, self.nome, restantes, self.ativo)
+
+    def desativado(self) -> Inscrito:
+        return Inscrito(self.id, self.canal, self.destino, self.nome, self.locais, False)
+
+    def reativado(self) -> Inscrito:
+        return Inscrito(self.id, self.canal, self.destino, self.nome, self.locais, True)
+
+
+class CodigoMotivo(StrEnum):
+    CHUVA_1H_PERIGO = "chuva_1h_perigo"
+    CHUVA_3H_PERIGO = "chuva_3h_perigo"
+    CHUVA_1H_SOLO_ENCHARCADO = "chuva_1h_solo_encharcado"
+    CHUVA_1H_ALERTA = "chuva_1h_alerta"
+    SOLO_ENCHARCADO = "solo_encharcado"
+    RIO_7D_PERIGO = "rio_7d_perigo"
+    RIO_7D_ALERTA = "rio_7d_alerta"
+    RIO_7D_ATENCAO = "rio_7d_atencao"
+    RADAR_FORTE_NO_LOCAL = "radar_forte_no_local"
+    RADAR_NUCLEO_PROXIMO = "radar_nucleo_proximo"
+    RADAR_MODERADO_PROXIMO = "radar_moderado_proximo"
+    RIO_TRANSBORDAMENTO = "rio_transbordamento"
+    RIO_ALERTA = "rio_alerta"
+    RIO_ATENCAO = "rio_atencao"
+    MARGEM_PARA_ALAGAR = "margem_para_alagar"
+    PONTOS_PROXIMOS = "pontos_proximos"
+
+
+@dataclass(frozen=True, slots=True)
+class Motivo:
+    codigo: CodigoMotivo
+    nivel: NivelRisco
+    valores: dict[str, float | str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class CondicoesLocais:
+    """Tudo o que as regras precisam saber sobre um ponto, já coletado."""
+
+    chuva: Acumulados | None
+    estacoes_usadas: tuple[str, ...]
+    radar_local: AmostraRadar | None
+    radar_aproximacao: AmostraRadar | None
+    rio: EstacaoNivelRio | None
+    pontos_proximos: tuple[PontoAlagamento, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Avaliacao:
+    local: Local
+    nivel: NivelRisco
+    motivos: tuple[Motivo, ...]
+    condicoes: CondicoesLocais

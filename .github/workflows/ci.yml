@@ -1,0 +1,26 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  qualidade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - name: Lint e formatação
+        run: |
+          ruff check src tests
+          ruff format --check src tests
+      - name: Tipos (mypy estrito)
+        run: mypy src
+      - name: Testes + cobertura (mínimo 85%)
+        run: pytest --cov --cov-report=term-missing
