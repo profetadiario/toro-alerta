@@ -33,6 +33,16 @@ class Limiares:
     rio_distancia_max_km: float = 0.5
     dados_velhos_min: int = 90
     repetir_alerta_apos_h: float = 3
+    # Deslizamento: só para locais dentro de área de risco geológico mapeada
+    # pela Defesa Civil com grau >= deslizamento_grau_minimo (3 = R3 alto).
+    # Valores iniciais, no padrão de chuva acumulada de planos de contingência
+    # (72 h e 24 h); calibrar com as ocorrências de JF.
+    deslizamento_grau_minimo: int = 3
+    deslizamento_72h_atencao_mm: float = 50
+    deslizamento_72h_alerta_mm: float = 80
+    deslizamento_72h_perigo_mm: float = 120
+    deslizamento_24h_alerta_mm: float = 60
+    deslizamento_24h_perigo_mm: float = 90
 
     def __post_init__(self) -> None:
         for f in fields(self):
@@ -44,6 +54,12 @@ class Limiares:
             raise ErroDominio("limiares do rio fora de ordem (atenção <= alerta <= perigo)")
         if not self.radar_dbz_moderada <= self.radar_dbz_forte:
             raise ErroDominio("radar_dbz_moderada deve ser <= radar_dbz_forte")
+        if not 1 <= self.deslizamento_grau_minimo <= 4:
+            raise ErroDominio("deslizamento_grau_minimo deve ser de 1 (R1) a 4 (R4)")
+        if not self.deslizamento_72h_atencao_mm <= self.deslizamento_72h_alerta_mm <= self.deslizamento_72h_perigo_mm:
+            raise ErroDominio("limiares de deslizamento em 72 h fora de ordem (atenção <= alerta <= perigo)")
+        if not self.deslizamento_24h_alerta_mm <= self.deslizamento_24h_perigo_mm:
+            raise ErroDominio("limiares de deslizamento em 24 h fora de ordem (alerta <= perigo)")
         if not self.radar_raio_local_km <= self.radar_raio_aproximacao_km:
             raise ErroDominio("raio local do radar deve ser <= raio de aproximação")
 

@@ -12,6 +12,10 @@ import math
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import IntEnum, StrEnum
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:  # evita import circular: areas_risco usa Coordenada daqui
+    from .areas_risco import AreaRisco
 
 RAIO_TERRA_KM = 6371.0
 
@@ -172,6 +176,10 @@ class CodigoMotivo(StrEnum):
     RIO_ATENCAO = "rio_atencao"
     MARGEM_PARA_ALAGAR = "margem_para_alagar"
     PONTOS_PROXIMOS = "pontos_proximos"
+    DESLIZAMENTO_PERIGO = "deslizamento_perigo"
+    DESLIZAMENTO_ALERTA = "deslizamento_alerta"
+    DESLIZAMENTO_ATENCAO = "deslizamento_atencao"
+    AREA_INUNDACAO = "area_inundacao"
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,6 +199,8 @@ class CondicoesLocais:
     radar_aproximacao: AmostraRadar | None
     rio: EstacaoNivelRio | None
     pontos_proximos: tuple[PontoAlagamento, ...]
+    # áreas de risco mapeadas pela Defesa Civil que contêm o ponto (as duas frentes)
+    areas_risco: tuple[AreaRisco, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
