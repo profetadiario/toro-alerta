@@ -114,8 +114,9 @@ def condicoes(
     radar_aprox: AmostraRadar | None = None,
     rio: EstacaoNivelRio | None = None,
     pontos: tuple = (),
+    areas: tuple = (),
 ) -> CondicoesLocais:  # type: ignore[type-arg]
-    return CondicoesLocais(chuva, ("Centro",), radar_local, radar_aprox, rio, pontos)
+    return CondicoesLocais(chuva, ("Centro",), radar_local, radar_aprox, rio, pontos, areas)
 
 
 def local(perto_do_rio: bool = False, rotulo: str = "Casa") -> Local:

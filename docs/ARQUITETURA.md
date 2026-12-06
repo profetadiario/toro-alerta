@@ -80,7 +80,12 @@ se o domínio importar `urllib` ou se a aplicação importar um adaptador).
    e motivos estruturados (`CodigoMotivo` + valores numéricos).
 5. **Política** (`dominio/politica.py`): decide se avisa (subiu, continua há 3 h
    ou normalizou), sem spam.
-6. **Envio**: o texto é montado em `apresentacao/mensagens.py`. Se o envio falha,
+6. **Envio**: o texto é montado em `apresentacao/mensagens.py`, no modo que a
+   pessoa escolheu (`ModoAviso`: simples, o padrão, ou detalhado). O "deve parar
+   em ~X min" vem de `adaptadores/radar_movimento.py`: compara o quadro do radar de
+   ~20 min atrás com o atual, acha o deslocamento da chuva e o extrapola por até
+   1 hora (a RainViewer tirou o nowcast do plano grátis). Se não der para estimar,
+   a linha simplesmente não aparece. Se o envio falha,
    o estado **não** é atualizado, e o próximo ciclo tenta de novo.
 7. **Persistência**: estado criptografado em `estado.enc` (branch `dados`) e resumo
    público sem dados pessoais em `status.json`.
@@ -188,6 +193,34 @@ sequenceDiagram
 - Se o worker cair, as mensagens ficam no Telegram (ele reenvia) ou no D1; se o
   dispatch falhar, o `monitor` agendado drena a fila no próximo ciclo.
 
+## Áreas de risco (base geológica e hidrológica)
+
+Base separada por frente em `config/areas_risco/`, uma feição GeoJSON por linha
+(diffs legíveis quando a Defesa Civil atualizar o mapa):
+
+| Arquivo | Frente | Fonte |
+|---|---|---|
+| `geologico.geojson` | deslizamento, escorregamento, queda de blocos | camadas geológicas do My Maps abaixo (jan/2026); reserva: SISURB da PJF, camada `SISURB_dcivil/Risco_Geológico_2025_08` (ago/2025) |
+| `hidrologico.geojson` | inundação, alagamento | My Maps da Defesa Civil "Mapeamento de Áreas de Risco Geológico e Hidrológico - Juiz de Fora/MG" (KML) |
+
+Cada área tem `id`, `frente`, `grau` (R1 baixo a R4 muito alto), `processo`,
+`bairro`, `regiao`, `setor`, `populacao`, `fonte` e um `MultiPolygon` em WGS84.
+
+- **Carga**: workflow `areas-risco` (manual, ou ao mudar a ferramenta) roda
+  `ferramentas/baixar_areas_risco.py`. Fora do `main`, faz commit da base no
+  próprio branch; no `main`, só publica o artefato (a atualização entra por PR).
+- **Conversão**: `adaptadores/areas_risco.py` (SISURB GeoJSON e KML → feição normalizada).
+- **Leitura**: `Configuracao.areas_risco` carrega sob demanda e valida; a regra
+  pura `dominio/areas_risco.areas_no_ponto()` diz em quais áreas um local cai,
+  da mais grave para a menos grave.
+- **Nos alertas**: a coleta marca em `CondicoesLocais.areas_risco` as áreas que
+  contêm cada local. `regras._regras_deslizamento` avisa quando o local está em
+  área geológica de grau >= `deslizamento_grau_minimo` (R3) e a chuva em 72 h ou
+  24 h passa dos limiares `deslizamento_*` de `config/limiares.json` (valores
+  iniciais, a calibrar). Área de inundação entra só como contexto no aviso de
+  alerta/perigo. No cadastro, o bot diz se o lugar fica em área de deslizamento.
+  Se a base estiver com problema, o `cli.py` registra e segue sem esses avisos.
+
 ## Decisões e trocas
 
 - **Polling como base, webhook opcional**: o Telegram é lido a cada ciclo do GitHub Actions
@@ -217,7 +250,7 @@ sequenceDiagram
 | Tipo | Onde | O que garante |
 |---|---|---|
 | Unitários do domínio | `tests/unit/test_regras.py`, `test_dominio_basico.py` | cada limiar, política de aviso, agregação, validações |
-| Backtest | `test_regras.py::test_backtest_...` | os 9 alagamentos reais de 2022–2026 dariam "perigo" |
+| Backtest | `test_regras.py::test_backtest_...` | os alagamentos reais de 2022–2026 (inclui novembro/2026) dariam "perigo" |
 | Contrato | `tests/contrato/` | parsing dos payloads **reais** gravados do Cemaden, RainViewer, ViaCEP, Nominatim e Telegram; rejeição de payloads inválidos |
 | Aplicação | `test_aplicacao.py` | conversa completa do bot, ciclo de monitoramento, falhas parciais |
 | Arquitetura | `test_arquitetura.py` | direção das dependências entre camadas |

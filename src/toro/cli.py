@@ -34,6 +34,7 @@ from .aplicacao.trajetos import ConsultorTrajetos
 from .aplicacao.vigia import montar_relato
 from .apresentacao import mensagens as txt
 from .config import Configuracao, Segredos
+from .dominio.areas_risco import AreaRisco, Frente
 from .dominio.modelos import Avaliacao, Coordenada, Local
 from .portas import CanalMensagens
 
@@ -49,7 +50,17 @@ def _panorama(cfg: Configuracao, http: ClienteHttpUrllib) -> Panorama:
         nivel_rio=NivelRioCemaden(http, cfg.cidade.ibge),
         radar_fabrica=lambda: RadarRainViewer(http, cfg.paleta_radar),
         pontos=cfg.pontos,
+        areas_risco=_areas_risco(cfg),
     )
+
+
+def _areas_risco(cfg: Configuracao) -> tuple[AreaRisco, ...]:
+    """Base de áreas de risco; se estiver com problema, o resto dos alertas segue."""
+    try:
+        return cfg.areas_risco
+    except Exception:
+        log.exception("base de áreas de risco inválida; seguindo sem avisos de deslizamento")
+        return ()
 
 
 def _canal_telegram(http: ClienteHttpUrllib, token: str) -> CanalTelegram:
@@ -108,6 +119,9 @@ def cmd_rodar(args: argparse.Namespace) -> int:
                 cfg.limiares.rio_distancia_max_km,
             ),
             rota_reserva=rota_em_linha_reta,
+            areas_deslizamento=tuple(
+                a for a in _areas_risco(cfg) if a.frente is Frente.GEOLOGICA and a.grau >= cfg.limiares.deslizamento_grau_minimo
+            ),
         )
         try:
             n = bot.processar(dados)

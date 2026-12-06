@@ -14,7 +14,8 @@ from toro.aplicacao.bot import (
     parece_endereco,
 )
 from toro.apresentacao import mensagens as txt
-from toro.dominio.modelos import Avaliacao, CodigoMotivo, Coordenada, Motivo
+from toro.dominio.areas_risco import AreaRisco, Frente, GrauRisco
+from toro.dominio.modelos import Avaliacao, CodigoMotivo, Coordenada, ModoAviso, Motivo
 from toro.dominio.modelos import NivelRisco as N
 from toro.dominio.politica import EstadoAviso
 from toro.portas import Instantaneo, LugarEncontrado, MensagemRecebida
@@ -35,10 +36,10 @@ def msg(uid, texto=None, loc=None, chat="42"):  # type: ignore[no-untyped-def]
     return MensagemRecebida(uid, chat, "Ana <script>", texto, loc)
 
 
-def bot(entrada, avaliar=None, geo=None, sem_geo=False):  # type: ignore[no-untyped-def]
+def bot(entrada, avaliar=None, geo=None, sem_geo=False, areas=()):  # type: ignore[no-untyped-def]
     c = CanalFalso(entrada)
     g = None if sem_geo else (geo or GeocodificadorFalso(GEO_PADRAO))
-    b = ProcessadorBot(c, AreaAtendida(CENTRO, 30), RIO_LINHA, 0.5, avaliar or (lambda locais: []), g)
+    b = ProcessadorBot(c, AreaAtendida(CENTRO, 30), RIO_LINHA, 0.5, avaliar or (lambda locais: []), g, areas_deslizamento=areas)
     return b, c
 
 
@@ -71,6 +72,17 @@ def test_cadastro_completo_por_localizacao():
     assert c.enviadas[0].botoes[0].pede_localizacao
     assert [b.texto for b in c.enviadas[1].botoes] == list(txt.SUGESTOES_NOME)  # sugestões de nome
     assert "Paraibuna" in c.textos()[-1] and c.enviadas[-1].remover_teclado
+
+
+def test_local_em_area_de_deslizamento_avisa_no_cadastro():
+    lado = 0.002
+    p = PRACA_SAO_MATEUS
+    anel = ((p.lon - lado, p.lat - lado), (p.lon + lado, p.lat - lado), (p.lon + lado, p.lat + lado), (p.lon - lado, p.lat - lado))
+    area = AreaRisco("g1", Frente.GEOLOGICA, GrauRisco.R4, "Escorregamento planar", "São Mateus", "S1", ((anel,),))
+    _, c = rodar({"loc": PRACA_SAO_MATEUS}, "Casa", areas=(area,))
+    assert "área de risco R4 de deslizamento" in c.textos()[-1]
+    _, c = rodar({"loc": BEIRA_RIO}, "Trabalho", areas=(area,))
+    assert "deslizamento" not in c.textos()[-1]
 
 
 def test_sugestao_de_nome_tocada_vira_rotulo():
@@ -354,8 +366,45 @@ def test_status_usa_avaliador_injetado():
 
     _, c = rodar({"loc": PRACA_SAO_MATEUS}, "Casa", "/status", avaliar=avaliar)
     assert len(chamadas) == 1
+    assert "🟠 <b>Casa</b>: chuva forte, pode alagar" in c.textos()[-1]
+    assert "/status detalhado" in c.textos()[-1]
+
+
+def test_status_detalhado_mostra_os_numeros():
+    def avaliar(locs):  # type: ignore[no-untyped-def]
+        return [
+            Avaliacao(loc, N.ALERTA, (Motivo(CodigoMotivo.CHUVA_1H_ALERTA, N.ALERTA, {"mm": 16}),), condicoes(acumulados(mm_1h=16)))
+            for loc in locs
+        ]
+
+    _, c = rodar({"loc": PRACA_SAO_MATEUS}, "Casa", "/status detalhado", avaliar=avaliar)
     assert "🟠 <b>Casa</b>: alerta" in c.textos()[-1]
-    assert "16 mm na última hora" in c.textos()[-1]
+    assert "Última hora: 16 mm" in c.textos()[-1]
+
+
+def test_modo_por_botao_fica_salvo_e_muda_o_status():
+    def avaliar(locs):  # type: ignore[no-untyped-def]
+        return [Avaliacao(loc, N.NORMAL, (), condicoes(acumulados(mm_1h=3))) for loc in locs]
+
+    dados, c = rodar({"loc": PRACA_SAO_MATEUS}, "Casa", "/modo", "📊 Detalhado", "/status", avaliar=avaliar)
+    assert "modo <b>simples</b>" in c.textos()[-3]
+    assert dados.inscritos["telegram:42"].modo is ModoAviso.DETALHADO
+    assert "Última hora: 3,0 mm" in c.textos()[-1]
+    assert etapa(dados) == "ociosa"
+
+
+@pytest.mark.parametrize("arg", ["simples", "Simples", "resumido"])
+def test_modo_com_parametro_ja_troca(arg):
+    dados, c = rodar("/modo detalhado", f"/modo {arg}")
+    assert dados.inscritos["telegram:42"].modo is ModoAviso.SIMPLES
+    assert "avisos curtos" in c.textos()[-1]
+
+
+def test_modo_resposta_invalida_pergunta_de_novo():
+    dados, c = rodar("/modo", "sei lá")
+    assert "Toque em" in c.textos()[-1]
+    assert etapa(dados) == "escolhendo_modo"
+    assert dados.inscritos["telegram:42"].modo is ModoAviso.SIMPLES
 
 
 def test_status_sem_locais_orienta():

@@ -8,7 +8,8 @@
   "datas": [
    "2026-02-09",
    "2026-02-22",
-   "2026-02-23"
+   "2026-02-23",
+   "2026-11-29"
   ],
   "causa": "Córrego Democrata + represamento pelo Paraibuna cheio",
   "precisao": "rua/cruzamento (OSM)"
@@ -23,7 +24,8 @@
    "2026-02-03",
    "2026-02-22",
    "2026-02-23",
-   "2026-02-25"
+   "2026-02-25",
+   "2026-11-29"
   ],
   "causa": "Córrego Democrata; ônibus ilhado em 22/02/2026",
   "precisao": "trecho da rua (aprox.)"
@@ -36,7 +38,8 @@
   "lon": -43.35216,
   "datas": [
    "2026-02-03",
-   "2026-02-23"
+   "2026-02-23",
+   "2026-11-29"
   ],
   "causa": "Passagem rebaixada; interditada após 23/02/2026",
   "precisao": "rua/cruzamento (OSM)"
@@ -49,7 +52,8 @@
   "lon": -43.34557,
   "datas": [
    "2026-02-23",
-   "2026-02-25"
+   "2026-02-25",
+   "2026-11-23"
   ],
   "causa": "Enxurrada forte descendo até a Itamar Franco",
   "precisao": "rua/cruzamento (OSM)"
@@ -61,7 +65,9 @@
   "lat": -21.77224,
   "lon": -43.35365,
   "datas": [
-   "2026-02-25"
+   "2026-02-25",
+   "2026-11-22",
+   "2026-11-23"
   ],
   "causa": "Fundo de vale da Itamar Franco",
   "precisao": "rua/cruzamento (OSM)"
@@ -175,7 +181,8 @@
   "lat": -21.77494,
   "lon": -43.34956,
   "datas": [
-   "2026-02-03"
+   "2026-02-03",
+   "2026-11-23"
   ],
   "causa": "Alagamento em cruzamento",
   "precisao": "trecho da rua (aprox.)"
@@ -212,7 +219,8 @@
   "lat": -21.76644,
   "lon": -43.34579,
   "datas": [
-   "2026-01-13"
+   "2026-01-13",
+   "2026-11-23"
   ],
   "causa": "Alagamento na via",
   "precisao": "trecho da rua (aprox.)"
@@ -224,7 +232,8 @@
   "lat": -21.77253,
   "lon": -43.34802,
   "datas": [
-   "2026-02-25"
+   "2026-02-25",
+   "2026-11-23"
   ],
   "causa": "Ponto de alagamento",
   "precisao": "trecho da rua (aprox.)"
@@ -248,7 +257,8 @@
   "lat": -21.69471,
   "lon": -43.43135,
   "datas": [
-   "2026-02-23"
+   "2026-02-23",
+   "2026-11-05"
   ],
   "causa": "Alagamento na avenida",
   "precisao": "local (OSM)"
@@ -273,7 +283,9 @@
   "lon": -43.32652,
   "datas": [
    "2025-12-15",
-   "2026-02-09"
+   "2026-02-09",
+   "2026-11-05",
+   "2026-11-16"
   ],
   "causa": "85,8 mm em 50 min no pluviômetro do Linhares (15/12/2025)",
   "precisao": "trecho da rua (aprox.)"
@@ -285,7 +297,8 @@
   "lat": -21.746,
   "lon": -43.363,
   "datas": [
-   "2026-02-09"
+   "2026-02-09",
+   "2026-11-29"
   ],
   "causa": "Situação crítica segundo a Defesa Civil",
   "precisao": "rua/cruzamento (OSM)"
@@ -299,7 +312,10 @@
   "datas": [
    "2026-01-13",
    "2026-02-22",
-   "2026-02-25"
+   "2026-02-25",
+   "2026-11-22",
+   "2026-11-23",
+   "2026-11-29"
   ],
   "causa": "Córrego transbordou em 22/02/2026",
   "precisao": "rua/cruzamento (OSM)"
@@ -362,6 +378,190 @@
    "2026-01-13"
   ],
   "causa": "Ocorrência da Defesa Civil (sem rua exata)",
+  "precisao": "centro do bairro (aprox.)"
+ },
+ {
+  "id": "luizfavero",
+  "nome": "R. Luiz Fávero × R. Diva Garcia",
+  "bairro": "Linhares",
+  "lat": -21.73736,
+  "lon": -43.33201,
+  "datas": [
+   "2026-11-05",
+   "2026-11-16"
+  ],
+  "causa": "Enxurrada; via com mais ocorrências em nov/2026 (Tribuna)",
+  "precisao": "rua/cruzamento (OSM)"
+ },
+ {
+  "id": "italia",
+  "nome": "R. Itália",
+  "bairro": "Linhares",
+  "lat": -21.73411,
+  "lon": -43.32733,
+  "datas": [
+   "2026-11-05",
+   "2026-11-16"
+  ],
+  "causa": "Alagamento",
+  "precisao": "trecho da rua (aprox.)"
+ },
+ {
+  "id": "josesobreira",
+  "nome": "R. José Sobreira (altura do nº 497)",
+  "bairro": "Linhares",
+  "lat": -21.73787,
+  "lon": -43.32297,
+  "datas": [
+   "2026-11-05"
+  ],
+  "causa": "Forte fluxo de água interrompeu o trânsito",
+  "precisao": "trecho da rua (aprox.)"
+ },
+ {
+  "id": "malvaccini",
+  "nome": "R. Octávio Malvaccini",
+  "bairro": "São Pedro",
+  "lat": -21.7802,
+  "lon": -43.39234,
+  "datas": [
+   "2026-11-20"
+  ],
+  "causa": "Ponto de alagamento; 31 mm/1h no Dom Orione",
+  "precisao": "trecho da rua (aprox.)"
+ },
+ {
+  "id": "salvadormoura",
+  "nome": "R. Salvador de Moura Fontes × R. Bady Geara",
+  "bairro": "Santa Efigênia / Ipiranga",
+  "lat": -21.79768,
+  "lon": -43.35481,
+  "datas": [
+   "2026-11-16",
+   "2026-11-20"
+  ],
+  "causa": "Alagamento; 27,8 mm em ~10 min em Santa Efigênia (16/11)",
+  "precisao": "trecho da rua (aprox.)"
+ },
+ {
+  "id": "marciano",
+  "nome": "R. Marciano Pinto",
+  "bairro": "Santa Efigênia",
+  "lat": -21.80402,
+  "lon": -43.35616,
+  "datas": [
+   "2026-11-16"
+  ],
+  "causa": "Alagamento",
+  "precisao": "trecho da rua (aprox.)"
+ },
+ {
+  "id": "cerqueira",
+  "nome": "R. Francisco Cerqueira Cruzeiro × Estr. Athos Branco da Rosa",
+  "bairro": "Santo Antônio",
+  "lat": -21.76919,
+  "lon": -43.32214,
+  "datas": [
+   "2026-11-16"
+  ],
+  "causa": "Enxurrada",
+  "precisao": "rua/cruzamento (OSM)"
+ },
+ {
+  "id": "brasillourdes",
+  "nome": "Av. Brasil (N. Sra. de Lourdes)",
+  "bairro": "Nossa Senhora de Lourdes",
+  "lat": -21.76699,
+  "lon": -43.32923,
+  "datas": [
+   "2026-11-22"
+  ],
+  "causa": "Alagamento na avenida",
+  "precisao": "posição aproximada (meio da avenida)"
+ },
+ {
+  "id": "bernardo",
+  "nome": "R. Bernardo Mascarenhas",
+  "bairro": "Democrata",
+  "lat": -21.74411,
+  "lon": -43.37058,
+  "datas": [
+   "2026-11-29"
+  ],
+  "causa": "Pessoas ilhadas; córrego Democrata",
+  "precisao": "trecho da rua (aprox.)"
+ },
+ {
+  "id": "acessonorte",
+  "nome": "Acesso Norte (Av. Garcia Rodrigues Paes) / córrego Humaitá",
+  "bairro": "Industrial",
+  "lat": -21.73004,
+  "lon": -43.3927,
+  "datas": [
+   "2026-11-05",
+   "2026-11-29"
+  ],
+  "causa": "Córrego Humaitá; via interditada e ônibus desviados (29/11)",
+  "precisao": "trecho da rua (aprox.)"
+ },
+ {
+  "id": "eutropio",
+  "nome": "R. Dr. José Eutrópio",
+  "bairro": "Santa Terezinha",
+  "lat": -21.74162,
+  "lon": -43.36513,
+  "datas": [
+   "2026-11-29"
+  ],
+  "causa": "Ponto de alagamento com via interditada",
+  "precisao": "trecho da rua (aprox.)"
+ },
+ {
+  "id": "franciscoalmeida",
+  "nome": "R. Francisco de Almeida",
+  "bairro": "Cerâmica",
+  "lat": -21.73844,
+  "lon": -43.38339,
+  "datas": [
+   "2026-11-29"
+  ],
+  "causa": "Via alagada e imóveis invadidos pela água",
+  "precisao": "trecho da rua (aprox.)"
+ },
+ {
+  "id": "olavobilac",
+  "nome": "R. Olavo Bilac × R. Eunice Weaver",
+  "bairro": "Cerâmica",
+  "lat": -21.73835,
+  "lon": -43.38699,
+  "datas": [
+   "2026-11-05"
+  ],
+  "causa": "Transbordamento do córrego Carlos Chagas",
+  "precisao": "rua/cruzamento (OSM)"
+ },
+ {
+  "id": "sargentocunha",
+  "nome": "R. Sargento Cunha × R. Paracatu",
+  "bairro": "Bandeirantes",
+  "lat": -21.7277,
+  "lon": -43.35629,
+  "datas": [
+   "2026-11-05"
+  ],
+  "causa": "Alagamento; 76 mm no Bandeirantes",
+  "precisao": "rua/cruzamento (OSM)"
+ },
+ {
+  "id": "jardimesperanca",
+  "nome": "Bairro Jardim Esperança",
+  "bairro": "Jardim Esperança",
+  "lat": -21.76916,
+  "lon": -43.31277,
+  "datas": [
+   "2026-11-29"
+  ],
+  "causa": "Córrego transbordou; pessoas ilhadas (sem rua exata)",
   "precisao": "centro do bairro (aprox.)"
  }
 ]

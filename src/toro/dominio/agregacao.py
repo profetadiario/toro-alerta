@@ -8,7 +8,7 @@ from itertools import pairwise
 
 from .modelos import Acumulados, Coordenada, ErroDominio, LeituraPluviometro
 
-JANELAS_H = {"mm_1h": 1, "mm_3h": 3, "mm_24h": 24, "mm_72h": 72, "mm_7d": 168}
+JANELAS_H = {"mm_1h": 1, "mm_3h": 3, "mm_12h": 12, "mm_24h": 24, "mm_72h": 72, "mm_7d": 168}
 
 
 def acumular(serie: Sequence[tuple[datetime, float]]) -> Acumulados | None:
@@ -40,6 +40,7 @@ def combinar_pior(acumulados: Iterable[Acumulados]) -> Acumulados | None:
     return Acumulados(
         mm_1h=max(a.mm_1h for a in lista),
         mm_3h=max(a.mm_3h for a in lista),
+        mm_12h=max((a.mm_12h for a in lista if a.mm_12h is not None), default=None),
         mm_24h=max(a.mm_24h for a in lista),
         mm_72h=max(a.mm_72h for a in lista),
         mm_7d=max(a.mm_7d for a in lista),

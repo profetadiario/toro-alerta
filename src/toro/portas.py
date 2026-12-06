@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, time
 from typing import Any, Protocol
 
-from .dominio.modelos import AmostraRadar, Coordenada, Estacao, EstacaoNivelRio, Inscrito
+from .dominio.modelos import AmostraRadar, Coordenada, Estacao, EstacaoNivelRio, Inscrito, PrevisaoRadar
 from .dominio.politica import EstadoAviso
 from .dominio.trajetos import HoraPrevista, RotaEncontrada
 
@@ -40,6 +40,7 @@ class FonteRadar(Protocol):
     @property
     def horario(self) -> datetime | None: ...
     def amostrar(self, centro: Coordenada, raio_km: float, dbz_forte: int) -> AmostraRadar: ...
+    def previsao(self, centro: Coordenada) -> PrevisaoRadar | None: ...
 
 
 # ---------- Mensageria (entrada e saída) ----------

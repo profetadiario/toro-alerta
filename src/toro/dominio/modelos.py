@@ -12,6 +12,10 @@ import math
 from dataclasses import dataclass, field, replace
 from datetime import datetime, time
 from enum import IntEnum, StrEnum
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:  # evita import circular: areas_risco usa Coordenada daqui
+    from .areas_risco import AreaRisco
 
 RAIO_TERRA_KM = 6371.0
 
@@ -63,9 +67,10 @@ class Acumulados:
     mm_72h: float
     mm_7d: float
     ultimo_dado: datetime
+    mm_12h: float | None = None  # None quando a fonte não informou a janela
 
     def __post_init__(self) -> None:
-        janelas = (self.mm_1h, self.mm_3h, self.mm_24h, self.mm_72h, self.mm_7d)
+        janelas = (self.mm_1h, self.mm_3h, self.mm_24h, self.mm_72h, self.mm_7d, self.mm_12h or 0.0)
         if any(v < 0 or not math.isfinite(v) for v in janelas):
             raise ErroDominio(f"acumulado inválido: {janelas}")
         if self.ultimo_dado.tzinfo is None:
@@ -104,6 +109,21 @@ class AmostraRadar:
 
 
 @dataclass(frozen=True, slots=True)
+class PrevisaoRadar:
+    """O que o radar diz sobre a próxima hora num ponto (extrapolando o movimento da chuva).
+
+    `min_ate_parar`/`min_ate_chegar` ficam None quando não dá para estimar
+    dentro do horizonte (ou não se aplicam).
+    """
+
+    mm_h_agora: float
+    chovendo: bool
+    min_ate_parar: int | None = None
+    min_ate_chegar: int | None = None
+    movimento_conhecido: bool = False  # False: não deu para estimar para onde a chuva vai
+
+
+@dataclass(frozen=True, slots=True)
 class PontoAlagamento:
     id: str
     nome: str
@@ -124,6 +144,11 @@ class Local:
     def __post_init__(self) -> None:
         if not 1 <= len(self.rotulo) <= 30:
             raise ErroDominio("o nome do local precisa ter de 1 a 30 caracteres")
+
+
+class ModoAviso(StrEnum):
+    SIMPLES = "simples"  # frases curtas, sem números
+    DETALHADO = "detalhado"  # números de chuva, margem para alagar, histórico
 
 
 @dataclass(frozen=True, slots=True)
@@ -175,6 +200,7 @@ class Inscrito:
     locais: tuple[Local, ...] = ()
     ativo: bool = True
     trajetos: tuple[Trajeto, ...] = ()
+    modo: ModoAviso = ModoAviso.SIMPLES
 
     LIMITE_LOCAIS = 5
     LIMITE_TRAJETOS = 5
@@ -205,6 +231,9 @@ class Inscrito:
     def reativado(self) -> Inscrito:
         return replace(self, ativo=True)
 
+    def com_modo(self, modo: ModoAviso) -> Inscrito:
+        return replace(self, modo=modo)
+
 
 class CodigoMotivo(StrEnum):
     CHUVA_1H_PERIGO = "chuva_1h_perigo"
@@ -223,6 +252,10 @@ class CodigoMotivo(StrEnum):
     RIO_ATENCAO = "rio_atencao"
     MARGEM_PARA_ALAGAR = "margem_para_alagar"
     PONTOS_PROXIMOS = "pontos_proximos"
+    DESLIZAMENTO_PERIGO = "deslizamento_perigo"
+    DESLIZAMENTO_ALERTA = "deslizamento_alerta"
+    DESLIZAMENTO_ATENCAO = "deslizamento_atencao"
+    AREA_INUNDACAO = "area_inundacao"
 
 
 @dataclass(frozen=True, slots=True)
@@ -242,6 +275,9 @@ class CondicoesLocais:
     radar_aproximacao: AmostraRadar | None
     rio: EstacaoNivelRio | None
     pontos_proximos: tuple[PontoAlagamento, ...]
+    # áreas de risco mapeadas pela Defesa Civil que contêm o ponto (as duas frentes)
+    areas_risco: tuple[AreaRisco, ...] = ()
+    previsao: PrevisaoRadar | None = None
 
 
 @dataclass(frozen=True, slots=True)

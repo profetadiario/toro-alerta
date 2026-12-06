@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from datetime import datetime, time
 
-from ..dominio.modelos import Avaliacao, Inscrito, Motivo, Trajeto
+from ..dominio.areas_risco import AreaRisco
+from ..dominio.modelos import Avaliacao, Inscrito, ModoAviso, Motivo, Trajeto
 from ..dominio.modelos import CodigoMotivo as C
 from ..dominio.modelos import NivelRisco as N
 from ..dominio.politica import TipoAviso
@@ -60,41 +61,237 @@ def texto_motivo(m: Motivo) -> str:
                 f"já choveram {mm(float(v['mm_72h']))} mm em 3 dias; {mm(float(v['limite_1h']))} mm em 1 hora "
                 f"ou mais {mm(float(v['falta_3h']))} mm nas próximas 3 horas já costumam alagar"
             )
+        case C.DESLIZAMENTO_PERIGO:
+            return (
+                f"risco de deslizamento: o local fica em área de risco {v['grau']} da Defesa Civil e já choveram "
+                f"{mm(float(v['mm_24h']))} mm em 24 h e {mm(float(v['mm_72h']))} mm em 3 dias"
+            )
+        case C.DESLIZAMENTO_ALERTA:
+            return (
+                f"encosta encharcada: {mm(float(v['mm_72h']))} mm em 3 dias ({mm(float(v['mm_24h']))} mm em 24 h) "
+                f"numa área de risco {v['grau']} de deslizamento"
+            )
+        case C.DESLIZAMENTO_ATENCAO:
+            return f"{mm(float(v['mm_72h']))} mm em 3 dias numa área de risco {v['grau']} de deslizamento"
+        case C.AREA_INUNDACAO:
+            return f"o local fica numa área de risco {v['grau']} de inundação mapeada pela Defesa Civil"
         case C.PONTOS_PROXIMOS:
             return f"pontos que já alagaram perto: {escapar(str(v['nomes']))}"
     return m.codigo.value
 
 
-def aviso(av: Avaliacao, tipo: TipoAviso) -> str:
+# ---------------- Avisos e /status ----------------
+#
+# Dois jeitos de contar a mesma avaliação, à escolha de cada pessoa (/modo):
+# - simples: frase curta, sem números, dizendo o que fazer;
+# - detalhado: agora, última hora, quanto falta para alagar, fim da chuva e histórico.
+
+_DESLIZAMENTO = {C.DESLIZAMENTO_PERIGO, C.DESLIZAMENTO_ALERTA, C.DESLIZAMENTO_ATENCAO}
+_RIO = {C.RIO_7D_PERIGO, C.RIO_7D_ALERTA, C.RIO_7D_ATENCAO, C.RIO_TRANSBORDAMENTO, C.RIO_ALERTA, C.RIO_ATENCAO}
+_RADAR_PERTO = {C.RADAR_NUCLEO_PROXIMO, C.RADAR_MODERADO_PROXIMO}
+EMERGENCIA = "Emergência: Bombeiros 193 · Defesa Civil 199."
+
+
+def intensidade(mm_h: float) -> str:
+    """Classes usuais de intensidade de chuva (mm/h)."""
+    if mm_h < 2.5:
+        return "fraca"
+    if mm_h < 10:
+        return "moderada"
+    if mm_h < 50:
+        return "forte"
+    return "muito forte"
+
+
+def _motivo_principal(av: Avaliacao) -> Motivo | None:
+    return av.motivos[0] if av.motivos and av.motivos[0].nivel > N.NORMAL else None
+
+
+def _codigos(av: Avaliacao) -> set[C]:
+    return {m.codigo for m in av.motivos}
+
+
+def _minutos(k: int) -> str:
+    return f"~{k} min" if k < 60 else "~1 hora"
+
+
+def _frase_chuva(av: Avaliacao) -> str | None:
+    """'Chuva moderada agora, deve passar em ~40 min' e afins (sem ponto final)."""
+    p = av.condicoes.previsao
+    if p is not None and p.chovendo:
+        frase = f"Chuva {intensidade(p.mm_h_agora)} agora"
+        if p.min_ate_parar is not None:
+            return f"{frase}, deve passar em {_minutos(p.min_ate_parar)}"
+        if p.movimento_conhecido:
+            return f"{frase}, sem sinal de parar na próxima hora"
+        return frase
+    if p is not None and p.min_ate_chegar is not None:
+        return f"Chuva chegando, em {_minutos(p.min_ate_chegar)}"
+    if _codigos(av) & _RADAR_PERTO:
+        return "Tem chuva perto daí"
+    c = av.condicoes.chuva
+    if c is not None and c.mm_1h >= 1:
+        return f"Chuva {intensidade(c.mm_1h)} na última hora"
+    return None
+
+
+def _titulo_simples(av: Avaliacao) -> str:
+    principal = _motivo_principal(av)
+    codigos = _codigos(av)
+    p = av.condicoes.previsao
+    chovendo = p is not None and p.chovendo
+    if principal is None:
+        return "chovendo, sem risco de alagar" if chovendo else "tudo tranquilo"
+    if principal.codigo in _DESLIZAMENTO:
+        return "risco de deslizamento" if principal.codigo is C.DESLIZAMENTO_PERIGO else "encosta encharcada"
+    if av.nivel >= N.PERIGO:
+        return "RISCO DE ALAGAMENTO: rio Paraibuna cheio" if principal.codigo in _RIO else "RISCO DE ALAGAMENTO AGORA"
+    if principal.codigo in _RIO:
+        return "rio Paraibuna enchendo" if av.nivel >= N.ALERTA else "rio Paraibuna subindo"
+    if av.nivel >= N.ALERTA:
+        return "chuva forte, pode alagar"
+    if chovendo:
+        return "chovendo, fique de olho"
+    if codigos & _RADAR_PERTO or (p is not None and p.min_ate_chegar is not None):
+        return "chuva chegando"
+    if C.SOLO_ENCHARCADO in codigos:
+        return "chão encharcado"
+    return "fique de olho na chuva"
+
+
+def _corpo_simples(av: Avaliacao) -> list[str]:
+    codigos = _codigos(av)
+    principal = _motivo_principal(av)
+    frases: list[str] = []
+    chuva = _frase_chuva(av)
+    if chuva:
+        frases.append(chuva + ".")
+    if principal is not None and principal.codigo in _DESLIZAMENTO:
+        frases.append("Choveu muito nos últimos dias e a encosta onde fica esse lugar é área de risco da Defesa Civil.")
+        if principal.codigo is C.DESLIZAMENTO_PERIGO:
+            frases.append(
+                "Se notar rachaduras novas, portas emperrando, estalos ou água barrenta brotando do chão, "
+                "saia de casa e vá para um lugar seguro."
+            )
+        else:
+            frases.append("Fique atento a rachaduras novas, estalos e água barrenta na encosta.")
+    deslizamento_e_o_principal = principal is not None and principal.codigo in _DESLIZAMENTO
+    if _perigo_de_alagar(av):
+        frases.append("Não atravesse rua alagada, nem a pé nem de carro.")
+    elif deslizamento_e_o_principal:
+        pass  # o recado da encosta já foi dado acima
+    elif av.nivel >= N.ALERTA:
+        frases.append("Pode alagar nas próximas horas. Evite ruas que costumam encher.")
+    elif av.nivel >= N.ATENCAO:
+        encharcado = C.SOLO_ENCHARCADO in codigos
+        frases.append("Por enquanto não deve alagar" + (", mas o chão já está encharcado." if encharcado else "."))
+    if codigos & _RIO and av.nivel >= N.ALERTA and not deslizamento_e_o_principal:
+        frases.append("Fique longe da beira do rio.")
+    if av.nivel >= N.ALERTA:
+        pontos = next((m for m in av.motivos if m.codigo is C.PONTOS_PROXIMOS), None)
+        if pontos is not None:
+            frases.append(f"Aqui perto já alagou: {escapar(str(pontos.valores['nomes']))}.")
+    return frases
+
+
+def _barra(fracao: float, tamanho: int = 8) -> str:
+    cheios = max(0, min(tamanho, round(fracao * tamanho)))
+    return "▓" * cheios + "░" * (tamanho - cheios)
+
+
+def _linhas_detalhadas(av: Avaliacao) -> list[str]:
+    linhas: list[str] = []
+    c, p = av.condicoes.chuva, av.condicoes.previsao
+    if p is not None and p.chovendo:
+        linhas.append(f"🌧️ Agora: chuva {intensidade(p.mm_h_agora)} (~{mm(p.mm_h_agora)} mm/h pelo radar)")
+    elif p is not None and p.min_ate_chegar is not None:
+        linhas.append(f"🌧️ Agora: sem chuva aqui; deve chegar em {_minutos(p.min_ate_chegar)} (estimativa pelo radar)")
+    elif p is not None:
+        linhas.append("🌤️ Agora: sem chuva aqui pelo radar")
+    if c is not None:
+        linhas.append(f"⏱️ Última hora: {mm(c.mm_1h)} mm")
+    else:
+        linhas.append("⏱️ Última hora: sem pluviômetro com dado recente")
+    if p is not None and p.chovendo:
+        if p.min_ate_parar is not None:
+            linhas.append(f"⏳ Deve parar em {_minutos(p.min_ate_parar)} (estimativa pelo radar)")
+        elif p.movimento_conhecido:
+            linhas.append("⏳ Sem sinal de parar na próxima hora (pelo radar)")
+    margem = next((m for m in av.motivos if m.codigo is C.MARGEM_PARA_ALAGAR), None)
+    if margem is not None and c is not None:
+        v = margem.valores
+        lim_1h, lim_3h = float(v["limite_1h"]), float(v.get("limite_3h", 0) or 0)
+        linhas.append(f"🌊 Pra alagar aqui: {mm(lim_1h)} mm numa hora, ou mais {mm(float(v['falta_3h']))} mm nas próximas 3 h")
+        fracao = max(c.mm_1h / lim_1h if lim_1h else 0, c.mm_3h / lim_3h if lim_3h else 0)
+        linhas.append(f"   Rumo ao alagamento: {_barra(fracao)} {min(100, round(fracao * 100))}%")
+    elif _perigo_de_alagar(av) and c is not None:
+        linhas.append("🌊 A chuva já chegou no nível que costuma alagar")
+    if c is not None:
+        partes = [f"3h {mm(c.mm_3h)} mm"]
+        if c.mm_12h is not None:
+            partes.append(f"12h {mm(c.mm_12h)} mm")
+        partes += [f"1 dia {mm(c.mm_24h)} mm", f"3 dias {mm(c.mm_72h)} mm"]
+        if av.local.perto_do_rio:
+            partes.append(f"7 dias {mm(c.mm_7d)} mm")
+        linhas.append("📊 Já choveu: " + " · ".join(partes))
+    linhas += [f"⚠️ {texto_motivo(m)}" for m in av.motivos if m.codigo is not C.MARGEM_PARA_ALAGAR][:4]
+    return linhas
+
+
+def _perigo_de_alagar(av: Avaliacao) -> bool:
+    return any(m.nivel >= N.PERIGO and m.codigo not in _DESLIZAMENTO for m in av.motivos)
+
+
+def _rodape(av: Avaliacao, modo: ModoAviso) -> list[str]:
+    codigos = _codigos(av)
+    linhas: list[str] = []
+    if C.DESLIZAMENTO_PERIGO in codigos:
+        if modo is ModoAviso.DETALHADO:
+            linhas.append(
+                "<i>Se notar rachaduras novas, portas ou janelas emperrando, estalos, água barrenta brotando do chão "
+                "ou árvores e postes inclinando, saia de casa e vá para um lugar seguro. Defesa Civil 199 · Bombeiros 193.</i>"
+            )
+        else:
+            linhas.append("<i>Defesa Civil 199 · Bombeiros 193.</i>")
+    elif C.DESLIZAMENTO_ALERTA in codigos and modo is ModoAviso.DETALHADO:
+        linhas.append("<i>Fique atento a rachaduras novas, estalos e água barrenta na encosta. Defesa Civil 199.</i>")
+    if _perigo_de_alagar(av):
+        linhas.append(f"<i>{EMERGENCIA}</i>" if modo is ModoAviso.SIMPLES else f"<i>Evite ruas alagadas a pé ou de carro. {EMERGENCIA}</i>")
+    if av.nivel == N.ATENCAO:
+        linhas.append("Se piorar, eu aviso.")
+    return linhas
+
+
+def aviso(av: Avaliacao, tipo: TipoAviso, modo: ModoAviso = ModoAviso.SIMPLES) -> str:
     rotulo = escapar(av.local.rotulo)
     if tipo is TipoAviso.NORMALIZOU:
-        return (
-            f"{EMOJI[N.NORMAL]} <b>{rotulo}: voltou ao normal</b>\n"
-            "Os sinais de chuva baixaram. Se houve alagamento, confirme se as ruas liberaram antes de sair."
-        )
-    prefixo = "continua em " if tipo is TipoAviso.CONTINUA else ""
-    linhas = [f"{EMOJI[av.nivel]} <b>{rotulo}: {prefixo}{NOME[av.nivel].upper()}</b>"]
-    linhas += [f"• {texto_motivo(m)}" for m in av.motivos[:5]]
-    if av.nivel >= N.PERIGO:
-        linhas.append("\n<i>Evite ruas alagadas a pé ou de carro. Emergência: Bombeiros 193 · Defesa Civil 199.</i>")
-    return "\n".join(linhas)
+        return f"✅ <b>{rotulo}: a chuva passou</b>\nSe alagou, confira se as ruas liberaram antes de sair."
+    continua = tipo is TipoAviso.CONTINUA
+    if modo is ModoAviso.DETALHADO:
+        cab = f"{EMOJI[av.nivel]} <b>{rotulo}: {'continua em ' if continua else ''}{NOME[av.nivel].upper()}</b>"
+        rodape = _rodape(av, modo)
+        return "\n".join([cab, *_linhas_detalhadas(av), *(["\n" + "\n".join(rodape)] if rodape else [])])
+    principal = _motivo_principal(av)
+    emoji = "⛰️" if principal is not None and principal.codigo in _DESLIZAMENTO else EMOJI[av.nivel]
+    cab = f"{emoji} <b>{rotulo}{' (continua)' if continua else ''}: {_titulo_simples(av)}</b>"
+    return "\n".join([cab, " ".join(_corpo_simples(av)), *_rodape(av, modo)])
 
 
-def status(avaliacoes: list[Avaliacao]) -> str:
+def status(avaliacoes: list[Avaliacao], modo: ModoAviso = ModoAviso.SIMPLES) -> str:
     if not avaliacoes:
         return SEM_LOCAIS
     blocos = []
     for av in avaliacoes:
-        cab = f"{EMOJI[av.nivel]} <b>{escapar(av.local.rotulo)}</b>: {NOME[av.nivel]}"
-        c = av.condicoes.chuva
-        detalhe = (
-            f"\n   chuva: {mm(c.mm_1h)} mm/1h · {mm(c.mm_3h)} mm/3h · {mm(c.mm_72h)} mm/3 dias · {mm(c.mm_7d)} mm/7 dias"
-            if c
-            else "\n   chuva: sem pluviômetro com dado recente"
-        )
-        motivos = "".join(f"\n   • {texto_motivo(m)}" for m in av.motivos[:3])
-        blocos.append(cab + detalhe + motivos)
-    return "\n\n".join(blocos)
+        rotulo = escapar(av.local.rotulo)
+        if modo is ModoAviso.DETALHADO:
+            blocos.append("\n".join([f"{EMOJI[av.nivel]} <b>{rotulo}</b>: {NOME[av.nivel]}", *_linhas_detalhadas(av)]))
+        else:
+            chuva = _frase_chuva(av)
+            if chuva is None and av.condicoes.chuva is None and av.condicoes.previsao is None:
+                chuva = "Sem pluviômetro com dado recente por aqui"
+            blocos.append(f"{EMOJI[av.nivel]} <b>{rotulo}</b>: {_titulo_simples(av)}" + (f"\n{chuva}." if chuva else ""))
+    rodape = "\n\n<i>Quer os números? /status detalhado</i>" if modo is ModoAviso.SIMPLES else ""
+    return "\n\n".join(blocos) + rodape
 
 
 # ---------------- Conversa (cadastro e comandos) ----------------
@@ -165,16 +362,31 @@ AJUDA = (
     "/novo — cadastrar um lugar (dá pra mandar junto: <code>/novo 36015-000</code>)\n"
     "/locais — ver seus lugares\n"
     "/status — situação da chuva agora\n"
-    "/remover — apagar um lugar\n\n"
+    "/remover — apagar um lugar\n"
+    "/modo — avisos simples ou detalhados (com números)\n"
+    "/parar — pausar avisos · /voltar — reativar\n\n"
     "<b>Trajetos</b> 🛣️\n"
     "/trajeto — cadastrar um caminho que você faz (ex.: <code>/trajeto Rio Branco 2000 até Rua Halfeld 500</code>)\n"
     "/chuva — vai chover no trajeto? (ou pergunte: <i>vai chover no trabalho?</i>)\n"
     "/trajetos — ver seus trajetos · /remover_trajeto — apagar um\n\n"
-    "/parar — pausar avisos · /voltar — reativar\n\n"
+    "Se um lugar seu fica numa área de risco de deslizamento mapeada pela Defesa Civil, também aviso quando "
+    "a chuva acumulada deixa a encosta perigosa ⛰️\n\n"
     "<b>Níveis</b>: 🟡 atenção · 🟠 alerta · 🔴 perigo. "
     "Aviso quando o nível sobe, repito se o alerta durar 3 h e aviso quando normaliza.\n\n"
     "<i>Eu respondo em lotes, então pode levar alguns minutinhos ⏳</i>"
 )
+BOTAO_SIMPLES = "🙂 Simples"
+BOTAO_DETALHADO = "📊 Detalhado"
+ESCOLHER_MODO = (
+    "Como você quer receber os avisos? Agora está no modo <b>{atual}</b>.\n\n"
+    "🙂 <b>Simples</b>: uma frase curta. Ex.: <i>Chuva forte, pode alagar nas próximas horas. "
+    "Evite ruas que costumam encher.</i>\n\n"
+    "📊 <b>Detalhado</b>: chuva agora, quanto choveu na última hora, quanto falta para alagar, "
+    "quando a chuva deve parar e o histórico de 3 h a 3 dias."
+)
+MODO_INVALIDO = "Toque em <b>🙂 Simples</b> ou <b>📊 Detalhado</b>."
+MODO_SIMPLES = "Pronto 🙂 Vou mandar avisos curtos. Os números continuam em /status detalhado."
+MODO_DETALHADO = "Pronto 📊 Vou mandar os avisos com todos os números."
 SUGESTOES_NOME = ("🏠 Casa", "💼 Trabalho", "🏫 Escola")
 BOTAO_SIM = "✅ É aí"
 BOTAO_NAO = "❌ Não é"
@@ -189,12 +401,18 @@ def nao_achei(consulta: str) -> str:
     return BUSCANDO_DICA.format(consulta=escapar(consulta[:60]))
 
 
-def local_salvo(rotulo: str, perto_do_rio: bool) -> str:
+def local_salvo(rotulo: str, perto_do_rio: bool, area_deslizamento: AreaRisco | None = None) -> str:
     extra = "\n🌊 Fica perto do Rio Paraibuna, então também vou avisar sobre cheia do rio." if perto_do_rio else ""
+    if area_deslizamento is not None:
+        extra += (
+            f"\n⛰️ Fica numa área de risco R{int(area_deslizamento.grau)} de deslizamento mapeada pela Defesa Civil, "
+            "então também vou avisar quando a chuva acumulada deixar a encosta perigosa."
+        )
     return (
         f"✅ Fechado! <b>{escapar(rotulo)}</b> está na minha lista.{extra}\n\n"
-        "Se a chuva apertar por lá, eu te aviso. Quer ver como está agora? /status · "
-        "Cadastrar outro? /novo"
+        "Se a chuva apertar por lá, eu te aviso com uma mensagem curta. "
+        "Prefere ver os números da chuva? /modo\n\n"
+        "Quer ver como está agora? /status · Cadastrar outro? /novo"
     )
 
 
@@ -363,6 +581,7 @@ COMANDOS: tuple[tuple[str, str], ...] = (
     ("chuva", "Vai chover no meu trajeto?"),
     ("trajetos", "Ver seus trajetos"),
     ("remover_trajeto", "Remover um trajeto"),
+    ("modo", "Avisos simples ou detalhados"),
     ("parar", "Pausar os avisos"),
     ("voltar", "Reativar os avisos"),
     ("ajuda", "Como funciona"),
