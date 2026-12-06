@@ -1,0 +1,103 @@
+"""Caso de uso: ciclo de monitoramento.
+
+Para cada local de cada inscrito ativo: avalia o risco, consulta a política de
+notificação e envia o aviso se for o caso. Também produz um resumo público
+(sem dados pessoais) para o painel.
+"""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass, field
+from typing import Any
+
+from ..apresentacao import mensagens as txt
+from ..dominio import politica, regras
+from ..dominio.limiares import Limiares
+from ..dominio.modelos import Avaliacao, Local
+from ..portas import CanalMensagens, Instantaneo, MensagemSaida, chave_aviso
+from .coleta import Panorama, condicoes_no_ponto
+
+log = logging.getLogger(__name__)
+
+
+@dataclass
+class Relatorio:
+    locais_avaliados: int = 0
+    avisos_enviados: int = 0
+    falhas_envio: int = 0
+    por_nivel: dict[str, int] = field(default_factory=dict)
+
+
+def avaliar_local(p: Panorama, local: Local, lim: Limiares) -> Avaliacao:
+    return regras.avaliar(local, condicoes_no_ponto(p, local.posicao, local.perto_do_rio, lim), lim)
+
+
+def ciclo(p: Panorama, dados: Instantaneo, canais: dict[str, CanalMensagens], lim: Limiares) -> Relatorio:
+    rel = Relatorio()
+    for inscrito in list(dados.inscritos.values()):
+        if not inscrito.ativo:
+            continue
+        canal = canais.get(inscrito.canal)
+        for local in inscrito.locais:
+            av = avaliar_local(p, local, lim)
+            rel.locais_avaliados += 1
+            nome = av.nivel.name.lower()
+            rel.por_nivel[nome] = rel.por_nivel.get(nome, 0) + 1
+
+            chave = chave_aviso(inscrito.id, local.id)
+            anterior = dados.avisos.get(chave, politica.EstadoAviso())
+            decisao = politica.decidir(anterior, av.nivel, p.agora, lim.repetir_alerta_apos_h)
+            if decisao.avisar and decisao.tipo is not None:
+                if canal is None:
+                    log.error("canal %s não configurado", inscrito.canal)
+                    continue
+                ok = canal.enviar(MensagemSaida(inscrito.destino, txt.aviso(av, decisao.tipo)))
+                if not ok:
+                    rel.falhas_envio += 1
+                    continue  # não grava o estado: tenta de novo no próximo ciclo
+                rel.avisos_enviados += 1
+            dados.avisos[chave] = decisao.novo_estado
+    return rel
+
+
+def resumo_publico(p: Panorama) -> dict[str, Any]:
+    """Situação da cidade, sem nenhum dado de inscritos."""
+    return {
+        "gerado_em": p.agora.isoformat(),
+        "radar_em": p.radar.horario.isoformat() if p.radar and p.radar.horario else None,
+        "falhas": list(p.falhas),
+        "pluviometros": [
+            {
+                "id": lt.estacao.id,
+                "nome": lt.estacao.nome,
+                "lat": lt.estacao.posicao.lat,
+                "lon": lt.estacao.posicao.lon,
+                **(
+                    {
+                        "ultimo_dado": lt.acumulados.ultimo_dado.isoformat(),
+                        "mm_1h": lt.acumulados.mm_1h,
+                        "mm_3h": lt.acumulados.mm_3h,
+                        "mm_24h": lt.acumulados.mm_24h,
+                        "mm_72h": lt.acumulados.mm_72h,
+                        "mm_7d": lt.acumulados.mm_7d,
+                    }
+                    if lt.acumulados
+                    else {}
+                ),
+            }
+            for lt in p.leituras
+        ],
+        "rios": [
+            {
+                "nome": r.nome,
+                "lat": r.posicao.lat,
+                "lon": r.posicao.lon,
+                "nivel_m": r.nivel_m,
+                "cota_atencao_m": r.cota_atencao_m,
+                "cota_alerta_m": r.cota_alerta_m,
+                "cota_transbordamento_m": r.cota_transbordamento_m,
+            }
+            for r in p.rios
+        ],
+    }

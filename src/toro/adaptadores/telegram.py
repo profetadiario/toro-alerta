@@ -1,0 +1,131 @@
+"""Canal Telegram via Bot API (getUpdates por polling — dispensa servidor).
+
+Cada update é validado; um update malformado é ignorado (com log) sem travar
+os demais, e o cursor avança mesmo assim para não reprocessar lixo.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from ..apresentacao.html import escapar as escapar  # reexportado por compatibilidade
+from ..dominio.modelos import Coordenada
+from ..portas import ClienteHttp, MensagemRecebida, MensagemSaida
+
+log = logging.getLogger(__name__)
+API = "https://api.telegram.org/bot{token}/{metodo}"
+
+
+class _Base(BaseModel):
+    model_config = ConfigDict(extra="ignore", frozen=True, populate_by_name=True)
+
+
+class ChatDTO(_Base):
+    id: int
+    type: str
+
+
+class UsuarioDTO(_Base):
+    id: int
+    is_bot: bool = False
+    first_name: str = Field(default="", max_length=256)
+
+
+class LocalizacaoDTO(_Base):
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+
+
+class MensagemDTO(_Base):
+    message_id: int
+    chat: ChatDTO
+    remetente: UsuarioDTO | None = Field(default=None, alias="from")
+    text: str | None = Field(default=None, max_length=4096)
+    location: LocalizacaoDTO | None = None
+
+
+class UpdateDTO(_Base):
+    update_id: int
+    message: MensagemDTO | None = None
+
+
+class RespostaDTO(_Base):
+    ok: bool
+    result: Any = None
+    description: str | None = None
+
+
+class ErroTelegram(RuntimeError):
+    pass
+
+
+class CanalTelegram:
+    nome = "telegram"
+
+    def __init__(self, http: ClienteHttp, token: str) -> None:
+        if not token or ":" not in token:
+            raise ValueError("token do bot do Telegram ausente ou inválido")
+        self.http = http
+        self._token = token
+
+    def _url(self, metodo: str) -> str:
+        return API.format(token=self._token, metodo=metodo)
+
+    def receber(self, a_partir_de: int | None) -> list[MensagemRecebida]:
+        params: dict[str, Any] = {"timeout": 0, "allowed_updates": '["message"]'}
+        if a_partir_de is not None:
+            params["offset"] = a_partir_de
+        resp = RespostaDTO.model_validate(self.http.obter_json(self._url("getUpdates"), params))
+        if not resp.ok or not isinstance(resp.result, list):
+            raise ErroTelegram(f"getUpdates falhou: {resp.description}")
+        saida: list[MensagemRecebida] = []
+        for bruto in resp.result:
+            try:
+                up = UpdateDTO.model_validate(bruto)
+            except ValidationError as e:
+                uid = bruto.get("update_id") if isinstance(bruto, dict) else None
+                log.warning("update inválido ignorado (%s): %s", uid, e.errors()[:1])
+                if isinstance(uid, int):
+                    saida.append(MensagemRecebida(uid, chat_id="", nome=""))  # só para avançar o cursor
+                continue
+            m = up.message
+            if m is None or m.chat.type != "private" or (m.remetente and m.remetente.is_bot):
+                saida.append(MensagemRecebida(up.update_id, chat_id="", nome=""))
+                continue
+            saida.append(
+                MensagemRecebida(
+                    id_atualizacao=up.update_id,
+                    chat_id=str(m.chat.id),
+                    nome=(m.remetente.first_name if m.remetente else "") or "pessoa",
+                    texto=m.text.strip() if m.text else None,
+                    localizacao=Coordenada(m.location.latitude, m.location.longitude) if m.location else None,
+                )
+            )
+        return saida
+
+    def enviar(self, mensagem: MensagemSaida) -> bool:
+        corpo: dict[str, Any] = {
+            "chat_id": mensagem.destino,
+            "text": mensagem.texto,
+            "parse_mode": "HTML",
+            "disable_web_page_preview": True,
+        }
+        if mensagem.botoes:
+            corpo["reply_markup"] = {
+                "keyboard": [[{"text": b.texto, "request_location": b.pede_localizacao}] for b in mensagem.botoes],
+                "resize_keyboard": True,
+                "one_time_keyboard": True,
+            }
+        elif mensagem.remover_teclado:
+            corpo["reply_markup"] = {"remove_keyboard": True}
+        try:
+            resp = RespostaDTO.model_validate(self.http.enviar_json(self._url("sendMessage"), corpo))
+        except Exception as e:  # falha de envio não pode derrubar o ciclo
+            log.error("falha ao enviar para %s: %s", mensagem.destino, e)
+            return False
+        if not resp.ok:
+            log.error("Telegram recusou mensagem para %s: %s", mensagem.destino, resp.description)
+        return resp.ok
