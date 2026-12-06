@@ -1,4 +1,4 @@
-"""Regras de risco de alagamento — funções puras.
+"""Regras de risco de alagamento e deslizamento — funções puras.
 
 `avaliar` recebe as condições já coletadas e devolve o nível e os motivos
 estruturados. O texto para humanos fica na camada de apresentação.
@@ -6,6 +6,7 @@ estruturados. O texto para humanos fica na camada de apresentação.
 
 from __future__ import annotations
 
+from .areas_risco import Frente
 from .limiares import Limiares
 from .modelos import (
     Avaliacao,
@@ -75,6 +76,23 @@ def _regras_nivel_rio(local: Local, cond: CondicoesLocais) -> list[Motivo]:
     return []
 
 
+def _regras_deslizamento(cond: CondicoesLocais, lim: Limiares) -> list[Motivo]:
+    """Chuva acumulada sobre um local dentro de área de risco geológico mapeada."""
+    c = cond.chuva
+    areas = [a for a in cond.areas_risco if a.frente is Frente.GEOLOGICA and a.grau >= lim.deslizamento_grau_minimo]
+    if c is None or not areas:
+        return []
+    area = max(areas, key=lambda a: a.grau)
+    v: dict[str, float | str] = {"grau": f"R{int(area.grau)}", "processo": area.processo, "mm_24h": c.mm_24h, "mm_72h": c.mm_72h}
+    if c.mm_72h >= lim.deslizamento_72h_perigo_mm or c.mm_24h >= lim.deslizamento_24h_perigo_mm:
+        return [Motivo(C.DESLIZAMENTO_PERIGO, N.PERIGO, v)]
+    if c.mm_72h >= lim.deslizamento_72h_alerta_mm or c.mm_24h >= lim.deslizamento_24h_alerta_mm:
+        return [Motivo(C.DESLIZAMENTO_ALERTA, N.ALERTA, v)]
+    if c.mm_72h >= lim.deslizamento_72h_atencao_mm:
+        return [Motivo(C.DESLIZAMENTO_ATENCAO, N.ATENCAO, v)]
+    return []
+
+
 def _margem(cond: CondicoesLocais, lim: Limiares, nivel: N) -> list[Motivo]:
     """Quanto ainda falta de chuva para o cenário típico de alagamento."""
     c = cond.chuva
@@ -89,9 +107,13 @@ def _margem(cond: CondicoesLocais, lim: Limiares, nivel: N) -> list[Motivo]:
 
 
 def avaliar(local: Local, cond: CondicoesLocais, lim: Limiares) -> Avaliacao:
-    motivos = _regras_chuva(local, cond, lim) + _regras_radar(cond, lim) + _regras_nivel_rio(local, cond)
+    motivos = _regras_chuva(local, cond, lim) + _regras_radar(cond, lim) + _regras_nivel_rio(local, cond) + _regras_deslizamento(cond, lim)
     nivel = max((m.nivel for m in motivos), default=N.NORMAL)
     motivos += _margem(cond, lim, nivel)
+    inundacao = [a for a in cond.areas_risco if a.frente is Frente.HIDROLOGICA]
+    if nivel >= N.ALERTA and inundacao:
+        pior = max(inundacao, key=lambda a: a.grau)
+        motivos.append(Motivo(C.AREA_INUNDACAO, N.NORMAL, {"grau": f"R{int(pior.grau)}"}))
     if nivel >= N.ALERTA and cond.pontos_proximos:
         nomes = ", ".join(p.nome for p in cond.pontos_proximos[:3])
         motivos.append(Motivo(C.PONTOS_PROXIMOS, N.NORMAL, {"nomes": nomes}))

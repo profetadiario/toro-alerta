@@ -175,8 +175,13 @@ Cada área tem `id`, `frente`, `grau` (R1 baixo a R4 muito alto), `processo`,
 - **Leitura**: `Configuracao.areas_risco` carrega sob demanda e valida; a regra
   pura `dominio/areas_risco.areas_no_ponto()` diz em quais áreas um local cai,
   da mais grave para a menos grave.
-- **Ainda não entra nos alertas**: o próximo passo é marcar cada local com as
-  áreas em que cai e criar o aviso de deslizamento (chuva acumulada × grau R3/R4).
+- **Nos alertas**: a coleta marca em `CondicoesLocais.areas_risco` as áreas que
+  contêm cada local. `regras._regras_deslizamento` avisa quando o local está em
+  área geológica de grau >= `deslizamento_grau_minimo` (R3) e a chuva em 72 h ou
+  24 h passa dos limiares `deslizamento_*` de `config/limiares.json` (valores
+  iniciais, a calibrar). Área de inundação entra só como contexto no aviso de
+  alerta/perigo. No cadastro, o bot diz se o lugar fica em área de deslizamento.
+  Se a base estiver com problema, o `cli.py` registra e segue sem esses avisos.
 
 ## Decisões e trocas
 

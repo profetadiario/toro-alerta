@@ -41,9 +41,13 @@ Sem parâmetro, o bot explica o que falta e oferece botões.
 | Chuva em 3 h | | | ≥ 35 mm |
 | Solo (72 h) | ≥ 70 mm | | |
 | Radar | moderada a ≤ 25 km | núcleo forte (≥ 45 dBZ) a ≤ 25 km | forte sobre o local |
+| Deslizamento, só para locais em área de risco R3/R4 da Defesa Civil | 3 dias ≥ 50 mm | 3 dias ≥ 80 mm ou 24 h ≥ 60 mm | 3 dias ≥ 120 mm ou 24 h ≥ 90 mm |
 | Rio, só para locais a ≤ 500 m dele | 7 dias ≥ 100 mm | 7 dias ≥ 150 mm · nível ≥ cota de atenção | 7 dias ≥ 190 mm · nível ≥ cota de alerta |
 
-Os limiares vêm de 9 temporais com alagamento (2022–2026) e de 19 anos da estação
+Os limiares de deslizamento são valores iniciais, no padrão de chuva acumulada dos
+planos de contingência, e ainda precisam ser calibrados com as ocorrências de JF.
+As áreas de risco vêm do mapa da Defesa Civil (`config/areas_risco/`). Os demais
+limiares vêm de 9 temporais com alagamento (2022–2026) e de 19 anos da estação
 A518 do INMET. Estão em `config/limiares.json` e podem ser ajustados. O teste de
 backtest garante que os 9 eventos reais dariam "perigo".
 
