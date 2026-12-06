@@ -52,12 +52,12 @@ class ClienteHttpUrllib:
     def _url(url: str, params: dict[str, Any] | None) -> str:
         return f"{url}?{urllib.parse.urlencode(params)}" if params else url
 
-    def obter_bytes(self, url: str, params: dict[str, Any] | None = None) -> bytes:
-        req = urllib.request.Request(self._url(url, params), headers={"User-Agent": USER_AGENT})
+    def obter_bytes(self, url: str, params: dict[str, Any] | None = None, cabecalhos: dict[str, str] | None = None) -> bytes:
+        req = urllib.request.Request(self._url(url, params), headers={"User-Agent": USER_AGENT, **(cabecalhos or {})})
         return self._abrir(req)
 
-    def obter_json(self, url: str, params: dict[str, Any] | None = None) -> Any:
-        return json.loads(self.obter_bytes(url, params))
+    def obter_json(self, url: str, params: dict[str, Any] | None = None, cabecalhos: dict[str, str] | None = None) -> Any:
+        return json.loads(self.obter_bytes(url, params, cabecalhos))
 
     def enviar_json(self, url: str, corpo: dict[str, Any]) -> Any:
         req = urllib.request.Request(

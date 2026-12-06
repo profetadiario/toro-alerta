@@ -126,9 +126,38 @@ domínio, e os objetos de domínio se validam de novo ao nascer (`__post_init__`
 Princípio: **dado duvidoso não dispara alerta e não derruba o sistema**. Ele é
 descartado, registrado no log e aparece em `falhas`.
 
+## Webhook (Cloudflare Worker)
+
+```mermaid
+sequenceDiagram
+  participant P as Pessoa
+  participant T as Telegram
+  participant W as Worker (Cloudflare)
+  participant D as D1 (fila)
+  participant G as GitHub Actions (monitor)
+  P->>T: mensagem
+  T->>W: POST /telegram/webhook (secret_token)
+  W->>D: INSERT OR IGNORE
+  W-->>T: sendChatAction "digitando…"
+  W->>G: workflow_dispatch (monitor.yml)
+  G->>W: GET /getUpdates?offset=N (Bearer derivado)
+  W->>D: DELETE < N · SELECT
+  G->>T: sendMessage (resposta)
+```
+
+- O worker **não tem regra de negócio**: guarda, avisa e acorda. O cérebro segue
+  sendo um só (Python), com os mesmos testes.
+- A fila fala o **mesmo formato do `getUpdates`** do Telegram; o adaptador só
+  troca a URL. O `monitor` descobre o modo sozinho via `getWebhookInfo`.
+- Os segredos do webhook e da fila são **derivados do token do bot** (HMAC) nos
+  dois lados — nada novo para cadastrar. Vetores de teste iguais em
+  `tests/unit/test_webhook.py` e `worker/test/webhook.test.js` garantem que batem.
+- Se o worker cair, as mensagens ficam no Telegram (ele reenvia) ou no D1; se o
+  dispatch falhar, o `monitor` agendado drena a fila no próximo ciclo.
+
 ## Decisões e trocas
 
-- **Polling em vez de webhook**: o Telegram é lido a cada ciclo do GitHub Actions
+- **Polling como base, webhook opcional**: o Telegram é lido a cada ciclo do GitHub Actions
   (~5 min). Não precisa de servidor, mas a resposta do bot demora alguns minutos.
   Para resposta instantânea, basta um adaptador de webhook (por exemplo, num
   Cloudflare Worker) chamando o mesmo `ProcessadorBot`.

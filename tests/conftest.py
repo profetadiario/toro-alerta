@@ -32,6 +32,7 @@ class HttpFalso:
     def __init__(self, rotas: dict[str, Any] | None = None) -> None:
         self.rotas = rotas or {}
         self.chamadas: list[tuple[str, str, Any]] = []
+        self.cabecalhos: list[dict[str, str] | None] = []
 
     def _achar(self, url: str) -> Any:
         for prefixo, resposta in self.rotas.items():
@@ -41,13 +42,15 @@ class HttpFalso:
                 return resposta(url) if callable(resposta) else resposta
         raise AssertionError(f"rota não mapeada: {url}")
 
-    def obter_bytes(self, url: str, params: dict[str, Any] | None = None) -> bytes:
+    def obter_bytes(self, url: str, params: dict[str, Any] | None = None, cabecalhos: dict[str, str] | None = None) -> bytes:
         self.chamadas.append(("GET", url, params))
+        self.cabecalhos.append(cabecalhos)
         r = self._achar(url)
         return r if isinstance(r, bytes) else str(r).encode()
 
-    def obter_json(self, url: str, params: dict[str, Any] | None = None) -> Any:
+    def obter_json(self, url: str, params: dict[str, Any] | None = None, cabecalhos: dict[str, str] | None = None) -> Any:
         self.chamadas.append(("GET", url, params))
+        self.cabecalhos.append(cabecalhos)
         return self._achar(url)
 
     def enviar_json(self, url: str, corpo: dict[str, Any]) -> Any:

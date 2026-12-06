@@ -1,0 +1,143 @@
+/**
+ * Toró Alerta — webhook do Telegram no Cloudflare Workers.
+ *
+ * Papel: ser a "porta de entrada" instantânea. O cérebro continua no Python
+ * (GitHub Actions); aqui só:
+ *   1. POST /telegram/webhook  recebe a mensagem, guarda na fila (D1), mostra
+ *      "digitando…" para a pessoa e acorda o workflow `monitor`.
+ *   2. GET  /getUpdates        entrega a fila ao Python no MESMO formato da
+ *      Bot API (`offset` confirma e apaga o que já foi tratado).
+ *
+ * Segredos (wrangler secret): TELEGRAM_TOKEN, GH_DISPATCH_TOKEN.
+ * Os tokens do webhook e da fila são DERIVADOS do TELEGRAM_TOKEN por HMAC,
+ * do mesmo jeito que o Python faz (toro.adaptadores.webhook), para não haver
+ * mais segredos para cadastrar.
+ */
+
+export const ROTULO_WEBHOOK = "toro-alerta/webhook";
+export const ROTULO_FILA = "toro-alerta/fila";
+const LIMITE_LOTE = 100;
+const TAMANHO_MAXIMO = 64 * 1024;
+
+export async function derivarSegredo(token, rotulo) {
+  const enc = new TextEncoder();
+  const chave = await crypto.subtle.importKey("raw", enc.encode(token), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const assinatura = await crypto.subtle.sign("HMAC", chave, enc.encode(rotulo));
+  return [...new Uint8Array(assinatura)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Comparação em tempo constante (evita descobrir o segredo pelo tempo de resposta). */
+export function iguais(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let diferenca = 0;
+  for (let i = 0; i < a.length; i++) diferenca |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diferenca === 0;
+}
+
+/** Aceita só o essencial de um update do Telegram; devolve null se não servir. */
+export function validarUpdate(dado) {
+  if (!dado || typeof dado !== "object" || Array.isArray(dado)) return null;
+  const id = dado.update_id;
+  if (!Number.isSafeInteger(id) || id < 0) return null;
+  return dado;
+}
+
+/** Chat privado de humano: só nesses mostramos "digitando…". */
+export function chatPrivado(update) {
+  const m = update.message;
+  if (!m || !m.chat || m.chat.type !== "private" || (m.from && m.from.is_bot)) return null;
+  return Number.isSafeInteger(m.chat.id) ? m.chat.id : null;
+}
+
+function json(corpo, status = 200) {
+  return new Response(JSON.stringify(corpo), { status, headers: { "content-type": "application/json; charset=utf-8" } });
+}
+
+async function receberWebhook(request, env, ctx) {
+  const esperado = await derivarSegredo(env.TELEGRAM_TOKEN, ROTULO_WEBHOOK);
+  if (!iguais(request.headers.get("X-Telegram-Bot-Api-Secret-Token") || "", esperado)) {
+    return json({ ok: false }, 401);
+  }
+  const bruto = await request.text();
+  if (bruto.length > TAMANHO_MAXIMO) return json({ ok: true, ignorado: "grande demais" });
+  let update;
+  try {
+    update = validarUpdate(JSON.parse(bruto));
+  } catch {
+    update = null;
+  }
+  // Responder 200 mesmo para lixo: senão o Telegram reenvia para sempre.
+  if (!update) return json({ ok: true, ignorado: "inválido" });
+
+  await env.DB.prepare("INSERT OR IGNORE INTO atualizacoes (update_id, payload, recebido_em) VALUES (?1, ?2, ?3)")
+    .bind(update.update_id, JSON.stringify(update), new Date().toISOString())
+    .run();
+
+  const chat = chatPrivado(update);
+  if (chat !== null) ctx.waitUntil(digitando(env, chat));
+  ctx.waitUntil(acordarBot(env));
+  return json({ ok: true });
+}
+
+async function digitando(env, chatId) {
+  try {
+    await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendChatAction`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, action: "typing" }),
+    });
+  } catch (e) {
+    console.warn("sendChatAction falhou", String(e));
+  }
+}
+
+export async function acordarBot(env, fetcher = fetch) {
+  const url = `https://api.github.com/repos/${env.GH_REPO}/actions/workflows/${env.GH_WORKFLOW}/dispatches`;
+  try {
+    const r = await fetcher(url, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${env.GH_DISPATCH_TOKEN}`,
+        accept: "application/vnd.github+json",
+        "user-agent": "toro-alerta-webhook",
+        "x-github-api-version": "2022-11-28",
+      },
+      body: JSON.stringify({ ref: "main" }),
+    });
+    if (r.status !== 204) console.warn("dispatch do GitHub respondeu", r.status);
+    return r.status === 204;
+  } catch (e) {
+    console.warn("dispatch do GitHub falhou", String(e));
+    return false;
+  }
+}
+
+async function entregarFila(request, env) {
+  const esperado = await derivarSegredo(env.TELEGRAM_TOKEN, ROTULO_FILA);
+  const enviado = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!iguais(enviado, esperado)) return json({ ok: false, description: "não autorizado" }, 401);
+
+  const offsetTexto = new URL(request.url).searchParams.get("offset");
+  if (offsetTexto !== null) {
+    const offset = Number(offsetTexto);
+    if (!Number.isSafeInteger(offset)) return json({ ok: false, description: "offset inválido" }, 400);
+    await env.DB.prepare("DELETE FROM atualizacoes WHERE update_id < ?1").bind(offset).run();
+  }
+  const { results } = await env.DB.prepare("SELECT payload FROM atualizacoes ORDER BY update_id LIMIT ?1").bind(LIMITE_LOTE).all();
+  return json({ ok: true, result: results.map((linha) => JSON.parse(linha.payload)) });
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const { pathname } = new URL(request.url);
+    try {
+      if (request.method === "POST" && pathname === "/telegram/webhook") return await receberWebhook(request, env, ctx);
+      if (request.method === "GET" && pathname === "/getUpdates") return await entregarFila(request, env);
+      if (request.method === "GET" && pathname === "/") return new Response("Toró Alerta: webhook no ar 🌧️");
+      return json({ ok: false }, 404);
+    } catch (e) {
+      console.error("erro no webhook", String(e));
+      return json({ ok: false }, 500);
+    }
+  },
+};

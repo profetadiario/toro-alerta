@@ -23,7 +23,7 @@ from .adaptadores.geocodificacao import GeocodificadorBrasil, caixa_em_volta
 from .adaptadores.http import ClienteHttpUrllib
 from .adaptadores.rainviewer import RadarRainViewer
 from .adaptadores.repositorio import RepositorioCriptografado, derivar_chave
-from .adaptadores.telegram import CanalTelegram
+from .adaptadores.telegram import CanalTelegram, base_da_fila
 from .aplicacao import monitorar
 from .aplicacao.bot import AreaAtendida, ProcessadorBot
 from .aplicacao.coleta import Panorama, coletar
@@ -46,6 +46,23 @@ def _panorama(cfg: Configuracao, http: ClienteHttpUrllib) -> Panorama:
     )
 
 
+def _canal_telegram(http: ClienteHttpUrllib, token: str) -> CanalTelegram:
+    """Usa a fila do webhook (resposta rápida) se ele estiver registrado; senão, polling."""
+    canal = CanalTelegram(http, token)
+    try:
+        url = canal.url_webhook()
+    except Exception as e:
+        log.warning("não consegui consultar o webhook (%s); usando polling", e)
+        return canal
+    base = base_da_fila(url) if url else None
+    if base:
+        log.info("lendo mensagens da fila do webhook")
+        return CanalTelegram(http, token, base)
+    if url:
+        log.warning("há um webhook desconhecido registrado no bot; o polling vai falhar até removê-lo")
+    return canal
+
+
 def cmd_rodar(args: argparse.Namespace) -> int:
     cfg = Configuracao(RAIZ / "config")
     seg = Segredos()
@@ -56,7 +73,7 @@ def cmd_rodar(args: argparse.Namespace) -> int:
     http = ClienteHttpUrllib()
     chave = seg.dados_chave.get_secret_value() or (derivar_chave(token) if token else "")
     repo = RepositorioCriptografado(RAIZ / args.dados, chave)
-    canal: CanalMensagens = CanalConsole() if args.simular else CanalTelegram(http, token)
+    canal: CanalMensagens = CanalConsole() if args.simular else _canal_telegram(http, token)
 
     panorama = functools.cache(lambda: _panorama(cfg, http))
 
@@ -111,6 +128,31 @@ def cmd_configurar_bot(_: argparse.Namespace) -> int:
     return 0
 
 
+def _token_ou_erro() -> str | None:
+    token = Segredos().telegram_token.get_secret_value()
+    if not token:
+        log.error("TELEGRAM_TOKEN não definido")
+    return token or None
+
+
+def cmd_registrar_webhook(args: argparse.Namespace) -> int:
+    token = _token_ou_erro()
+    if not token:
+        return 1
+    url = CanalTelegram(ClienteHttpUrllib(), token).registrar_webhook(args.url)
+    log.info("webhook registrado em %s", url)
+    return 0
+
+
+def cmd_remover_webhook(_: argparse.Namespace) -> int:
+    token = _token_ou_erro()
+    if not token:
+        return 1
+    CanalTelegram(ClienteHttpUrllib(), token).remover_webhook()
+    log.info("webhook removido; o bot volta a ler por polling")
+    return 0
+
+
 def cmd_gerar_chave(_: argparse.Namespace) -> int:
     print(Fernet.generate_key().decode())
     return 0
@@ -137,6 +179,13 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     c = sub.add_parser("configurar-bot", help="registra o menu de comandos e a descrição do bot no Telegram")
     c.set_defaults(func=cmd_configurar_bot)
+
+    w = sub.add_parser("registrar-webhook", help="aponta o bot do Telegram para o worker do Cloudflare")
+    w.add_argument("--url", required=True, help="URL base do worker (https://...workers.dev)")
+    w.set_defaults(func=cmd_registrar_webhook)
+
+    rw = sub.add_parser("remover-webhook", help="volta o bot para polling")
+    rw.set_defaults(func=cmd_remover_webhook)
 
     g = sub.add_parser("gerar-chave", help="gera a chave de criptografia (DADOS_CHAVE)")
     g.set_defaults(func=cmd_gerar_chave)
