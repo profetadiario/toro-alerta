@@ -1,0 +1,29 @@
+name: foto-bot
+
+# Define a foto de perfil do bot (setMyProfilePhoto) a partir de
+# assets/avatar/toro.jpg. Roda sozinho quando a imagem muda, ou manualmente.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - assets/avatar/toro.jpg
+      - .github/workflows/foto-bot.yml
+
+permissions:
+  contents: read
+
+jobs:
+  foto:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enviar foto ao Telegram
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        run: |
+          resposta=$(curl -sS "https://api.telegram.org/bot${TELEGRAM_TOKEN}/setMyProfilePhoto" \
+            --form-string 'photo={"type":"static","photo":"attach://foto"}' \
+            -F "foto=@assets/avatar/toro.jpg;type=image/jpeg")
+          echo "$resposta"
+          echo "$resposta" | grep -q '"ok":true'
