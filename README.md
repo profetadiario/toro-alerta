@@ -13,8 +13,14 @@ GitHub Actions, sem servidor.
 ## Como a pessoa usa
 
 1. Abre o bot no Telegram e manda `/start`.
-2. Toca em **📍 Enviar localização** (ou escolhe um ponto no mapa).
-3. Dá um nome: "casa", "trabalho"...
+2. Manda o lugar de um destes jeitos:
+   - **📍 localização** (botão, ou clipe → Localização → ponto no mapa);
+   - **CEP**: `36015-000`;
+   - **endereço**: `Rua Halfeld, 500, Centro`.
+
+   Para CEP e endereço o bot mostra o pino no mapa e pergunta "É aí?".
+   Também dá para mandar junto com o comando: `/novo 36015-000`.
+3. Dá um nome (ou toca numa sugestão: 🏠 Casa, 💼 Trabalho, 🏫 Escola).
 4. Recebe avisos 🟡 atenção, 🟠 alerta e 🔴 perigo, com o porquê:
 
 ```
@@ -24,7 +30,8 @@ GitHub Actions, sem servidor.
 • pontos que já alagaram perto: R. Sen. Feliciano Pena × Av. Brasil, Mergulhão
 ```
 
-Comandos: `/novo` `/locais` `/status` `/remover N` `/parar` `/voltar` `/ajuda`.
+Comandos: `/novo [CEP ou endereço]` `/locais` `/status` `/remover [número]` `/parar` `/voltar` `/ajuda`.
+Sem parâmetro, o bot explica o que falta e oferece botões.
 
 ## Regras de risco (resumo)
 
@@ -96,4 +103,4 @@ Arquitetura, decisões e como estender: [`docs/ARQUITETURA.md`](docs/ARQUITETURA
   depois de 60 dias sem atividade no repositório. Se acontecer, o GitHub avisa por
   e-mail e basta reativar na aba Actions.
 
-Dados: Cemaden/MCTI · RainViewer · OpenStreetMap (ODbL).
+Dados: Cemaden/MCTI · RainViewer · OpenStreetMap/Nominatim (ODbL) · ViaCEP.

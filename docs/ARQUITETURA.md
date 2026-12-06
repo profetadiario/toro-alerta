@@ -13,12 +13,14 @@ flowchart LR
     CEM[Cemaden<br/>pluviômetros + nível do rio]
     RV[RainViewer<br/>radar]
     TG[Telegram Bot API]
+    GEO[ViaCEP + Nominatim<br/>CEP/endereço → ponto]
     ARQ[(estado.enc<br/>criptografado)]
   end
   subgraph Adaptadores
     AC[cemaden.py]
     AR[rainviewer.py]
     AT[telegram.py]
+    AG[geocodificacao.py]
     AP[repositorio.py]
   end
   subgraph Aplicação
@@ -35,6 +37,7 @@ flowchart LR
   CEM --> AC --> COL
   RV --> AR --> COL
   TG <--> AT <--> BOT
+  GEO --> AG --> BOT
   AT <--> MON
   AP <--> ARQ
   COL --> MON & BOT
@@ -81,15 +84,24 @@ se o domínio importar `urllib` ou se a aplicação importar um adaptador).
 ```mermaid
 stateDiagram-v2
   [*] --> ociosa
-  ociosa --> aguardando_local: /start ou /novo
+  ociosa --> aguardando_local: /start ou /novo (sem parâmetro)
+  ociosa --> confirmando_local: /novo CEP·endereço, ou texto solto que parece endereço
+  aguardando_local --> confirmando_local: CEP ou endereço encontrado (manda o pino no mapa)
+  aguardando_local --> aguardando_local: não achou / fora da área (orienta com exemplos)
   aguardando_local --> aguardando_nome: 📍 dentro da área
-  aguardando_local --> aguardando_local: 📍 fora da área / texto solto
+  confirmando_local --> aguardando_nome: "✅ É aí"
+  confirmando_local --> aguardando_local: "❌ Não é"
+  confirmando_local --> confirmando_local: outro endereço
   aguardando_nome --> ociosa: nome válido (salva o local)
-  aguardando_nome --> aguardando_nome: nome inválido
   ociosa --> aguardando_nome: 📍 a qualquer momento (atalho)
-  aguardando_local --> ociosa: qualquer /comando
-  aguardando_nome --> ociosa: qualquer /comando
+  ociosa --> escolhendo_remocao: /remover (sem número)
+  escolhendo_remocao --> ociosa: número, nome ou botão / Cancelar
 ```
+
+Qualquer `/comando` encerra a etapa atual. O bot nunca responde só "não
+entendi": diz o que falta e dá exemplos (saudações e agradecimentos também têm
+resposta própria). Endereço escrito vira um ponto aproximado da rua, por isso
+sempre há confirmação no mapa.
 
 `perto_do_rio` é **calculado**, não perguntado: se o ponto está a até 500 m da
 linha do Paraibuna (`config/rio_paraibuna.json`, do OpenStreetMap), os sinais de
@@ -106,6 +118,8 @@ domínio, e os objetos de domínio se validam de novo ao nascer (`__post_init__`
 | Cemaden, chuva horária | rótulos de hora 0–23, datas reais, formas das matrizes iguais, chuva entre 0 e 300 mm/h |
 | Cemaden, nível do rio | leitura 0 = sem dado; nível fora de −1..30 m é descartado em vez de disparar alarme |
 | RainViewer | host é URL válida, caminho do quadro com padrão estrito (sem `..`), tile 256×256 |
+| ViaCEP | CEP no formato `00000-000`, UF com 2 letras; `{"erro": true}` = não existe; CEP de outra cidade é recusado |
+| Nominatim | lat/lon no intervalo, nome não vazio; busca limitada a uma caixa em volta da cidade; 1 pedido/s |
 | Telegram | cada update validado isoladamente; inválido é ignorado mas o cursor avança; só chats privados de humanos |
 | Estado em disco | criptografado (Fernet), esquema com `extra="forbid"` e versão |
 
@@ -142,7 +156,7 @@ descartado, registrado no log e aparece em `falhas`.
 |---|---|---|
 | Unitários do domínio | `tests/unit/test_regras.py`, `test_dominio_basico.py` | cada limiar, política de aviso, agregação, validações |
 | Backtest | `test_regras.py::test_backtest_...` | os 9 alagamentos reais de 2022–2026 dariam "perigo" |
-| Contrato | `tests/contrato/` | parsing dos payloads **reais** gravados do Cemaden, RainViewer e Telegram; rejeição de payloads inválidos |
+| Contrato | `tests/contrato/` | parsing dos payloads **reais** gravados do Cemaden, RainViewer, ViaCEP, Nominatim e Telegram; rejeição de payloads inválidos |
 | Aplicação | `test_aplicacao.py` | conversa completa do bot, ciclo de monitoramento, falhas parciais |
 | Arquitetura | `test_arquitetura.py` | direção das dependências entre camadas |
 | Ponta a ponta | `test_infra.py::test_cli_rodar_simulado_ponta_a_ponta` | todas as peças reais ligadas, com a rede substituída por dados gravados |

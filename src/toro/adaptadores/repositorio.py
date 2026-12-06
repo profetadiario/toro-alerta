@@ -54,6 +54,7 @@ class InscritoDTO(_Base):
 class ConversaDTO(_Base):
     etapa: str
     posicao_pendente: CoordDTO | None = None
+    descricao_pendente: str | None = Field(default=None, max_length=200)
 
 
 class AvisoDTO(_Base):
@@ -94,6 +95,7 @@ def _para_dto(d: Instantaneo) -> InstantaneoDTO:
             k: ConversaDTO(
                 etapa=c.etapa,
                 posicao_pendente=CoordDTO(lat=c.posicao_pendente.lat, lon=c.posicao_pendente.lon) if c.posicao_pendente else None,
+                descricao_pendente=c.descricao_pendente,
             )
             for k, c in d.conversas.items()
         },
@@ -116,7 +118,11 @@ def _de_dto(dto: InstantaneoDTO) -> Instantaneo:
             for i in dto.inscritos
         },
         conversas={
-            k: Conversa(c.etapa, Coordenada(c.posicao_pendente.lat, c.posicao_pendente.lon) if c.posicao_pendente else None)
+            k: Conversa(
+                c.etapa,
+                Coordenada(c.posicao_pendente.lat, c.posicao_pendente.lon) if c.posicao_pendente else None,
+                c.descricao_pendente,
+            )
             for k, c in dto.conversas.items()
         },
         avisos={k: EstadoAviso(NivelRisco(a.nivel), a.enviado_em) for k, a in dto.avisos.items()},

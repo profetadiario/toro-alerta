@@ -17,7 +17,7 @@ from toro.dominio.modelos import (
     EstacaoNivelRio,
     Local,
 )
-from toro.portas import MensagemRecebida, MensagemSaida
+from toro.portas import LugarEncontrado, MensagemRecebida, MensagemSaida
 
 FIXTURES = Path(__file__).parent / "fixtures"
 CONFIG = Path(__file__).parent.parent / "config"
@@ -77,6 +77,21 @@ class CanalFalso:
 
     def textos(self) -> list[str]:
         return [m.texto for m in self.enviadas]
+
+
+class GeocodificadorFalso:
+    """Responde consultas a partir de um dicionário; registra o que foi pedido."""
+
+    def __init__(self, respostas: dict[str, list[LugarEncontrado]] | None = None, erro: Exception | None = None) -> None:
+        self.respostas = respostas or {}
+        self.erro = erro
+        self.consultas: list[str] = []
+
+    def buscar(self, consulta: str) -> list[LugarEncontrado]:
+        self.consultas.append(consulta)
+        if self.erro:
+            raise self.erro
+        return self.respostas.get(consulta, [])
 
 
 def acumulados(

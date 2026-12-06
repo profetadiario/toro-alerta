@@ -110,6 +110,8 @@ class CanalTelegram:
         return saida
 
     def enviar(self, mensagem: MensagemSaida) -> bool:
+        if mensagem.mapa is not None:
+            self._enviar_mapa(mensagem.destino, mensagem.mapa)
         corpo: dict[str, Any] = {
             "chat_id": mensagem.destino,
             "text": mensagem.texto,
@@ -119,6 +121,7 @@ class CanalTelegram:
         if mensagem.botoes:
             corpo["reply_markup"] = {
                 "keyboard": [[{"text": b.texto, "request_location": b.pede_localizacao}] for b in mensagem.botoes],
+                "input_field_placeholder": "Responda ou toque num botão",
                 "resize_keyboard": True,
                 "one_time_keyboard": True,
             }
@@ -132,6 +135,16 @@ class CanalTelegram:
         if not resp.ok:
             log.error("Telegram recusou mensagem para %s: %s", mensagem.destino, resp.description)
         return resp.ok
+
+    def _enviar_mapa(self, destino: str, ponto: Coordenada) -> None:
+        """Mostra o pino no mapa. Falhar aqui não impede o texto de seguir."""
+        corpo = {"chat_id": destino, "latitude": ponto.lat, "longitude": ponto.lon}
+        try:
+            resp = RespostaDTO.model_validate(self.http.enviar_json(self._url("sendLocation"), corpo))
+            if not resp.ok:
+                log.warning("Telegram recusou o mapa para %s: %s", destino, resp.description)
+        except Exception as e:
+            log.warning("falha ao enviar mapa para %s: %s", destino, e)
 
     # ---------------- Perfil do bot ----------------
 

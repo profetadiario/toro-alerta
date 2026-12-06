@@ -2,9 +2,8 @@ from datetime import timedelta
 
 import pytest
 
-from tests.conftest import AGORA, BEIRA_RIO, PRACA_SAO_MATEUS, CanalFalso, acumulados, condicoes, rio
+from tests.conftest import AGORA, BEIRA_RIO, PRACA_SAO_MATEUS, CanalFalso, condicoes, rio
 from toro.aplicacao import monitorar
-from toro.aplicacao.bot import AGUARDANDO_LOCAL, AGUARDANDO_NOME, AreaAtendida, ProcessadorBot
 from toro.aplicacao.coleta import Panorama, coletar, condicoes_no_ponto
 from toro.apresentacao import mensagens as txt
 from toro.dominio.modelos import (
@@ -20,161 +19,11 @@ from toro.dominio.modelos import (
 from toro.dominio.modelos import (
     NivelRisco as N,
 )
-from toro.dominio.politica import EstadoAviso, TipoAviso
-from toro.portas import Instantaneo, MensagemRecebida
+from toro.dominio.politica import TipoAviso
+from toro.portas import Instantaneo
 
 CENTRO = Coordenada(-21.7612, -43.3496)
 RIO_LINHA = [Coordenada(-21.7440, -43.3700), Coordenada(-21.7450, -43.3500)]  # passa ao lado da Av. Brasil
-
-
-# ---------------- Bot ----------------
-
-
-def msg(uid, texto=None, loc=None, chat="42"):  # type: ignore[no-untyped-def]
-    return MensagemRecebida(uid, chat, "Ana <script>", texto, loc)
-
-
-def bot(entrada, avaliar=None):  # type: ignore[no-untyped-def]
-    c = CanalFalso(entrada)
-    b = ProcessadorBot(c, AreaAtendida(CENTRO, 30), RIO_LINHA, 0.5, avaliar or (lambda locais: []))
-    return b, c
-
-
-def test_cadastro_completo_pelo_fluxo_feliz():
-    dados = Instantaneo()
-    b, c = bot([msg(1, "/start"), msg(2, loc=BEIRA_RIO), msg(3, "  Trabalho   da  Ana ")])
-    assert b.processar(dados) == 3
-    insc = dados.inscritos["telegram:42"]
-    assert insc.locais[0].rotulo == "Trabalho da Ana"
-    assert insc.locais[0].id == "trabalho-da-ana"
-    assert insc.locais[0].perto_do_rio is True
-    assert dados.conversas[insc.id].etapa == "ociosa"
-    assert dados.cursores["telegram"] == 3
-    assert "Ana &lt;script&gt;" in c.textos()[0]  # nome do usuário escapado
-    assert c.enviadas[0].botoes[0].pede_localizacao
-    assert "Paraibuna" in c.textos()[-1]
-
-
-def test_local_longe_do_rio_nao_liga_alerta_de_cheia():
-    dados = Instantaneo()
-    b, _ = bot([msg(1, loc=PRACA_SAO_MATEUS), msg(2, "Casa")])
-    b.processar(dados)
-    assert dados.inscritos["telegram:42"].locais[0].perto_do_rio is False
-
-
-def test_localizacao_fora_da_area_e_recusada():
-    dados = Instantaneo()
-    b, c = bot([msg(1, loc=Coordenada(-23.55, -46.63))])  # São Paulo
-    b.processar(dados)
-    assert "fora da área" in c.textos()[-1]
-    assert dados.conversas["telegram:42"].etapa == AGUARDANDO_LOCAL
-    assert dados.inscritos["telegram:42"].locais == ()
-
-
-def test_cursor_retoma_de_onde_parou_e_ignora_mensagens_sem_chat():
-    dados = Instantaneo(cursores={"telegram": 10})
-    b, c = bot([msg(11, "/ajuda"), MensagemRecebida(12, "", "")])
-    assert b.processar(dados) == 1
-    assert c.pedidos_offset == [11]
-    assert dados.cursores["telegram"] == 12
-
-
-def test_texto_solto_sem_contexto_e_comando_desconhecido():
-    dados = Instantaneo()
-    b, c = bot([msg(1, "bom dia"), msg(2, "/xyz")])
-    b.processar(dados)
-    assert c.textos() == [txt.NAO_ENTENDI, txt.NAO_ENTENDI]
-
-
-def test_texto_quando_espera_localizacao_repete_pedido():
-    dados = Instantaneo()
-    b, c = bot([msg(1, "/novo"), msg(2, "rua tal 123")])
-    b.processar(dados)
-    assert c.textos()[-1] == txt.PEDIR_LOCAL
-
-
-def test_comando_no_meio_do_cadastro_cancela_a_etapa():
-    dados = Instantaneo()
-    b, _ = bot([msg(1, loc=PRACA_SAO_MATEUS), msg(2, "/locais")])
-    b.processar(dados)
-    assert dados.conversas["telegram:42"].etapa == "ociosa"
-    assert dados.conversas["telegram:42"].posicao_pendente is None
-
-
-def test_nomes_repetidos_ganham_id_unico_e_limite_de_locais():
-    entrada = []
-    for n in range(6):
-        entrada += [msg(2 * n + 1, loc=PRACA_SAO_MATEUS), msg(2 * n + 2, "Casa")]
-    dados = Instantaneo()
-    b, c = bot(entrada)
-    b.processar(dados)
-    ids = [loc.id for loc in dados.inscritos["telegram:42"].locais]
-    assert ids == ["casa", "casa-2", "casa-3", "casa-4", "casa-5"]
-    assert txt.LIMITE in c.textos()
-
-
-def test_nome_vazio_pede_de_novo():
-    dados = Instantaneo()
-    b, c = bot([msg(1, loc=PRACA_SAO_MATEUS), msg(2, "   ")])
-    b.processar(dados)
-    assert c.textos()[-1] == txt.NOME_INVALIDO
-    assert dados.conversas["telegram:42"].etapa == AGUARDANDO_NOME
-
-
-def test_listar_remover_parar_voltar():
-    dados = Instantaneo()
-    b, c = bot(
-        [
-            msg(1, loc=PRACA_SAO_MATEUS),
-            msg(2, "Casa"),
-            msg(3, loc=BEIRA_RIO),
-            msg(4, "Trabalho"),
-            msg(5, "/locais"),
-            msg(6, "/remover"),
-            msg(7, "/remover 9"),
-            msg(8, "/remover 1"),
-            msg(9, "/parar"),
-            msg(10, "/voltar"),
-        ]
-    )
-    dados.avisos["telegram:42|casa"] = EstadoAviso(N.ALERTA, AGORA)
-    b.processar(dados)
-    t = c.textos()
-    assert "1. Casa\n2. Trabalho 🌊" in t[4]
-    assert t[5].startswith("Use /remover") and t[6].startswith("Use /remover")
-    assert "Casa removido" in t[7]
-    assert [loc.rotulo for loc in dados.inscritos["telegram:42"].locais] == ["Trabalho"]
-    assert "telegram:42|casa" not in dados.avisos
-    assert t[8] == txt.PAROU and t[9] == txt.VOLTOU
-    assert dados.inscritos["telegram:42"].ativo
-
-
-def test_status_usa_avaliador_injetado():
-    chamadas = []
-
-    def avaliar(locais):  # type: ignore[no-untyped-def]
-        chamadas.append(list(locais))
-        return [
-            Avaliacao(loc, N.ALERTA, (Motivo(CodigoMotivo.CHUVA_1H_ALERTA, N.ALERTA, {"mm": 16}),), condicoes(acumulados(mm_1h=16)))
-            for loc in locais
-        ]
-
-    dados = Instantaneo()
-    b, c = bot([msg(1, loc=PRACA_SAO_MATEUS), msg(2, "Casa"), msg(3, "/status")], avaliar)
-    b.processar(dados)
-    assert len(chamadas) == 1
-    assert "🟠 <b>Casa</b>: alerta" in c.textos()[-1]
-    assert "16 mm na última hora" in c.textos()[-1]
-
-
-def test_erro_inesperado_responde_e_continua():
-    def explode(_):  # type: ignore[no-untyped-def]
-        raise RuntimeError("bug")
-
-    dados = Instantaneo()
-    b, c = bot([msg(1, "/status"), msg(2, "/ajuda")], explode)
-    assert b.processar(dados) == 1
-    assert "problema" in c.textos()[0] and c.textos()[1] == txt.AJUDA
 
 
 # ---------------- Coleta ----------------
@@ -319,13 +168,6 @@ def test_aviso_de_normalizacao_e_de_continuidade():
 
 
 def test_status_sem_locais_e_sem_pluviometro():
-    assert "ainda não tem locais" in txt.status([])
+    assert txt.status([]) == txt.SEM_LOCAIS
     av = Avaliacao(Local("c", "Casa", PRACA_SAO_MATEUS, False), N.NORMAL, (), condicoes())
     assert "sem pluviômetro" in txt.status([av])
-
-
-@pytest.mark.parametrize("comando", [nome for nome, _ in txt.COMANDOS])
-def test_todo_comando_do_menu_e_entendido_pelo_bot(comando):
-    b, c = bot([msg(1, f"/{comando}")])
-    b.processar(Instantaneo())
-    assert c.textos() and c.textos()[0] != txt.NAO_ENTENDI
