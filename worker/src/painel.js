@@ -147,20 +147,37 @@ export async function entregarDados(request, env, json) {
   const usuario = await validarInitData(corpo && corpo.initData, env.TELEGRAM_TOKEN);
   if (!usuario) return json({ ok: false, description: "abra o painel pelo botão do bot" }, 401);
   if (!ehAdmin(env, usuario.id)) return json({ ok: false, description: "painel só para o admin", seu_id: usuario.id }, 403);
+  return json(await dadosCompletos(env));
+}
+
+/** Tudo o que o painel do admin mostra (já sem dados pessoais). Quem chama confere a autorização. */
+export async function dadosCompletos(env) {
   await garantirTabela(env.DB);
   const ler = (k) => lerEstado(env.DB, k);
   const [painel, historico, relato, ultimoDisparo, contagem, ultimaVigia] = await Promise.all(
     ["painel", "historico_avisos", "relato", "ultimo_disparo", "contagem", "ultima_vigia"].map(ler),
   );
   const fila = await env.DB.prepare("SELECT COUNT(*) AS n FROM atualizacoes").first();
-  return json({
+  return {
     ok: true,
     agora: new Date().toISOString(),
     painel,
     historico: historico || [],
     vigia: { relato: relato && { sinal: relato.sinal, nivel: relato.nivel, em: relato.em }, ultimo_disparo: ultimoDisparo, contagem, ultima: ultimaVigia },
     fila: fila ? fila.n : null,
-  });
+  };
+}
+
+/** Campos da cidade que podem ser públicos: só fontes abertas (Cemaden, radar, rio). */
+const CIDADE_PUBLICA = ["sinal", "centro", "radar_em", "radar_dbz_max", "radar_raio_km", "pluviometros_total", "pluviometros_respondendo", "pluviometros", "mapa_pluviometros", "rios"];
+
+/** Sala de situação pública: nada de inscritos, locais, avisos ou saúde interna. */
+export async function dadosPublicos(env) {
+  await garantirTabela(env.DB);
+  const painel = await lerEstado(env.DB, "painel");
+  const cidade = {};
+  if (painel && painel.cidade) for (const k of CIDADE_PUBLICA) if (k in painel.cidade) cidade[k] = painel.cidade[k];
+  return { ok: true, publico: true, agora: new Date().toISOString(), painel: painel ? { gerado_em: painel.gerado_em, cidade } : null };
 }
 
 // ---------------- /painel no chat ----------------
