@@ -30,10 +30,18 @@ from .adaptadores.osrm import RoteadorOsrm, rota_em_linha_reta
 from .adaptadores.radar_reavaliacao import ClienteHttpGravador, ClienteHttpPasta, grade_de_pontos, reavaliar, relatorio
 from .adaptadores.rainviewer import RadarRainViewer, pixel_global
 from .adaptadores.repositorio import RepositorioCriptografado, derivar_chave
-from .adaptadores.telegram import CanalTelegram, base_da_fila, publicar_relato_vigia
+from .adaptadores.telegram import (
+    ROTULO_APELIDO,
+    CanalTelegram,
+    base_da_fila,
+    derivar_segredo,
+    publicar_painel,
+    publicar_relato_vigia,
+)
 from .aplicacao import monitorar
 from .aplicacao.bot import AreaAtendida, ProcessadorBot
 from .aplicacao.coleta import Panorama, coletar
+from .aplicacao.painel import apelidador, montar_painel
 from .aplicacao.trajetos import ConsultorTrajetos
 from .aplicacao.vigia import montar_relato
 from .apresentacao import mensagens as txt
@@ -140,12 +148,29 @@ def cmd_rodar(args: argparse.Namespace) -> int:
     repo.salvar(dados)
     if isinstance(canal, CanalTelegram) and canal.fila_url:
         # o cron do worker usa isto para decidir de quanto em quanto tempo nos acordar
+        sinal = None
         try:
             relato = montar_relato(panorama(), rel.nivel_max, cfg.cidade.centro, cfg.cidade.raio_atendido_km, cfg.limiares)
+            sinal = relato["sinal"]
             publicar_relato_vigia(http, token, canal.fila_url, relato)
             log.info("vigia: sinal=%s nivel=%d estacoes=%d", relato["sinal"], relato["nivel"], len(relato["estacoes"]))
         except Exception as e:
             log.warning("não consegui mandar o relato ao vigia (o worker segue no modo seguro): %s", e)
+        # painel do admin no Telegram (Mini App do worker); falhar aqui não afeta os avisos
+        try:
+            painel = montar_painel(
+                panorama(),
+                dados,
+                rel,
+                cfg.limiares,
+                cfg.cidade.centro,
+                cfg.cidade.raio_atendido_km,
+                apelidador(derivar_segredo(token, ROTULO_APELIDO)),
+                sinal,
+            )
+            publicar_painel(http, token, canal.fila_url, painel)
+        except Exception as e:
+            log.warning("não consegui atualizar o painel: %s", e)
     PublicadorArquivo(RAIZ / args.status).publicar(monitorar.resumo_publico(panorama()))
     return 0 if rel.falhas_envio == 0 else 2
 
