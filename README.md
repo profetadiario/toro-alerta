@@ -82,7 +82,14 @@ O radar (RainViewer, ~1,1 km por pixel em JF) chega com 10 a 20 min de atraso; a
 de medir as distâncias, o bot "adianta" a chuva até agora pelo movimento dos
 últimos 20 min. O aviso de chuva chegando diz de onde ela vem, em quantos minutos
 e se a célula está ganhando força. Para chuva de verão (convectiva) a estimativa
-é boa para uns 15 a 30 min: células novas que nascem no caminho escapam. O teste de
+é boa para uns 15 a 30 min: células novas que nascem no caminho escapam.
+
+Para medir o acerto com dados reais: `toro radar-reavaliar` (ou o workflow
+`radar-reavaliar`, que roda sozinho em PRs que mexem no radar) pega as últimas
+~2 h de radar, finge que é cada um daqueles momentos, decide quem seria avisado
+numa grade de pontos sobre JF e confere se a chuva moderada chegou em até 30 min.
+O placar compara a regra atual com a antiga (moderada a 25 km). `--gravar PASTA`
+guarda os quadros; `--de PASTA` repete a mesma chuva sem rede. O teste de
 backtest garante que os 9 eventos reais dariam "perigo".
 
 ## Instalação (uns 5 minutos)

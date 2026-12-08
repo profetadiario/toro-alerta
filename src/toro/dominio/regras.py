@@ -55,11 +55,20 @@ def _regras_radar(cond: CondicoesLocais, lim: Limiares) -> list[Motivo]:
     local, aprox = cond.radar_local, cond.radar_aproximacao
     if local and local.dbz_max is not None and local.dbz_max >= lim.radar_dbz_forte:
         return [Motivo(C.RADAR_FORTE_NO_LOCAL, N.PERIGO, {"dbz": local.dbz_max})]
+    p = cond.previsao
     if aprox and aprox.km_ate_nucleo_forte is not None:
-        return [Motivo(C.RADAR_NUCLEO_PROXIMO, N.ALERTA, {"km": aprox.km_ate_nucleo_forte})]
+        # núcleo forte entre 5 e 10 km que, pelo movimento, já passou e está indo embora não é alerta
+        indo_embora = (
+            p is not None
+            and p.movimento_conhecido
+            and not p.chovendo
+            and p.min_ate_moderada is None
+            and aprox.km_ate_nucleo_forte > lim.radar_raio_local_km
+        )
+        if not indo_embora:
+            return [Motivo(C.RADAR_NUCLEO_PROXIMO, N.ALERTA, {"km": aprox.km_ate_nucleo_forte})]
     if local and local.dbz_max is not None and local.dbz_max >= lim.radar_dbz_moderada:
         return [Motivo(C.RADAR_MODERADO_PROXIMO, N.ATENCAO, {"dbz": local.dbz_max, "raio_km": lim.radar_raio_local_km})]
-    p = cond.previsao
     if p is not None and p.min_ate_moderada is not None:
         v: dict[str, float | str] = {"min": p.min_ate_moderada, "vindo_de": p.vindo_de or "", "crescendo": "sim" if p.crescendo else ""}
         return [Motivo(C.RADAR_MODERADO_CHEGANDO, N.ATENCAO, v)]

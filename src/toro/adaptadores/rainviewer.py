@@ -66,6 +66,10 @@ def carregar_paleta(caminho: Path, esquema: str = "Universal Blue") -> dict[tupl
     return paleta
 
 
+def _codigo_cor(c: tuple[int, int, int, int]) -> int:
+    return (c[0] << 24) | (c[1] << 16) | (c[2] << 8) | c[3]
+
+
 def pixel_global(c: Coordenada) -> tuple[float, float]:
     n = 2**ZOOM * TAM_TILE
     x = (c.lon + 180) / 360 * n
@@ -93,6 +97,10 @@ class RadarRainViewer:
         self._tiles: dict[tuple[str, int, int], Image.Image] = {}
         self._movimento: dict[tuple[int, int], tuple[float, float] | None] = {}
         self._grades: dict[tuple[str, int, int], Grade] = {}
+        self._dbz_tiles: dict[tuple[str, int, int], Grade] = {}
+        ordem = sorted(self.paleta.items(), key=lambda kv: _codigo_cor(kv[0]))
+        self._cores = np.array([_codigo_cor(c) for c, _ in ordem], dtype=np.uint32)
+        self._valores = np.array([v for _, v in ordem], dtype=np.float64)
 
     @property
     def horario(self) -> datetime | None:
@@ -114,17 +122,27 @@ class RadarRainViewer:
             return self.paleta.get((cor[0], cor[1], cor[2], cor[3]))
         return None
 
+    def _dbz_do_tile(self, tx: int, ty: int, quadro: QuadroDTO) -> Grade:
+        """dBZ de cada pixel do tile (0 onde não há eco ou a cor não é da paleta)."""
+        chave = (quadro.path, tx, ty)
+        if chave not in self._dbz_tiles:
+            rgba = np.asarray(self._tile(tx, ty, quadro), dtype=np.uint32)
+            codigos = (rgba[..., 0] << 24) | (rgba[..., 1] << 16) | (rgba[..., 2] << 8) | rgba[..., 3]
+            pos = np.clip(np.searchsorted(self._cores, codigos), 0, len(self._cores) - 1)
+            achou = (self._cores[pos] == codigos) & (rgba[..., 3] > 0)
+            self._dbz_tiles[chave] = np.where(achou & (self._valores[pos] > 0), self._valores[pos], 0.0)
+        return self._dbz_tiles[chave]
+
     def _grade(self, quadro: QuadroDTO, x0: int, y0: int, lado: int) -> Grade:
         """dBZ dos pixels [y0, y0+lado) x [x0, x0+lado); 0 onde não há eco."""
         grade = np.zeros((lado, lado))
         for ty in range(y0 // TAM_TILE, (y0 + lado - 1) // TAM_TILE + 1):
             for tx in range(x0 // TAM_TILE, (x0 + lado - 1) // TAM_TILE + 1):
-                img = self._tile(tx, ty, quadro)
-                for py in range(max(y0, ty * TAM_TILE), min(y0 + lado, (ty + 1) * TAM_TILE)):
-                    for px in range(max(x0, tx * TAM_TILE), min(x0 + lado, (tx + 1) * TAM_TILE)):
-                        dbz = self._dbz(img.getpixel((px % TAM_TILE, py % TAM_TILE)))
-                        if dbz is not None and dbz > 0:
-                            grade[py - y0, px - x0] = dbz
+                tile = self._dbz_do_tile(tx, ty, quadro)
+                ya, yb = max(y0, ty * TAM_TILE), min(y0 + lado, (ty + 1) * TAM_TILE)
+                xa, xb = max(x0, tx * TAM_TILE), min(x0 + lado, (tx + 1) * TAM_TILE)
+                oy, ox = ty * TAM_TILE, tx * TAM_TILE
+                grade[ya - y0 : yb - y0, xa - x0 : xb - x0] = tile[ya - oy : yb - oy, xa - ox : xb - ox]
         return grade
 
     def _quadro_anterior(self) -> QuadroDTO | None:
