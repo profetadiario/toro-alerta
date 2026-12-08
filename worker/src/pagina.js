@@ -28,8 +28,8 @@ export const CSP = [
 const CABECALHOS = { "cache-control": "no-store", "content-security-policy": CSP, "referrer-policy": "no-referrer", "x-content-type-options": "nosniff" };
 
 /**
- * modo: "telegram" (Mini App, dados com initData), "web" (navegador atrás do
- * Cloudflare Access, worker toro-painel) ou "publico" (só a sala de situação).
+ * modo: "telegram" (Mini App, dados com initData), "web" (navegador, sessão
+ * por link do bot, ver acesso-web.js) ou "publico" (só a sala de situação).
  */
 export function paginaPainel(modo = "telegram") {
   const titulo = modo === "publico" ? "Sala de situação · Toró Alerta" : "Painel do Toró";
