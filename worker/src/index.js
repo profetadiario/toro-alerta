@@ -1,6 +1,7 @@
 import { ROTULO_VIGIA, anotarDisparo, gravarEstado, garantirTabela, validarRelato, vigiar } from "./vigia.js";
-import { dadosPublicos, entregarDados, pedePainel, receberPainel, responderPedidoPainel } from "./painel.js";
+import { dadosCompletos, dadosPublicos, entregarDados, pedePainel, receberPainel, responderPedidoPainel } from "./painel.js";
 import { paginaPainel, scriptPainel } from "./pagina.js";
+import { PEDIR_LINK, avisoHtml, cookieSessao, sessaoValida, usarLink } from "./acesso-web.js";
 
 /**
  * Toró Alerta — webhook do Telegram no Cloudflare Workers.
@@ -17,7 +18,8 @@ import { paginaPainel, scriptPainel } from "./pagina.js";
  *   5. /painel                 painel do admin como Mini App do Telegram
  *                              (ver painel.js e pagina.js).
  *   6. /sala                   sala de situação pública (só dados abertos).
- *   O painel completo no navegador é outro worker (painel-web.js, Access).
+ *   7. /web                    painel completo no navegador, com link de
+ *                              entrada mandado pelo bot (ver acesso-web.js).
  *
  * Segredos (wrangler secret): TELEGRAM_TOKEN, GH_DISPATCH_TOKEN e, opcional,
  * TELEGRAM_ADMIN_ID (quem pode abrir o painel).
@@ -176,6 +178,19 @@ async function entregarFila(request, env) {
   return json({ ok: true, result: results.map((linha) => JSON.parse(linha.payload)) });
 }
 
+async function entrarWeb(request, env) {
+  const id = await usarLink(env, new URL(request.url).searchParams.get("t"));
+  if (!id) return avisoHtml(PEDIR_LINK);
+  return new Response(null, { status: 303, headers: { location: "/web", "set-cookie": await cookieSessao(env, id), "cache-control": "no-store" } });
+}
+
+function sairWeb() {
+  return new Response(null, {
+    status: 303,
+    headers: { location: "/sala", "set-cookie": "__Host-toro_sessao=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax" },
+  });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
@@ -187,6 +202,16 @@ export default {
       if (request.method === "GET" && pathname === "/painel") return paginaPainel();
       if (request.method === "GET" && pathname === "/painel/app.js") return scriptPainel();
       if (request.method === "POST" && pathname === "/painel/dados") return await entregarDados(request, env, json);
+      // painel no navegador: link de uso único mandado pelo bot (/painel_web) -> cookie de sessão
+      if (request.method === "GET" && pathname === "/web/entrar") return await entrarWeb(request, env);
+      if (request.method === "GET" && pathname === "/web") {
+        return (await sessaoValida(request, env)) ? paginaPainel("web") : avisoHtml(PEDIR_LINK);
+      }
+      if (request.method === "GET" && pathname === "/web/sair") return sairWeb(request);
+      if (request.method === "GET" && pathname === "/painel/dados") {
+        if (!(await sessaoValida(request, env))) return json({ ok: false, description: PEDIR_LINK }, 401);
+        return new Response(JSON.stringify(await dadosCompletos(env)), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+      }
       // sala de situação pública: só dados abertos (mapa, radar, pluviômetros, rio)
       if (request.method === "GET" && pathname === "/sala") return paginaPainel("publico");
       if (request.method === "GET" && pathname === "/sala/dados") return json(await dadosPublicos(env));
