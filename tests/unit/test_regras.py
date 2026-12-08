@@ -88,6 +88,14 @@ def test_nucleo_forte_se_aproximando_e_alerta(lim):
     assert av.motivos[0].valores["km"] == 12.0
 
 
+def test_nucleo_forte_indo_embora_nao_e_alerta(lim):
+    prev = PrevisaoRadar(0, False, movimento_conhecido=True)
+    cond = replace(condicoes(radar_local=AmostraRadar(None, None), radar_aprox=AmostraRadar(50, 7.0)), previsao=prev)
+    assert avaliar(local(), cond, lim).nivel is N.NORMAL
+    # sem saber o movimento, continua alerta
+    assert avaliar(local(), replace(cond, previsao=PrevisaoRadar(0, False)), lim).nivel is N.ALERTA
+
+
 def test_chuva_moderada_a_ate_5_km_e_atencao(lim):
     av = avaliar(local(), condicoes(radar_local=AmostraRadar(38, None), radar_aprox=AmostraRadar(38, None)), lim)
     assert av.nivel is N.ATENCAO and C.RADAR_MODERADO_PROXIMO in codigos(av)
