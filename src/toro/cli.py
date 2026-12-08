@@ -15,6 +15,7 @@ import logging
 import os
 import sys
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -195,6 +196,27 @@ def cmd_remover_webhook(_: argparse.Namespace) -> int:
     return 0
 
 
+def _diagnostico_radar(radar: RadarRainViewer, centro: Coordenada) -> str:
+    """Quanto eco forte há em volta do centro nos últimos quadros, e com que cores (confere a paleta)."""
+    from collections import Counter
+
+    linhas = ["## Eco em volta do centro (raio ~10 km)", "", "| Quadro (UTC) | dBZ máx | px ≥ 35 | px ≥ 45 |", "|---|---|---|---|"]
+    gx, gy = pixel_global(centro)
+    cores: Counter[tuple[int, ...]] = Counter()
+    for q in radar.quadros[-6:]:
+        g = radar._grade(q, int(gx) - 9, int(gy) - 9, 19)
+        linhas.append(f"| {datetime.fromtimestamp(q.time, UTC):%H:%M} | {g.max():.0f} | {(g >= 35).sum()} | {(g >= 45).sum()} |")
+        for dy in range(-9, 10):
+            for dx in range(-9, 10):
+                px, py = int(gx) + dx, int(gy) + dy
+                cor = radar._tile(px // 256, py // 256, q).getpixel((px % 256, py % 256))
+                d = radar._dbz(cor)
+                if d is not None and d >= 40 and isinstance(cor, tuple):
+                    cores[(*cor, d)] += 1
+    linhas += ["", "Cores mais comuns com ≥ 40 dBZ (R, G, B, A, dBZ: pixels): " + ", ".join(f"{c}: {n}" for c, n in cores.most_common(8))]
+    return "\n".join(linhas)
+
+
 def cmd_radar_reavaliar(args: argparse.Namespace) -> int:
     cfg = Configuracao(RAIZ / "config")
     http: ClienteHttpUrllib | ClienteHttpGravador | ClienteHttpPasta
@@ -209,7 +231,7 @@ def cmd_radar_reavaliar(args: argparse.Namespace) -> int:
         for q in radar.quadros:  # grava a janela da cidade em todos os quadros, para replay
             radar._janela(q, *pixel_global(cfg.cidade.centro))
     pontos = grade_de_pontos(cfg.cidade.centro, args.raio_km, args.passo_km)
-    texto = relatorio(reavaliar(radar, pontos, cfg.limiares))
+    texto = relatorio(reavaliar(radar, pontos, cfg.limiares)) + "\n\n" + _diagnostico_radar(radar, cfg.cidade.centro)
     print(texto)
     resumo = os.environ.get("GITHUB_STEP_SUMMARY")
     if resumo:
