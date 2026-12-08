@@ -125,6 +125,8 @@ class Resultado:
     regra_antiga: Placar = field(default_factory=Placar)
     so_chegada: Placar = field(default_factory=Placar)
     erros_tempo_min: list[float] = field(default_factory=list)  # |previsto - observado| na chegada
+    # por que a regra nova deixou passar: "nasceu", "longe", "sem_movimento", "extrapolacao"
+    motivos_perdidos: dict[str, int] = field(default_factory=dict)
     momentos: list[datetime] = field(default_factory=list)
 
     @property
@@ -160,6 +162,23 @@ def _max_no_ponto(radar: RadarRainViewer, indice: int, ponto: Coordenada) -> flo
     return float(radar._grade(q, int(gx) - RAIO_PONTO_PX, int(gy) - RAIO_PONTO_PX, lado).max())
 
 
+def _por_que_perdeu(radar: RadarRainViewer, ponto: Coordenada, dbz_10km: int | None, dbz_longe: int | None, lim: Limiares) -> str:
+    moderada = lim.radar_dbz_moderada
+    if dbz_10km is not None and dbz_10km >= moderada:
+        return "sem_movimento" if radar._velocidade(*pixel_global(ponto)) is None else "extrapolacao"
+    if dbz_longe is not None and dbz_longe >= moderada:
+        return "longe"
+    return "nasceu"
+
+
+_MOTIVOS = {
+    "nasceu": "chuva que nasceu ou engrossou perto (não havia moderada a até 25 km)",
+    "longe": "vinha de mais de 10 km (moderada só entre 10 e 25 km)",
+    "sem_movimento": "havia moderada a até 10 km, mas não deu para estimar o movimento",
+    "extrapolacao": "havia moderada a até 10 km e movimento, mas a extrapolação não a trouxe até o ponto",
+}
+
+
 def reavaliar(radar: RadarRainViewer, pontos: Iterable[Coordenada], lim: Limiares, raio_antigo_km: float = 25) -> Resultado:
     pontos = list(pontos)
     res = Resultado()
@@ -193,6 +212,9 @@ def reavaliar(radar: RadarRainViewer, pontos: Iterable[Coordenada], lim: Limiare
             cond = CondicoesLocais(None, (), local, aprox, None, (), (), prev)
             nova = avaliar(Local("ponto", "ponto", ponto, False), cond, lim).nivel > NivelRisco.NORMAL
             res.regra_nova.contar(nova, veio)
+            if veio and not nova:
+                motivo = _por_que_perdeu(agora, ponto, aprox.dbz_max, antigo.dbz_max, lim)
+                res.motivos_perdidos[motivo] = res.motivos_perdidos.get(motivo, 0) + 1
             res.regra_antiga.contar(antigo.dbz_max is not None and antigo.dbz_max >= lim.radar_dbz_moderada, veio)
             res.so_chegada.contar(chegando, veio)
             if chegando and veio and prev is not None and prev.min_ate_moderada is not None and chegou_em is not None:
@@ -225,6 +247,10 @@ def relatorio(res: Resultado) -> str:
         linhas.append(f"| {nome} | {p.acertos} | {p.alarmes_falsos} | {p.perdidos} | {_pct(p.deteccao)} | {_pct(p.taxa_alarme_falso)} |")
     erro = res.erro_medio_tempo_min
     linhas += ["", f'Erro médio do "chega em ~X min": {"—" if erro is None else f"{erro:.0f} min"}']
+    if res.motivos_perdidos:
+        linhas += ["", "Por que a regra nova deixou passar:"]
+        for chave, n in sorted(res.motivos_perdidos.items(), key=lambda kv: -kv[1]):
+            linhas.append(f"- {n}: {_MOTIVOS[chave]}")
     if res.com_chuva_vindo == 0:
         linhas += ["", "Não houve chuva moderada chegando na cidade nesse período: rode de novo num dia de temporal."]
     return "\n".join(linhas)
