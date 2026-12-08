@@ -74,11 +74,21 @@ test("initData assinado pelo Telegram é aceito", async () => {
   assert.equal(u.id, 777);
 });
 
+// Formato atual do Telegram (Bot API 8+): vem `signature`, que entra na conta do hash
+const INIT_DATA_COM_SIGNATURE =
+  "auth_date=1765200000&chat_instance=-123&chat_type=sender&signature=abcDEF-_123&user=%7B%22id%22%3A777%2C%22first_name%22%3A%22Enrique%22%2C%22photo_url%22%3A%22https%3A%2F%2Ft.me%2Fi%2Fuserpic%2F320%2Fx.svg%22%7D&hash=55208291c1f5a47b18384c7d420b31bc2bea3740a0d79359a2396099d737b677";
+
+test("initData com signature (formato atual) é aceito", async () => {
+  const u = await validarInitData(INIT_DATA_COM_SIGNATURE, TOKEN, QUANDO_MS);
+  assert.equal(u && u.id, 777);
+  assert.equal(await validarInitData(INIT_DATA_COM_SIGNATURE.replace("abcDEF", "abcDEG"), TOKEN, QUANDO_MS), null);
+});
+
 test("initData adulterado, velho, de outro bot ou malformado é recusado", async () => {
   assert.equal(await validarInitData(INIT_DATA.replace("777", "778"), TOKEN, QUANDO_MS), null);
   assert.equal(await validarInitData(INIT_DATA, TOKEN, QUANDO_MS + 2 * 86400_000), null);
   assert.equal(await validarInitData(INIT_DATA, "999:outro", QUANDO_MS), null);
-  for (const ruim of [undefined, "", "hash=xyz", "a".repeat(5000), 42]) assert.equal(await validarInitData(ruim, TOKEN, QUANDO_MS), null);
+  for (const ruim of [undefined, "", "hash=xyz", "a".repeat(20000), 42]) assert.equal(await validarInitData(ruim, TOKEN, QUANDO_MS), null);
 });
 
 test("admin vem do segredo, aceita lista", () => {
