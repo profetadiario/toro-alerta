@@ -11,3 +11,4 @@ dados/
 docs/data/
 worker/node_modules/
 worker/.wrangler/
+worker/public/

@@ -4,6 +4,7 @@ name: webhook
 # Roda quando o código do worker muda ou manualmente (Actions → webhook → Run workflow).
 # Precisa dos segredos CLOUDFLARE_API_TOKEN, GH_DISPATCH_TOKEN e TELEGRAM_TOKEN
 # (CLOUDFLARE_ACCOUNT_ID é opcional: com uma conta só, o wrangler descobre).
+# TELEGRAM_ADMIN_ID (opcional): id do Telegram de quem pode abrir o /painel.
 # Faltando algum, só avisa e não mexe em nada.
 on:
   workflow_dispatch:
@@ -12,6 +13,10 @@ on:
     paths:
       - worker/**
       - .github/workflows/webhook.yml
+      - ferramentas/camadas_mapa.py
+      - config/areas_risco/**
+      - config/pontos_alagamento.json
+      - config/rio_paraibuna.json
 
 permissions:
   contents: read
@@ -42,6 +47,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       GH_DISPATCH_TOKEN: ${{ secrets.GH_DISPATCH_TOKEN }}
       TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_ADMIN_ID: ${{ secrets.TELEGRAM_ADMIN_ID }}
       WRANGLER: npx -y wrangler@4
     steps:
       - name: Conferir segredos
@@ -72,6 +78,16 @@ jobs:
         # Se o token não tiver permissão de D1, só avisa: a tabela já foi criada.
         run: $WRANGLER d1 execute toro-alerta --remote --file schema.sql || echo "::warning::Não apliquei o schema (token sem permissão D1?). A tabela já existe; seguindo."
 
+      - uses: actions/setup-python@v5
+        if: steps.segredos.outputs.pronto == 'sim'
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Camadas do mapa do painel
+        if: steps.segredos.outputs.pronto == 'sim'
+        run: python ferramentas/camadas_mapa.py worker/public
+
       - name: Publicar worker
         if: steps.segredos.outputs.pronto == 'sim'
         id: deploy
@@ -93,6 +109,11 @@ jobs:
         run: |
           printf '%s' "$TELEGRAM_TOKEN" | $WRANGLER secret put TELEGRAM_TOKEN
           printf '%s' "$GH_DISPATCH_TOKEN" | $WRANGLER secret put GH_DISPATCH_TOKEN
+          if [ -n "$TELEGRAM_ADMIN_ID" ]; then
+            printf '%s' "$TELEGRAM_ADMIN_ID" | $WRANGLER secret put TELEGRAM_ADMIN_ID
+          else
+            echo "::notice::Sem TELEGRAM_ADMIN_ID: o /painel responde com o id de quem pediu e como liberar."
+          fi
 
       - name: Conferir se o worker responde
         if: steps.segredos.outputs.pronto == 'sim'
@@ -102,12 +123,6 @@ jobs:
             sleep 5
           done
           echo "::error::O worker não respondeu."; exit 1
-
-      - uses: actions/setup-python@v5
-        if: steps.segredos.outputs.pronto == 'sim'
-        with:
-          python-version: "3.12"
-          cache: pip
 
       - name: Apontar o bot do Telegram para o worker
         if: steps.segredos.outputs.pronto == 'sim'
