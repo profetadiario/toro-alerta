@@ -1,0 +1,165 @@
+"""Painel do admin: fotografia de uma rodada, SEM dados pessoais.
+
+Vai para o worker (POST /painel) depois de cada rodada; o worker guarda e
+mostra no Mini App do Telegram só para o admin. Mesmo assim, nada aqui
+identifica alguém:
+
+- nada de chat_id, nome, CEP, endereço, coordenada ou nome que a pessoa deu
+  ao lugar;
+- cada local aparece por um apelido curto (ex.: "#3fa2"), um HMAC da chave
+  interna com um segredo derivado do token do bot: estável entre rodadas
+  (dá para acompanhar o mesmo local) mas impossível de reverter sem o token;
+- para dar uma ideia de onde fica, vai o nome do pluviômetro do Cemaden mais
+  próximo, que é público.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import html
+import re
+from collections.abc import Callable
+from typing import Any
+
+from ..apresentacao import mensagens as txt
+from ..dominio.limiares import Limiares
+from ..dominio.modelos import Avaliacao, Coordenada
+from ..portas import Instantaneo
+from .coleta import Panorama
+from .monitorar import Relatorio
+
+MAX_LOCAIS = 80
+MAX_PLUVIOMETROS = 8
+MAX_FALHAS = 5
+MAX_MAPA = 200
+_TAG = re.compile(r"<[^>]+>")
+
+
+def apelidador(segredo: str) -> Callable[[str], str]:
+    """chave interna (inscrito|local) -> "#a1b2" (irreversível sem o segredo)."""
+    chave = segredo.encode()
+
+    def apelido(interna: str) -> str:
+        return "#" + hmac.new(chave, interna.encode(), hashlib.sha256).hexdigest()[:4]
+
+    return apelido
+
+
+def _texto(m: Any) -> str:
+    return html.unescape(_TAG.sub("", txt.texto_motivo(m)))
+
+
+def _num(v: float | None, casas: int = 1) -> float | None:
+    return None if v is None else round(float(v), casas)
+
+
+def _local(apelido: str, av: Avaliacao) -> dict[str, Any]:
+    c = av.condicoes
+    chuva = c.chuva
+    radar = c.radar_local
+    return {
+        "apelido": apelido,
+        "nivel": int(av.nivel),
+        "perto_do_rio": av.local.perto_do_rio,
+        "referencia": c.estacoes_usadas[0] if c.estacoes_usadas else None,
+        "mm_1h": _num(chuva.mm_1h) if chuva else None,
+        "mm_72h": _num(chuva.mm_72h) if chuva else None,
+        "dbz": radar.dbz_max if radar else None,
+        "rio_m": _num(c.rio.nivel_m, 2) if c.rio else None,
+        "motivos": [{"codigo": m.codigo.value, "nivel": int(m.nivel), "texto": _texto(m)} for m in av.motivos],
+    }
+
+
+def _cidade(p: Panorama, centro: Coordenada, raio_km: float, lim: Limiares, sinal: str | None) -> dict[str, Any]:
+    frescas = [lt for lt in p.leituras if lt.acumulados and lt.recente(p.agora, lim.dados_velhos_min)]
+    ordem = sorted(frescas, key=lambda lt: -lt.acumulados.mm_1h if lt.acumulados else 0)
+    dbz = None
+    if p.radar is not None:
+        try:
+            dbz = p.radar.amostrar(centro, raio_km, lim.radar_dbz_forte).dbz_max
+        except Exception:
+            dbz = None
+    return {
+        "sinal": sinal,
+        "centro": {"lat": centro.lat, "lon": centro.lon},
+        "radar_em": p.radar.horario.isoformat() if p.radar is not None and p.radar.horario else None,
+        "radar_dbz_max": dbz,
+        "radar_raio_km": raio_km,
+        "pluviometros_total": len(p.leituras),
+        "pluviometros_respondendo": len(frescas),
+        "pluviometros": [
+            {
+                "nome": lt.estacao.nome,
+                "mm_1h": _num(lt.acumulados.mm_1h),
+                "mm_24h": _num(lt.acumulados.mm_24h),
+                "mm_72h": _num(lt.acumulados.mm_72h),
+            }
+            for lt in ordem[:MAX_PLUVIOMETROS]
+            if lt.acumulados
+        ],
+        # todos os pluviômetros, com posição, para o mapa da sala de situação (dado público do Cemaden)
+        "mapa_pluviometros": [
+            {
+                "nome": lt.estacao.nome,
+                "lat": round(lt.estacao.posicao.lat, 5),
+                "lon": round(lt.estacao.posicao.lon, 5),
+                "mm_1h": _num(lt.acumulados.mm_1h) if lt.acumulados else None,
+                "mm_24h": _num(lt.acumulados.mm_24h) if lt.acumulados else None,
+                "fresco": lt in frescas,
+            }
+            for lt in p.leituras[:MAX_MAPA]
+        ],
+        "rios": [
+            {
+                "nome": r.nome,
+                "lat": round(r.posicao.lat, 5),
+                "lon": round(r.posicao.lon, 5),
+                "nivel_m": _num(r.nivel_m, 2),
+                "atencao_m": r.cota_atencao_m,
+                "alerta_m": r.cota_alerta_m,
+                "transbordamento_m": r.cota_transbordamento_m,
+            }
+            for r in p.rios
+        ],
+        "falhas": len(p.falhas),
+        # só o tipo da falha ("radar", "rio", "estacao 123"), sem a mensagem inteira
+        "falhas_exemplos": [f.split(":", 1)[0][:40] for f in p.falhas[:MAX_FALHAS]],
+    }
+
+
+def montar_painel(
+    p: Panorama,
+    dados: Instantaneo,
+    rel: Relatorio,
+    lim: Limiares,
+    centro: Coordenada,
+    raio_cidade_km: float,
+    apelido: Callable[[str], str],
+    sinal: str | None = None,
+) -> dict[str, Any]:
+    inscritos = list(dados.inscritos.values())
+    ativos = [i for i in inscritos if i.ativo]
+    locais = sorted((_local(apelido(ch), av) for ch, av in rel.avaliacoes), key=lambda d: (-d["nivel"], d["apelido"]))
+    return {
+        "gerado_em": p.agora.isoformat(),
+        "ciclo": {
+            "locais_avaliados": rel.locais_avaliados,
+            "avisos_enviados": rel.avisos_enviados,
+            "falhas_envio": rel.falhas_envio,
+            "por_nivel": dict(rel.por_nivel),
+            "nivel_max": rel.nivel_max,
+        },
+        "usuarios": {
+            "inscritos": len(inscritos),
+            "ativos": len(ativos),
+            "com_local": sum(1 for i in ativos if i.locais),
+            "locais": sum(len(i.locais) for i in ativos),
+            "trajetos": sum(len(i.trajetos) for i in ativos),
+            "modo_detalhado": sum(1 for i in ativos if i.modo.value == "detalhado"),
+            "em_conversa": sum(1 for c in dados.conversas.values() if c.etapa != "ociosa"),
+        },
+        "cidade": _cidade(p, centro, raio_cidade_km, lim, sinal),
+        "locais": locais[:MAX_LOCAIS],
+        "avisos": [{"em": p.agora.isoformat(), "tipo": tipo.value, **_local(apelido(ch), av)} for ch, av, tipo in rel.enviados],
+    }

@@ -23,6 +23,7 @@ export class D1Falso {
         return {};
       },
       async first() {
+        if (sql.startsWith("SELECT COUNT(*)")) return { n: db.linhas.size };
         if (!sql.startsWith("SELECT valor FROM vigia")) throw new Error("SQL inesperado: " + sql);
         return db.vigia.has(args[0]) ? { valor: db.vigia.get(args[0]) } : null;
       },
