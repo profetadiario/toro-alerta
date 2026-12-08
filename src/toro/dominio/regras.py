@@ -57,8 +57,12 @@ def _regras_radar(cond: CondicoesLocais, lim: Limiares) -> list[Motivo]:
         return [Motivo(C.RADAR_FORTE_NO_LOCAL, N.PERIGO, {"dbz": local.dbz_max})]
     if aprox and aprox.km_ate_nucleo_forte is not None:
         return [Motivo(C.RADAR_NUCLEO_PROXIMO, N.ALERTA, {"km": aprox.km_ate_nucleo_forte})]
-    if aprox and aprox.dbz_max is not None and aprox.dbz_max >= lim.radar_dbz_moderada:
-        return [Motivo(C.RADAR_MODERADO_PROXIMO, N.ATENCAO, {"dbz": aprox.dbz_max, "raio_km": lim.radar_raio_aproximacao_km})]
+    if local and local.dbz_max is not None and local.dbz_max >= lim.radar_dbz_moderada:
+        return [Motivo(C.RADAR_MODERADO_PROXIMO, N.ATENCAO, {"dbz": local.dbz_max, "raio_km": lim.radar_raio_local_km})]
+    p = cond.previsao
+    if p is not None and p.min_ate_moderada is not None:
+        v: dict[str, float | str] = {"min": p.min_ate_moderada, "vindo_de": p.vindo_de or "", "crescendo": "sim" if p.crescendo else ""}
+        return [Motivo(C.RADAR_MODERADO_CHEGANDO, N.ATENCAO, v)]
     return []
 
 

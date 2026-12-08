@@ -49,7 +49,9 @@ def texto_motivo(m: Motivo) -> str:
         case C.RADAR_NUCLEO_PROXIMO:
             return f"núcleo de chuva forte a {mm(float(v['km']))} km"
         case C.RADAR_MODERADO_PROXIMO:
-            return f"chuva moderada a até {mm(float(v['raio_km']))} km"
+            return f"chuva moderada a até {mm(float(v['raio_km'])).removesuffix(',0')} km"
+        case C.RADAR_MODERADO_CHEGANDO:
+            return "chuva moderada " + _chegando(v)
         case C.RIO_TRANSBORDAMENTO:
             return f"Paraibuna em {metros(float(v['nivel_m']))} m, acima da cota de transbordamento ({metros(float(v['cota_m']))} m)"
         case C.RIO_ALERTA:
@@ -88,7 +90,17 @@ def texto_motivo(m: Motivo) -> str:
 
 _DESLIZAMENTO = {C.DESLIZAMENTO_PERIGO, C.DESLIZAMENTO_ALERTA, C.DESLIZAMENTO_ATENCAO}
 _RIO = {C.RIO_7D_PERIGO, C.RIO_7D_ALERTA, C.RIO_7D_ATENCAO, C.RIO_TRANSBORDAMENTO, C.RIO_ALERTA, C.RIO_ATENCAO}
-_RADAR_PERTO = {C.RADAR_NUCLEO_PROXIMO, C.RADAR_MODERADO_PROXIMO}
+_RADAR_PERTO = {C.RADAR_NUCLEO_PROXIMO, C.RADAR_MODERADO_PROXIMO, C.RADAR_MODERADO_CHEGANDO}
+
+
+def _chegando(v: dict[str, float | str]) -> str:
+    """'chegando do noroeste em ~15 min, ganhando força' (estimativa pelo radar)."""
+    de = f" do {v['vindo_de']}" if v.get("vindo_de") else ""
+    forca = ", ganhando força" if v.get("crescendo") else ""
+    minutos = f" em ~{int(float(v['min']))} min" if "min" in v else ""
+    return f"chegando{de}{minutos}{forca}"
+
+
 EMERGENCIA = "Emergência: Bombeiros 193 · Defesa Civil 199."
 
 
@@ -125,6 +137,9 @@ def _frase_chuva(av: Avaliacao) -> str | None:
         if p.movimento_conhecido:
             return f"{frase}, sem sinal de parar na próxima hora"
         return frase
+    chegando = next((m for m in av.motivos if m.codigo is C.RADAR_MODERADO_CHEGANDO), None)
+    if chegando is not None:
+        return "Chuva moderada " + _chegando(chegando.valores)
     if p is not None and p.min_ate_chegar is not None:
         return f"Chuva chegando, em {_minutos(p.min_ate_chegar)}"
     if _codigos(av) & _RADAR_PERTO:

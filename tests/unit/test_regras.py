@@ -1,7 +1,9 @@
+from dataclasses import replace
+
 import pytest
 
 from tests.conftest import BEIRA_RIO, acumulados, condicoes, local, rio
-from toro.dominio.modelos import AmostraRadar, PontoAlagamento
+from toro.dominio.modelos import AmostraRadar, PontoAlagamento, PrevisaoRadar
 from toro.dominio.modelos import CodigoMotivo as C
 from toro.dominio.modelos import NivelRisco as N
 from toro.dominio.regras import avaliar
@@ -86,9 +88,30 @@ def test_nucleo_forte_se_aproximando_e_alerta(lim):
     assert av.motivos[0].valores["km"] == 12.0
 
 
-def test_chuva_moderada_proxima_e_atencao(lim):
-    av = avaliar(local(), condicoes(radar_aprox=AmostraRadar(38, None)), lim)
+def test_chuva_moderada_a_ate_5_km_e_atencao(lim):
+    av = avaliar(local(), condicoes(radar_local=AmostraRadar(38, None), radar_aprox=AmostraRadar(38, None)), lim)
     assert av.nivel is N.ATENCAO and C.RADAR_MODERADO_PROXIMO in codigos(av)
+    assert av.motivos[0].valores["raio_km"] == 5
+
+
+def test_chuva_moderada_longe_e_parada_nao_avisa(lim):
+    # moderada a até 10 km, mas fora dos 5 km e sem vir na direção do ponto
+    av = avaliar(local(), condicoes(radar_local=AmostraRadar(30, None), radar_aprox=AmostraRadar(40, None)), lim)
+    assert av.nivel is N.NORMAL
+
+
+def test_garoa_a_5_km_nao_avisa(lim):
+    av = avaliar(local(), condicoes(radar_local=AmostraRadar(25, None), radar_aprox=AmostraRadar(25, None)), lim)
+    assert av.nivel is N.NORMAL
+
+
+def test_chuva_moderada_vindo_na_direcao_e_atencao(lim):
+    prev = PrevisaoRadar(0, False, min_ate_chegar=10, movimento_conhecido=True, min_ate_moderada=15, vindo_de="noroeste", crescendo=True)
+    cond = replace(condicoes(radar_local=AmostraRadar(None, None), radar_aprox=AmostraRadar(40, None)), previsao=prev)
+    av = avaliar(local(), cond, lim)
+    assert av.nivel is N.ATENCAO
+    assert av.motivos[0].codigo is C.RADAR_MODERADO_CHEGANDO
+    assert av.motivos[0].valores == {"min": 15, "vindo_de": "noroeste", "crescendo": "sim"}
 
 
 @pytest.mark.parametrize(
