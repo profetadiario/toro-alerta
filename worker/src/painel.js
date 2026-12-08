@@ -14,6 +14,7 @@
  */
 
 import { gravarEstado, garantirTabela, lerEstado } from "./vigia.js";
+import { VALIDADE_LINK_S, criarLink } from "./acesso-web.js";
 
 export const ROTULO_PAINEL = "toro-alerta/painel";
 export const MAX_HISTORICO = 100;
@@ -185,7 +186,7 @@ export async function dadosPublicos(env) {
 /** É o comando /painel (ou /painel@bot)? */
 export function pedePainel(update) {
   const t = update && update.message && typeof update.message.text === "string" ? update.message.text.trim() : "";
-  return /^\/painel(@\w+)?(\s|$)/i.test(t);
+  return /^\/painel(_web)?(@\w+)?(\s|$)/i.test(t);
 }
 
 async function chamarTelegram(env, metodo, corpo) {
@@ -210,6 +211,18 @@ export async function responderPedidoPainel(update, env, origem) {
   const de = update.message.from;
   if (!chat || chat.type !== "private" || !de) return false;
   const url = `${origem}/painel`;
+  const web = /^\/painel_web/i.test(update.message.text.trim());
+  if (web && ehAdmin(env, de.id)) {
+    const link = await criarLink(env, origem, de.id);
+    await chamarTelegram(env, "sendMessage", {
+      chat_id: chat.id,
+      text:
+        `🔗 Link para abrir o painel no navegador (vale ${VALIDADE_LINK_S / 60} min e só uma vez):\n\n${link}\n\n` +
+        "Dica: segure o link, copie e cole no navegador do computador. Depois de entrar, a sessão dura 7 dias.",
+      link_preview_options: { is_disabled: true },
+    });
+    return true;
+  }
   if (ehAdmin(env, de.id)) {
     await chamarTelegram(env, "sendMessage", {
       chat_id: chat.id,
