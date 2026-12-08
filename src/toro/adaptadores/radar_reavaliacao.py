@@ -28,6 +28,7 @@ from ..portas import ClienteHttp
 from .rainviewer import RadarRainViewer, pixel_global
 
 JANELA_VERIFICACAO_MIN = 30
+ALCANCES_TESTADOS_KM = (15.0, 20.0, 25.0)  # alternativas ao alcance atual do "chegando"
 RAIO_PONTO_PX = 2  # o mesmo "em volta do ponto" da extrapolação (~2 km)
 
 
@@ -124,6 +125,8 @@ class Resultado:
     regra_nova: Placar = field(default_factory=Placar)
     regra_antiga: Placar = field(default_factory=Placar)
     so_chegada: Placar = field(default_factory=Placar)
+    # o mesmo "chegando" com outros alcances, para calibrar (aviso só se chega na janela)
+    chegada_por_alcance: dict[float, Placar] = field(default_factory=dict)
     erros_tempo_min: list[float] = field(default_factory=list)  # |previsto - observado| na chegada
     # por que a regra nova deixou passar: "nasceu", "longe", "sem_movimento", "extrapolacao"
     motivos_perdidos: dict[str, int] = field(default_factory=dict)
@@ -217,6 +220,10 @@ def reavaliar(radar: RadarRainViewer, pontos: Iterable[Coordenada], lim: Limiare
                 res.motivos_perdidos[motivo] = res.motivos_perdidos.get(motivo, 0) + 1
             res.regra_antiga.contar(antigo.dbz_max is not None and antigo.dbz_max >= lim.radar_dbz_moderada, veio)
             res.so_chegada.contar(chegando, veio)
+            for alcance in ALCANCES_TESTADOS_KM:
+                outra = agora.previsao(ponto, lim.radar_dbz_moderada, alcance)
+                avisaria = outra is not None and outra.min_ate_moderada is not None and outra.min_ate_moderada <= JANELA_VERIFICACAO_MIN
+                res.chegada_por_alcance.setdefault(alcance, Placar()).contar(avisaria, veio)
             if chegando and veio and prev is not None and prev.min_ate_moderada is not None and chegou_em is not None:
                 res.erros_tempo_min.append(abs(prev.min_ate_moderada - chegou_em))
     return res
@@ -242,6 +249,7 @@ def relatorio(res: Resultado) -> str:
     for nome, p in (
         ("Nova (5 km moderada, 10 km forte, chegando)", res.regra_nova),
         ('Só "chegando" (10 km, movimento)', res.so_chegada),
+        *((f'Só "chegando" a até {a:g} km, em até {JANELA_VERIFICACAO_MIN} min', p) for a, p in sorted(res.chegada_por_alcance.items())),
         ("Antiga (moderada a 25 km)", res.regra_antiga),
     ):
         linhas.append(f"| {nome} | {p.acertos} | {p.alarmes_falsos} | {p.perdidos} | {_pct(p.deteccao)} | {_pct(p.taxa_alarme_falso)} |")
