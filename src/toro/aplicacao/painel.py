@@ -20,11 +20,13 @@ import hmac
 import html
 import re
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 from ..apresentacao import mensagens as txt
 from ..dominio.limiares import Limiares
-from ..dominio.modelos import Avaliacao, Coordenada
+from ..dominio.modelos import Avaliacao, Coordenada, ModoAviso
+from ..dominio.politica import TipoAviso
 from ..portas import Instantaneo
 from .coleta import Panorama
 from .monitorar import Relatorio
@@ -69,6 +71,11 @@ def _local(apelido: str, av: Avaliacao) -> dict[str, Any]:
         "rio_m": _num(c.rio.nivel_m, 2) if c.rio else None,
         "motivos": [{"codigo": m.codigo.value, "nivel": int(m.nivel), "texto": _texto(m)} for m in av.motivos],
     }
+
+
+def _replica(apelido: str, av: Avaliacao, tipo: TipoAviso, modo: ModoAviso) -> str:
+    """O aviso exatamente como saiu no Telegram, só trocando o nome do lugar pelo apelido."""
+    return txt.aviso(replace(av, local=replace(av.local, rotulo=apelido)), tipo, modo)
 
 
 def _cidade(p: Panorama, centro: Coordenada, raio_km: float, lim: Limiares, sinal: str | None) -> dict[str, Any]:
@@ -161,5 +168,14 @@ def montar_painel(
         },
         "cidade": _cidade(p, centro, raio_cidade_km, lim, sinal),
         "locais": locais[:MAX_LOCAIS],
-        "avisos": [{"em": p.agora.isoformat(), "tipo": tipo.value, **_local(apelido(ch), av)} for ch, av, tipo in rel.enviados],
+        "avisos": [
+            {
+                "em": p.agora.isoformat(),
+                "tipo": tipo.value,
+                "modo": modo.value,
+                "texto": _replica(apelido(ch), av, tipo, modo),
+                **_local(apelido(ch), av),
+            }
+            for ch, av, tipo, modo in rel.enviados
+        ],
     }

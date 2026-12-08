@@ -50,6 +50,10 @@ def test_painel_resume_rodada_usuarios_e_avisos(lim):
     assert aviso["tipo"] == "subiu" and aviso["nivel"] == 3
     assert aviso["motivos"] and all("<" not in m["texto"] for m in aviso["motivos"])
     assert pn["locais"][0]["apelido"] == aviso["apelido"]
+    # réplica do aviso como chegou no Telegram, com o apelido no lugar do nome
+    assert aviso["modo"] == "detalhado"
+    assert aviso["texto"].startswith("🔴 <b>" + aviso["apelido"] + ":")
+    assert "Lurdes" not in aviso["texto"]
     assert pn["cidade"]["sinal"] == "forte"
     assert pn["cidade"]["rios"][0]["nivel_m"] is not None
     assert pn["cidade"]["mapa_pluviometros"]
