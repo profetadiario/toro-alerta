@@ -166,5 +166,10 @@ export async function vigiar(env, agora, disparar, fetcher = fetch) {
 
   const resumo = { minutos, motivo, chuvaMm, estacoes: ids.length, responderam: valores.length, disparou, disparosNoMes };
   console.log("vigia", JSON.stringify(resumo));
+  try {
+    await gravarEstado(db, "ultima_vigia", { ...resumo, em: new Date(agora).toISOString() }); // para o painel
+  } catch (e) {
+    console.warn("não anotei a rodada do vigia", String(e));
+  }
   return resumo;
 }

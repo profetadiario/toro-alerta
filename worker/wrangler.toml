@@ -18,3 +18,8 @@ GH_WORKFLOW = "monitor.yml"
 binding = "DB"
 database_name = "toro-alerta"
 database_id = "39cb632e-4608-46ce-81fb-cc4e41f28576"
+
+# Camadas fixas do mapa do painel (dados públicos: áreas de risco, pontos que já
+# alagaram, rio). Geradas no deploy por ferramentas/camadas_mapa.py; não vão para o git.
+[assets]
+directory = "./public"

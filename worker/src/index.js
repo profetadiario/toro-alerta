@@ -1,4 +1,6 @@
 import { ROTULO_VIGIA, anotarDisparo, gravarEstado, garantirTabela, validarRelato, vigiar } from "./vigia.js";
+import { entregarDados, pedePainel, receberPainel, responderPedidoPainel } from "./painel.js";
+import { paginaPainel, scriptPainel } from "./pagina.js";
 
 /**
  * Toró Alerta — webhook do Telegram no Cloudflare Workers.
@@ -12,8 +14,11 @@ import { ROTULO_VIGIA, anotarDisparo, gravarEstado, garantirTabela, validarRelat
  *   3. POST /vigia             recebe do Python o resumo da situação depois
  *      de cada rodada.
  *   4. cron (a cada 5 min)     decide se acorda o `monitor` (ver vigia.js).
+ *   5. /painel                 painel do admin como Mini App do Telegram
+ *                              (ver painel.js e pagina.js).
  *
- * Segredos (wrangler secret): TELEGRAM_TOKEN, GH_DISPATCH_TOKEN.
+ * Segredos (wrangler secret): TELEGRAM_TOKEN, GH_DISPATCH_TOKEN e, opcional,
+ * TELEGRAM_ADMIN_ID (quem pode abrir o painel).
  * Os tokens do webhook e da fila são DERIVADOS do TELEGRAM_TOKEN por HMAC,
  * do mesmo jeito que o Python faz (toro.adaptadores.webhook), para não haver
  * mais segredos para cadastrar.
@@ -74,6 +79,11 @@ async function receberWebhook(request, env, ctx) {
   }
   // Responder 200 mesmo para lixo: senão o Telegram reenvia para sempre.
   if (!update) return json({ ok: true, ignorado: "inválido" });
+
+  // /painel do admin é respondido aqui mesmo, sem acordar o Python
+  if (pedePainel(update) && (await responderPedidoPainel(update, env, new URL(request.url).origin))) {
+    return json({ ok: true });
+  }
 
   await env.DB.prepare("INSERT OR IGNORE INTO atualizacoes (update_id, payload, recebido_em) VALUES (?1, ?2, ?3)")
     .bind(update.update_id, JSON.stringify(update), new Date().toISOString())
@@ -171,6 +181,10 @@ export default {
       if (request.method === "POST" && pathname === "/telegram/webhook") return await receberWebhook(request, env, ctx);
       if (request.method === "GET" && pathname === "/getUpdates") return await entregarFila(request, env);
       if (request.method === "POST" && pathname === "/vigia") return await receberRelato(request, env);
+      if (request.method === "POST" && pathname === "/painel") return await receberPainel(request, env, derivarSegredo, iguais, json);
+      if (request.method === "GET" && pathname === "/painel") return paginaPainel();
+      if (request.method === "GET" && pathname === "/painel/app.js") return scriptPainel();
+      if (request.method === "POST" && pathname === "/painel/dados") return await entregarDados(request, env, json);
       if (request.method === "GET" && pathname === "/") return new Response("Toró Alerta: webhook no ar 🌧️");
       return json({ ok: false }, 404);
     } catch (e) {

@@ -26,6 +26,8 @@ CAMINHO_WEBHOOK = "/telegram/webhook"
 ROTULO_WEBHOOK = "toro-alerta/webhook"
 ROTULO_FILA = "toro-alerta/fila"
 ROTULO_VIGIA = "toro-alerta/vigia"
+ROTULO_PAINEL = "toro-alerta/painel"
+ROTULO_APELIDO = "toro-alerta/painel-apelido"
 
 
 def derivar_segredo(token: str, rotulo: str) -> str:
@@ -244,3 +246,11 @@ def publicar_relato_vigia(http: ClienteHttp, token: str, base_worker: str, relat
     resp = http.enviar_json(f"{base_worker.rstrip('/')}/vigia", relato, cab)
     if not isinstance(resp, dict) or not resp.get("ok"):
         raise ErroTelegram(f"worker recusou o relato: {resp!r}"[:200])
+
+
+def publicar_painel(http: ClienteHttp, token: str, base_worker: str, painel: dict[str, Any]) -> None:
+    """Manda ao worker a fotografia da rodada para o painel do admin (sem dados pessoais)."""
+    cab = {"Authorization": f"Bearer {derivar_segredo(token, ROTULO_PAINEL)}"}
+    resp = http.enviar_json(f"{base_worker.rstrip('/')}/painel", painel, cab)
+    if not isinstance(resp, dict) or not resp.get("ok"):
+        raise ErroTelegram(f"worker recusou o painel: {resp!r}"[:200])
