@@ -70,8 +70,9 @@ def test_celula_chegando_e_avisada_antes_e_confere():
     assert res.so_chegada.alarmes_falsos == 0
     assert res.regra_nova.alarmes_falsos == 0  # o núcleo que já passou e vai embora não conta
     assert res.erro_medio_tempo_min is not None and res.erro_medio_tempo_min <= 10
+    assert res.motivos_perdidos == {"longe": 2}
     texto = relatorio(res)
-    assert "| Nova" in texto and "Erro médio" in texto
+    assert "| Nova" in texto and "Erro médio" in texto and "2: vinha de mais de 10 km" in texto
 
 
 def test_regra_antiga_avisa_demais_com_chuva_parada_longe():
