@@ -25,6 +25,7 @@ from ..dominio.limiares import Limiares
 from ..dominio.modelos import CondicoesLocais, Coordenada, Local, NivelRisco
 from ..dominio.regras import avaliar
 from ..portas import ClienteHttp
+from .radar_movimento import direcao_de_origem
 from .rainviewer import RadarRainViewer, pixel_global
 
 JANELA_VERIFICACAO_MIN = 30
@@ -131,6 +132,7 @@ class Resultado:
     # por que a regra nova deixou passar: "nasceu", "longe", "sem_movimento", "extrapolacao"
     motivos_perdidos: dict[str, int] = field(default_factory=dict)
     momentos: list[datetime] = field(default_factory=list)
+    movimentos: list[str] = field(default_factory=list)  # "18:10 21 km/h do oeste" por momento
 
     @property
     def erro_medio_tempo_min(self) -> float | None:
@@ -165,6 +167,17 @@ def _max_no_ponto(radar: RadarRainViewer, indice: int, ponto: Coordenada) -> flo
     return float(radar._grade(q, int(gx) - RAIO_PONTO_PX, int(gy) - RAIO_PONTO_PX, lado).max())
 
 
+def _descrever_movimento(radar: RadarRainViewer, ponto: Coordenada | None, momento: datetime) -> str:
+    if ponto is None:
+        return f"{momento:%H:%M} —"
+    vel = radar._velocidade(*pixel_global(ponto))
+    if vel is None:
+        return f"{momento:%H:%M} sem movimento estimado"
+    km_por_px = 40075 * math.cos(math.radians(ponto.lat)) / (2**7 * 256)
+    kmh = math.hypot(*vel) * km_por_px * 60
+    return f"{momento:%H:%M} {kmh:.0f} km/h do {direcao_de_origem(vel) or 'parado'}"
+
+
 def _por_que_perdeu(radar: RadarRainViewer, ponto: Coordenada, dbz_10km: int | None, dbz_longe: int | None, lim: Limiares) -> str:
     moderada = lim.radar_dbz_moderada
     if dbz_10km is not None and dbz_10km >= moderada:
@@ -195,6 +208,7 @@ def reavaliar(radar: RadarRainViewer, pontos: Iterable[Coordenada], lim: Limiare
             continue  # sem quadro anterior não há movimento
         res.quadros += 1
         res.momentos.append(datetime.fromtimestamp(q.time, UTC))
+        res.movimentos.append(_descrever_movimento(agora, pontos[0] if pontos else None, res.momentos[-1]))
         for ponto in pontos:
             if _max_no_ponto(radar, i, ponto) >= lim.radar_dbz_moderada:
                 continue  # já está chovendo moderado: não é caso de "vai chegar"
@@ -255,6 +269,7 @@ def relatorio(res: Resultado) -> str:
         linhas.append(f"| {nome} | {p.acertos} | {p.alarmes_falsos} | {p.perdidos} | {_pct(p.deteccao)} | {_pct(p.taxa_alarme_falso)} |")
     erro = res.erro_medio_tempo_min
     linhas += ["", f'Erro médio do "chega em ~X min": {"—" if erro is None else f"{erro:.0f} min"}']
+    linhas += ["", "Movimento estimado da chuva (UTC): " + " · ".join(res.movimentos)]
     if res.motivos_perdidos:
         linhas += ["", "Por que a regra nova deixou passar:"]
         for chave, n in sorted(res.motivos_perdidos.items(), key=lambda kv: -kv[1]):
