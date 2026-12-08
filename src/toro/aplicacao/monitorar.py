@@ -14,7 +14,7 @@ from typing import Any
 from ..apresentacao import mensagens as txt
 from ..dominio import politica, regras
 from ..dominio.limiares import Limiares
-from ..dominio.modelos import Avaliacao, Local
+from ..dominio.modelos import Avaliacao, Local, ModoAviso
 from ..dominio.politica import TipoAviso
 from ..portas import CanalMensagens, Instantaneo, MensagemSaida, chave_aviso
 from .coleta import Panorama, condicoes_no_ponto
@@ -31,7 +31,7 @@ class Relatorio:
     nivel_max: int = 0
     # para o painel do admin (fora do repr: têm local e coordenada, não podem ir para o log)
     avaliacoes: list[tuple[str, Avaliacao]] = field(default_factory=list, repr=False)
-    enviados: list[tuple[str, Avaliacao, TipoAviso]] = field(default_factory=list, repr=False)
+    enviados: list[tuple[str, Avaliacao, TipoAviso, ModoAviso]] = field(default_factory=list, repr=False)
 
 
 def avaliar_local(p: Panorama, local: Local, lim: Limiares) -> Avaliacao:
@@ -64,7 +64,7 @@ def ciclo(p: Panorama, dados: Instantaneo, canais: dict[str, CanalMensagens], li
                     rel.falhas_envio += 1
                     continue  # não grava o estado: tenta de novo no próximo ciclo
                 rel.avisos_enviados += 1
-                rel.enviados.append((chave, av, decisao.tipo))
+                rel.enviados.append((chave, av, decisao.tipo, inscrito.modo))
             dados.avisos[chave] = decisao.novo_estado
     return rel
 
