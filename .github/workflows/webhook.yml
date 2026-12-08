@@ -129,3 +129,15 @@ jobs:
         run: |
           pip install .
           toro registrar-webhook --url "${{ steps.deploy.outputs.url }}"
+
+      # Painel completo no navegador (worker separado, atrás do Cloudflare Access).
+      # Sem o Access ligado ele não mostra nada; falhar aqui não afeta o bot.
+      - name: Publicar painel web (toro-painel)
+        if: steps.segredos.outputs.pronto == 'sim'
+        continue-on-error: true
+        working-directory: worker
+        run: |
+          saida=$($WRANGLER deploy -c wrangler.painel.toml 2>&1) || { echo "$saida"; exit 1; }
+          echo "$saida"
+          url=$(echo "$saida" | grep -oE 'https://[a-z0-9.-]+\.workers\.dev' | head -1)
+          echo "::notice::Painel web: ${url}/painel (ligue o Cloudflare Access em Workers & Pages → toro-painel → Settings → Domains & Routes). Sala pública: ${{ steps.deploy.outputs.url }}/sala"

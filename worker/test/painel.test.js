@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import worker from "../src/index.js";
 import { assinaturaInitData, ehAdmin, juntarHistorico, pedePainel, validarInitData, validarPainel } from "../src/painel.js";
 import { CSP } from "../src/pagina.js";
+import web from "../src/painel-web.js";
 import { D1Falso } from "./d1-falso.js";
 
 const TOKEN = "123456789:AAH-token-de-teste-123";
@@ -185,4 +186,46 @@ test("/painel de quem não é admin segue para o Python como mensagem comum", as
   await chamar(webhookPainel(555));
   assert.ok(!chamadas.some((c) => c.url.endsWith("/sendMessage")));
   assert.equal(env.DB.linhas.size, 1);
+});
+
+// ---------------- sala pública e painel web (Access) ----------------
+
+
+test("sala pública: só dados abertos da cidade, nada de inscritos", async () => {
+  const pn = painel();
+  pn.cidade = { sinal: "chuva", centro: { lat: 1, lon: 2 }, mapa_pluviometros: [{ nome: "Centro" }], falhas_exemplos: ["estacao 1"], rios: [] };
+  await chamar(enviarPainel(pn));
+  const pag = await chamar(new Request("https://w.dev/sala"));
+  assert.equal(pag.status, 200);
+  assert.match(await pag.text(), /data-modo="publico"/);
+  const d = await (await chamar(new Request("https://w.dev/sala/dados"))).json();
+  assert.equal(d.publico, true);
+  assert.deepEqual(Object.keys(d.painel).sort(), ["cidade", "gerado_em"]);
+  assert.equal(d.painel.cidade.sinal, "chuva");
+  assert.equal(d.painel.cidade.falhas_exemplos, undefined);
+  const texto = JSON.stringify(d);
+  for (const proibido of ["#ab12", "usuarios", "historico", "locais", "avisos", "vigia"]) assert.ok(!texto.includes(proibido), proibido);
+});
+
+test("sala pública antes da primeira rodada", async () => {
+  const d = await (await chamar(new Request("https://w.dev/sala/dados"))).json();
+  assert.equal(d.painel, null);
+});
+
+test("painel web fecha sem o Cloudflare Access", async () => {
+  const r = await web.fetch(new Request("https://p.dev/painel/dados"), env, {});
+  assert.equal(r.status, 403);
+  assert.match(await r.text(), /Access/);
+});
+
+test("painel web com Access entrega tudo", async () => {
+  await chamar(enviarPainel(painel()));
+  const ctxAccess = { access: { aud: "x" } };
+  const pag = await web.fetch(new Request("https://p.dev/painel"), env, ctxAccess);
+  assert.match(await pag.text(), /data-modo="web"/);
+  const d = await (await web.fetch(new Request("https://p.dev/painel/dados"), env, ctxAccess)).json();
+  assert.equal(d.painel.ciclo.nivel_max, 2);
+  assert.equal(d.historico.length, 1);
+  assert.equal((await web.fetch(new Request("https://p.dev/"), env, ctxAccess)).status, 302);
+  assert.equal((await web.fetch(new Request("https://p.dev/painel/dados", { method: "POST" }), env, ctxAccess)).status, 405);
 });
