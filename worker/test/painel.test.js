@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import worker from "../src/index.js";
 import { assinaturaInitData, ehAdmin, juntarHistorico, pedePainel, validarInitData, validarPainel } from "../src/painel.js";
 import { CSP } from "../src/pagina.js";
-import web from "../src/painel-web.js";
+import { COOKIE, criarLink } from "../src/acesso-web.js";
 import { D1Falso } from "./d1-falso.js";
 
 const TOKEN = "123456789:AAH-token-de-teste-123";
@@ -212,20 +212,78 @@ test("sala pública antes da primeira rodada", async () => {
   assert.equal(d.painel, null);
 });
 
-test("painel web fecha sem o Cloudflare Access", async () => {
-  const r = await web.fetch(new Request("https://p.dev/painel/dados"), env, {});
-  assert.equal(r.status, 403);
-  assert.match(await r.text(), /Access/);
+// ---------------- painel no navegador (link do bot) ----------------
+
+function webhookTexto(id, texto) {
+  const update = { update_id: 9, message: { message_id: 1, date: 1, chat: { id, type: "private" }, from: { id, is_bot: false }, text: texto } };
+  return new Request("https://w.dev/telegram/webhook", {
+    method: "POST",
+    headers: { "X-Telegram-Bot-Api-Secret-Token": "4d5d5491d17640bd908303dfb7e70e706182861a19dc95338eb82119162e7989" },
+    body: JSON.stringify(update),
+  });
+}
+
+function linkDaMensagem() {
+  const envio = chamadas.find((c) => c.url.endsWith("/sendMessage"));
+  return envio && /https:\/\/w\.dev\/web\/entrar\?t=\S+/.exec(envio.corpo.text)[0];
+}
+
+test("/painel_web do admin manda link de uso único, sem prévia", async () => {
+  await chamar(webhookTexto(777, "/painel_web"));
+  const envio = chamadas.find((c) => c.url.endsWith("/sendMessage"));
+  assert.equal(envio.corpo.link_preview_options.is_disabled, true);
+  assert.ok(linkDaMensagem());
+  assert.equal(env.DB.linhas.size, 0);
 });
 
-test("painel web com Access entrega tudo", async () => {
+test("/painel_web de quem não é admin segue para o Python", async () => {
+  await chamar(webhookTexto(555, "/painel_web"));
+  assert.ok(!chamadas.some((c) => c.url.endsWith("/sendMessage")));
+  assert.equal(env.DB.linhas.size, 1);
+});
+
+test("link vira cookie de sessão, que libera o painel; link não serve duas vezes", async () => {
   await chamar(enviarPainel(painel()));
-  const ctxAccess = { access: { aud: "x" } };
-  const pag = await web.fetch(new Request("https://p.dev/painel"), env, ctxAccess);
+  await chamar(webhookTexto(777, "/painel_web"));
+  const link = linkDaMensagem();
+  const r = await chamar(new Request(link));
+  assert.equal(r.status, 303);
+  assert.equal(r.headers.get("location"), "/web");
+  const cookie = r.headers.get("set-cookie");
+  assert.match(cookie, new RegExp(`^${COOKIE}=`));
+  assert.match(cookie, /HttpOnly/);
+  assert.match(cookie, /Secure/);
+  const sessao = cookie.split(";")[0];
+
+  const pag = await chamar(new Request("https://w.dev/web", { headers: { cookie: sessao } }));
   assert.match(await pag.text(), /data-modo="web"/);
-  const d = await (await web.fetch(new Request("https://p.dev/painel/dados"), env, ctxAccess)).json();
+  const d = await (await chamar(new Request("https://w.dev/painel/dados", { headers: { cookie: sessao } }))).json();
   assert.equal(d.painel.ciclo.nivel_max, 2);
-  assert.equal(d.historico.length, 1);
-  assert.equal((await web.fetch(new Request("https://p.dev/"), env, ctxAccess)).status, 302);
-  assert.equal((await web.fetch(new Request("https://p.dev/painel/dados", { method: "POST" }), env, ctxAccess)).status, 405);
+
+  const denovo = await chamar(new Request(link));
+  assert.equal(denovo.status, 401);
+  assert.equal(denovo.headers.get("set-cookie"), null);
+});
+
+test("sem sessão, sessão adulterada ou admin removido: nada de dados", async () => {
+  await chamar(enviarPainel(painel()));
+  assert.equal((await chamar(new Request("https://w.dev/painel/dados"))).status, 401);
+  assert.match(await (await chamar(new Request("https://w.dev/web"))).text(), /painel_web/);
+
+  await chamar(webhookTexto(777, "/painel_web"));
+  const sessao = (await chamar(new Request(linkDaMensagem()))).headers.get("set-cookie").split(";")[0];
+  const adulterada = sessao.replace("777.", "778.");
+  assert.equal((await chamar(new Request("https://w.dev/painel/dados", { headers: { cookie: adulterada } }))).status, 401);
+  env.TELEGRAM_ADMIN_ID = "1";
+  assert.equal((await chamar(new Request("https://w.dev/painel/dados", { headers: { cookie: sessao } }))).status, 401);
+});
+
+test("link vencido não entra", async () => {
+  const link = await criarLink(env, "https://w.dev", 777, Date.now() - 16 * 60_000);
+  assert.equal((await chamar(new Request(link))).status, 401);
+});
+
+test("sair apaga o cookie", async () => {
+  const r = await chamar(new Request("https://w.dev/web/sair"));
+  assert.match(r.headers.get("set-cookie"), /Max-Age=0/);
 });
