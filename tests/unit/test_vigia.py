@@ -9,7 +9,7 @@ from toro.adaptadores.http import ErroHttp
 from toro.adaptadores.telegram import ROTULO_VIGIA, ErroTelegram, derivar_segredo, publicar_relato_vigia
 from toro.aplicacao import monitorar
 from toro.aplicacao.coleta import Panorama
-from toro.aplicacao.vigia import montar_relato, sinal_da_cidade
+from toro.aplicacao.vigia import RADAR_ALEM_DA_CIDADE_KM, montar_relato, sinal_da_cidade
 from toro.dominio.modelos import Acumulados, AmostraRadar, Coordenada, Estacao, LeituraPluviometro
 
 CENTRO = Coordenada(-21.7612, -43.3496)
@@ -65,7 +65,7 @@ def test_sinal_da_cidade(lim, leituras, dbz, rios, esperado):
 def test_radar_da_cidade_olha_a_cidade_mais_a_aproximacao(lim):
     r = Radar(10)
     sinal_da_cidade(pan(radar=r), CENTRO, 30, lim)
-    assert r.raios == [30 + lim.radar_raio_aproximacao_km]
+    assert r.raios == [30 + RADAR_ALEM_DA_CIDADE_KM]
 
 
 def test_radar_com_erro_nao_derruba_o_relato(lim):

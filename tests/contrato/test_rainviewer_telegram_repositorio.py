@@ -1,5 +1,5 @@
 import json
-from datetime import UTC
+from datetime import UTC, timedelta
 
 import pytest
 from cryptography.fernet import Fernet
@@ -28,10 +28,25 @@ from toro.portas import Botao, Conversa, Instantaneo, MensagemSaida
 # ---------------- RainViewer ----------------
 
 
-def radar() -> RadarRainViewer:
+def radar(relogio=None) -> RadarRainViewer:  # type: ignore[no-untyped-def]
     meta = json.loads((FIXTURES / "rainviewer_meta.json").read_text())
     tile = (FIXTURES / "rainviewer_tile_48_71.png").read_bytes()
-    return RadarRainViewer(HttpFalso({"weather-maps.json": meta, ".png": tile}), CONFIG / "rainviewer_cores.csv")
+    return RadarRainViewer(HttpFalso({"weather-maps.json": meta, ".png": tile}), CONFIG / "rainviewer_cores.csv", relogio)
+
+
+def test_radar_e_adiantado_pelo_atraso_do_quadro():
+    r = radar()
+    assert r.horario is not None
+    r.relogio = lambda: r.horario + timedelta(minutes=15)  # type: ignore[operator]
+    assert r.atraso_min() == 15
+    ponto = Coordenada(-21.76, -43.35)
+    gx, gy = pixel_global(ponto)
+    r._movimento[(int(gx) // 30, int(gy) // 30)] = (1.0, -0.5)  # chuva indo para leste-nordeste
+    x, y = r._pixel_agora(ponto)
+    # mede onde a chuva estava 15 min antes: 15 px a oeste e 7,5 px ao sul
+    assert (round(x - gx, 1), round(y - gy, 1)) == (-15.0, 7.5)
+    r.relogio = lambda: r.horario + timedelta(hours=2)  # type: ignore[operator]
+    assert r.atraso_min() == 30  # atraso grande demais não vira extrapolação longa
 
 
 def test_paleta_oficial_carrega_e_mapeia_dbz():

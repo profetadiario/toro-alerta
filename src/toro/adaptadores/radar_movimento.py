@@ -10,6 +10,9 @@ As grades são matrizes de dBZ (0 onde não há eco), em pixels do mapa.
 
 from __future__ import annotations
 
+import math
+from dataclasses import replace
+
 import numpy as np
 from numpy.typing import NDArray
 
@@ -23,6 +26,10 @@ MIN_PIXELS_COM_ECO = 25  # menos que isso não dá para dizer para onde a chuva 
 PASSO_MIN = 5
 HORIZONTE_MIN = 60
 SECO_POR_MIN = 15  # "parou" = 15 min seguidos sem chuva chegando
+CRESCEU_DBZ = 5  # +5 dBZ em ~20 min: a célula está ganhando força
+RAIO_CELULA_PX = 3
+
+_DIRECOES = ("norte", "nordeste", "leste", "sudeste", "sul", "sudoeste", "oeste", "noroeste")
 
 
 def estimar_movimento(antes: Grade, depois: Grade, max_desloc_px: int) -> tuple[float, float] | None:
@@ -58,14 +65,87 @@ def _max_em_volta(grade: Grade, y: float, x: float, raio_px: int) -> float | Non
     return float(grade[yi - raio_px : yi + raio_px + 1, xi - raio_px : xi + raio_px + 1].max())
 
 
+def direcao_de_origem(velocidade_px_min: tuple[float, float]) -> str | None:
+    """De onde a chuva vem ("noroeste"...), dado para onde ela anda (pixels: x para leste, y para o sul)."""
+    vx, vy = velocidade_px_min
+    if math.hypot(vx, vy) < 0.05:  # ~3 km/h: praticamente parada
+        return None
+    rumo = math.degrees(math.atan2(-vx, vy)) % 360  # azimute da origem (-v), 0 = norte
+    return _DIRECOES[round(rumo / 45) % 8]
+
+
+def chegada_de_moderada(
+    atual: Grade,
+    y: float,
+    x: float,
+    velocidade_px_min: tuple[float, float],
+    dbz_moderada: float,
+    alcance_px: float,
+    raio_px: int = 2,
+) -> int | None:
+    """Minutos até chegar ao ponto chuva >= `dbz_moderada` que hoje está a até `alcance_px`."""
+    vx, vy = velocidade_px_min
+    for k in range(PASSO_MIN, HORIZONTE_MIN + 1, PASSO_MIN):
+        if math.hypot(vx * k, vy * k) > alcance_px:
+            return None
+        v = _max_em_volta(atual, y - vy * k, x - vx * k, raio_px)
+        if v is None:
+            return None
+        if v >= dbz_moderada:
+            return k
+    return None
+
+
+def esta_crescendo(
+    atual: Grade,
+    anterior: Grade,
+    y: float,
+    x: float,
+    velocidade_px_min: tuple[float, float],
+    minutos_entre_quadros: float,
+    min_ate_chegar: int,
+) -> bool:
+    """A célula que vai chegar em `min_ate_chegar` ficou mais forte desde o quadro anterior?"""
+    vx, vy = velocidade_px_min
+    ya, xa = y - vy * min_ate_chegar, x - vx * min_ate_chegar  # onde ela está agora
+    agora = _max_em_volta(atual, ya, xa, RAIO_CELULA_PX)
+    antes = _max_em_volta(anterior, ya - vy * minutos_entre_quadros, xa - vx * minutos_entre_quadros, RAIO_CELULA_PX)
+    return agora is not None and antes is not None and agora - antes >= CRESCEU_DBZ
+
+
 def extrapolar(
     atual: Grade,
     y: float,
     x: float,
     velocidade_px_min: tuple[float, float] | None,
     raio_px: int = 2,
+    dbz_moderada: float | None = None,
+    alcance_px: float | None = None,
 ) -> PrevisaoRadar | None:
-    """Chuva agora no pixel (y, x) e, se houver movimento, quando ela para ou chega."""
+    """Chuva agora no pixel (y, x) e, se houver movimento, quando ela para ou chega.
+
+    Com `dbz_moderada` e `alcance_px`, diz também se chuva moderada (ou mais forte)
+    que está a até `alcance_px` vem na direção do ponto, e de onde.
+    """
+    p = _extrapolar(atual, y, x, velocidade_px_min, raio_px)
+    if p is None or velocidade_px_min is None or dbz_moderada is None or alcance_px is None:
+        return p
+    agora = _max_em_volta(atual, y, x, raio_px)
+    if agora is not None and agora >= dbz_moderada:
+        return p  # já está chovendo moderado aqui: não há o que "chegar"
+    k = chegada_de_moderada(atual, y, x, velocidade_px_min, dbz_moderada, alcance_px, raio_px)
+    if k is None:
+        return p
+    return replace(p, min_ate_moderada=k, vindo_de=direcao_de_origem(velocidade_px_min))
+
+
+def _extrapolar(
+    atual: Grade,
+    y: float,
+    x: float,
+    velocidade_px_min: tuple[float, float] | None,
+    raio_px: int,
+) -> PrevisaoRadar | None:
     agora = _max_em_volta(atual, y, x, raio_px)
     if agora is None:
         return None

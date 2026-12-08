@@ -27,7 +27,7 @@ class Limiares:
     radar_dbz_forte: int = 45
     radar_dbz_moderada: int = 35
     radar_raio_local_km: float = 5
-    radar_raio_aproximacao_km: float = 25
+    radar_raio_aproximacao_km: float = 10
     pluviometro_raio_km: float = 4
     pontos_alagamento_raio_km: float = 1.0
     rio_distancia_max_km: float = 0.5
