@@ -1,5 +1,5 @@
 import { ROTULO_VIGIA, anotarDisparo, gravarEstado, garantirTabela, validarRelato, vigiar } from "./vigia.js";
-import { entregarDados, pedePainel, receberPainel, responderPedidoPainel } from "./painel.js";
+import { dadosPublicos, entregarDados, pedePainel, receberPainel, responderPedidoPainel } from "./painel.js";
 import { paginaPainel, scriptPainel } from "./pagina.js";
 
 /**
@@ -16,6 +16,8 @@ import { paginaPainel, scriptPainel } from "./pagina.js";
  *   4. cron (a cada 5 min)     decide se acorda o `monitor` (ver vigia.js).
  *   5. /painel                 painel do admin como Mini App do Telegram
  *                              (ver painel.js e pagina.js).
+ *   6. /sala                   sala de situação pública (só dados abertos).
+ *   O painel completo no navegador é outro worker (painel-web.js, Access).
  *
  * Segredos (wrangler secret): TELEGRAM_TOKEN, GH_DISPATCH_TOKEN e, opcional,
  * TELEGRAM_ADMIN_ID (quem pode abrir o painel).
@@ -185,6 +187,9 @@ export default {
       if (request.method === "GET" && pathname === "/painel") return paginaPainel();
       if (request.method === "GET" && pathname === "/painel/app.js") return scriptPainel();
       if (request.method === "POST" && pathname === "/painel/dados") return await entregarDados(request, env, json);
+      // sala de situação pública: só dados abertos (mapa, radar, pluviômetros, rio)
+      if (request.method === "GET" && pathname === "/sala") return paginaPainel("publico");
+      if (request.method === "GET" && pathname === "/sala/dados") return json(await dadosPublicos(env));
       if (request.method === "GET" && pathname === "/") return new Response("Toró Alerta: webhook no ar 🌧️");
       return json({ ok: false }, 404);
     } catch (e) {

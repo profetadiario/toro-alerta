@@ -27,8 +27,15 @@ export const CSP = [
 
 const CABECALHOS = { "cache-control": "no-store", "content-security-policy": CSP, "referrer-policy": "no-referrer", "x-content-type-options": "nosniff" };
 
-export function paginaPainel() {
-  return new Response(HTML, { headers: { "content-type": "text/html; charset=utf-8", ...CABECALHOS } });
+/**
+ * modo: "telegram" (Mini App, dados com initData), "web" (navegador atrás do
+ * Cloudflare Access, worker toro-painel) ou "publico" (só a sala de situação).
+ */
+export function paginaPainel(modo = "telegram") {
+  const titulo = modo === "publico" ? "Sala de situação · Toró Alerta" : "Painel do Toró";
+  const html = HTML.replace("__MODO__", modo).replace(/__TITULO__/g, titulo);
+  const extra = modo === "telegram" ? {} : { "x-robots-tag": "noindex" };
+  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", ...CABECALHOS, ...extra } });
 }
 
 export function scriptPainel() {
@@ -40,7 +47,7 @@ const HTML = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Painel do Toró</title>
+<title>__TITULO__</title>
 <link rel="stylesheet" href="${LEAFLET_CSS}" integrity="${LEAFLET_CSS_SRI}" crossorigin="">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="${LEAFLET_JS}" integrity="${LEAFLET_JS_SRI}" crossorigin=""></script>
@@ -86,12 +93,12 @@ const HTML = `<!doctype html>
   .prev b { display: block; width: 100%; background: #2481cc; border-radius: 3px 3px 0 0; min-height: 1px; }
 </style>
 </head>
-<body>
-<h1>🌧️ Painel do Toró</h1>
+<body data-modo="__MODO__">
+<h1>🌧️ __TITULO__</h1>
 <div id="quando" class="dica">Carregando…</div>
 <main id="conteudo"></main>
 <button id="atualizar" hidden>Atualizar</button>
-<script src="painel/app.js"></script>
+<script src="/painel/app.js"></script>
 </body>
 </html>`;
 
@@ -99,6 +106,7 @@ const APP = `(function () {
   "use strict";
   var tg = window.Telegram && window.Telegram.WebApp;
   if (tg) { tg.ready(); tg.expand(); }
+  var MODO = document.body.getAttribute("data-modo") || "telegram";
   var NOMES = ["normal", "atenção", "alerta", "perigo"];
   var TIPOS = { subiu: "subiu", continua: "continua", normalizou: "normalizou" };
   var SINAIS = { seco: "tempo seco", chuva: "chuva", forte: "sinal forte" };
@@ -166,7 +174,7 @@ const APP = `(function () {
     grupo.on("add", function () {
       if (carregada) return;
       carregada = true;
-      fetch("camadas/" + arquivo).then(function (r) { return r.json(); }).then(function (gj) {
+      fetch("/camadas/" + arquivo).then(function (r) { return r.json(); }).then(function (gj) {
         L.geoJSON(gj, {
           style: function (f) {
             var c = COR_GRAU[f.properties.grau] || "#888";
@@ -218,7 +226,7 @@ const APP = `(function () {
     });
 
     var rio = L.layerGroup().addTo(mapa);
-    fetch("camadas/rio.json").then(function (r) { return r.json(); }).then(function (d) {
+    fetch("/camadas/rio.json").then(function (r) { return r.json(); }).then(function (d) {
       (d.trechos || []).forEach(function (t) { L.polyline(t, { color: "#1565c0", weight: 3, opacity: 0.7 }).addTo(rio); });
       (c.rios || []).forEach(function (r) {
         if (vazio(r.lat)) return;
@@ -227,7 +235,7 @@ const APP = `(function () {
     }).catch(function () {});
 
     var pontos = L.layerGroup().addTo(mapa);
-    fetch("camadas/pontos.json").then(function (r) { return r.json(); }).then(function (lista) {
+    fetch("/camadas/pontos.json").then(function (r) { return r.json(); }).then(function (lista) {
       lista.forEach(function (p) {
         if (vazio(p.lat)) return;
         L.circleMarker([p.lat, p.lon], { radius: 5, color: "#8e44ad", weight: 2, fillColor: "#fff", fillOpacity: 1 })
@@ -318,13 +326,15 @@ const APP = `(function () {
     raiz.textContent = "";
     var p = d.painel;
     if (!p) { raiz.appendChild(el("div", "erro", "Ainda não chegou nenhuma rodada do bot. Volte depois do próximo ciclo.")); return; }
-    $("quando").textContent = "Última rodada do bot " + ha(p.gerado_em, d.agora) + " (" + hora(p.gerado_em) + ")";
+    $("quando").textContent = (d.publico ? "Dados de " : "Última rodada do bot ") + ha(p.gerado_em, d.agora) + " (" + hora(p.gerado_em) + ")";
     var c = p.cidade || {};
 
     secao(raiz, "Sala de situação");
     var g = el("div", "grade");
-    var por = p.ciclo.por_nivel || {};
-    g.appendChild(cartao("Pior nível", NOMES[p.ciclo.nivel_max] || "–", (por.perigo || 0) + " perigo · " + (por.alerta || 0) + " alerta · " + (por.atencao || 0) + " atenção", p.ciclo.nivel_max));
+    if (!d.publico) {
+      var por = p.ciclo.por_nivel || {};
+      g.appendChild(cartao("Pior nível", NOMES[p.ciclo.nivel_max] || "–", (por.perigo || 0) + " perigo · " + (por.alerta || 0) + " alerta · " + (por.atencao || 0) + " atenção", p.ciclo.nivel_max));
+    }
     g.appendChild(cartao("Cidade", SINAIS[c.sinal] || "–", "radar " + (vazio(c.radar_dbz_max) ? "–" : c.radar_dbz_max + " dBZ") + " em " + num(c.radar_raio_km) + " km"));
     var maior = (c.pluviometros || [])[0];
     g.appendChild(cartao("Mais chuva (1h)", maior ? num(maior.mm_1h, 1) + " mm" : "–", maior ? maior.nome : ""));
@@ -337,6 +347,10 @@ const APP = `(function () {
     montarMapa(raiz, c);
     raiz.appendChild(el("div", "", "")).style.height = "8px";
     previsao(raiz, c);
+    if (d.publico) {
+      raiz.appendChild(el("div", "dica", "Fontes: Cemaden (pluviômetros e rio), RainViewer (radar), Defesa Civil de Juiz de Fora (áreas de risco), Open-Meteo (previsão). Em emergência: Bombeiros 193 · Defesa Civil 199."));
+      return;
+    }
 
     secao(raiz, "Últimos avisos enviados");
     var hist = d.historico || [];
@@ -394,18 +408,26 @@ const APP = `(function () {
     $("quando").textContent = "";
   }
 
-  function carregar() {
+  function pedir() {
+    if (MODO === "publico") return fetch("/sala/dados");
+    if (MODO === "web") return fetch("/painel/dados", { credentials: "same-origin" });
     var initData = tg && tg.initData;
-    if (!initData) { erro("Abra este painel pelo bot no Telegram (mande /painel)."); return; }
-    fetch("painel/dados", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ initData: initData }) })
+    if (!initData) return null;
+    return fetch("/painel/dados", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ initData: initData }) });
+  }
+
+  function carregar() {
+    var pedido = pedir();
+    if (!pedido) { erro("Abra este painel pelo bot no Telegram (mande /painel)."); return; }
+    pedido
       .then(function (r) { return r.json().then(function (j) { return { status: r.status, j: j }; }); })
       .then(function (r) {
-        if (r.status === 403) { erro("Este painel é só do admin do bot. Seu id: " + r.j.seu_id); return; }
+        if (r.status === 403 && r.j.seu_id) { erro("Este painel é só do admin do bot. Seu id: " + r.j.seu_id); return; }
         if (!r.j.ok) { erro(r.j.description || "Não consegui carregar."); return; }
         desenhar(r.j);
         $("atualizar").hidden = false;
       })
-      .catch(function () { erro("Sem conexão com o painel. Tente de novo."); });
+      .catch(function () { erro("Não consegui carregar os dados. Recarregue a página (o login pode ter expirado) ou tente de novo."); });
   }
   $("atualizar").addEventListener("click", carregar);
   carregar();
