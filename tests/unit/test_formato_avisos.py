@@ -82,6 +82,15 @@ def test_simples_chuva_moderada_vindo_de_perto(lim):
     assert "⚠️ chuva moderada chegando do noroeste em ~15 min, ganhando força" in txt.aviso(av, TipoAviso.SUBIU, DETALHADO)
 
 
+def test_radar_forte_com_chao_seco_nao_diz_que_vai_alagar(lim):
+    cond = condicoes(acumulados(mm_1h=1.6, mm_3h=1.6, mm_72h=40), radar_local=AmostraRadar(45, 3.2))
+    av = avaliar(local(), com_previsao(cond, PrevisaoRadar(23.7, True, movimento_conhecido=True)), lim)
+    t = txt.aviso(av, TipoAviso.SUBIU, DETALHADO)
+    assert t.splitlines()[0] == "🟡 <b>Casa: ATENÇÃO</b>"
+    assert "costuma alagar" not in t
+    assert "nuvem de chuva forte a 3,2 km, mas o pluviômetro mais perto marcou só 1,6 mm" in t
+
+
 def test_simples_sem_estimativa_nao_inventa_horario(lim):
     av = exemplo_do_enrique(lim, prev=PrevisaoRadar(4.2, True))
     assert "Chuva moderada agora. Por enquanto" in txt.aviso(av, TipoAviso.SUBIU)
