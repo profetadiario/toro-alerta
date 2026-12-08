@@ -84,8 +84,11 @@ se o domínio importar `urllib` ou se a aplicação importar um adaptador).
    pessoa escolheu (`ModoAviso`: simples, o padrão, ou detalhado). O "deve parar
    em ~X min" vem de `adaptadores/radar_movimento.py`: compara o quadro do radar de
    ~20 min atrás com o atual, acha o deslocamento da chuva e o extrapola por até
-   1 hora (a RainViewer tirou o nowcast do plano grátis). Se não der para estimar,
-   a linha simplesmente não aparece. Se o envio falha,
+   1 hora (a RainViewer tirou o nowcast do plano grátis). O mesmo movimento corrige
+   o atraso do quadro (até 30 min) antes de medir os raios de 5 e 10 km, e diz se
+   chuva moderada que está a até 10 km vem na direção do local (motivo
+   `radar_moderado_chegando`, com origem e se a célula cresceu entre os quadros).
+   Se não der para estimar, a linha simplesmente não aparece. Se o envio falha,
    o estado **não** é atualizado, e o próximo ciclo tenta de novo.
 7. **Persistência**: estado criptografado em `estado.enc` (branch `dados`) e resumo
    público sem dados pessoais em `status.json`.

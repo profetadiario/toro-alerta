@@ -95,7 +95,7 @@ def condicoes_no_ponto(p: Panorama, ponto: Coordenada, perto_do_rio: bool, lim: 
         except Exception as e:
             log.warning("falha ao amostrar radar: %s", e)
         try:
-            previsao = p.radar.previsao(ponto)
+            previsao = p.radar.previsao(ponto, lim.radar_dbz_moderada, lim.radar_raio_aproximacao_km)
         except Exception as e:  # estimativa é enfeite: se falhar, o aviso sai sem ela
             log.warning("falha ao estimar movimento da chuva: %s", e)
 

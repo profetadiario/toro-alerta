@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from toro.adaptadores.radar_movimento import estimar_movimento, extrapolar
+from toro.adaptadores.radar_movimento import direcao_de_origem, esta_crescendo, estimar_movimento, extrapolar
 
 
 def faixa(x0: int, largura: int = 10, lado: int = 81, dbz: float = 35) -> np.ndarray:
@@ -62,3 +62,50 @@ def test_sem_movimento_so_diz_se_chove():
 
 def test_ponto_na_borda_nao_tem_previsao():
     assert extrapolar(np.zeros((81, 81)), 0, 0, None) is None
+
+
+# ---------------- chuva moderada vindo de perto ----------------
+
+
+def test_moderada_a_poucos_km_vindo_na_direcao_tem_hora_e_origem():
+    # bolha moderada 12 px a oeste, andando 1 px/min para leste: chega ~10 min (olhando 2 px em volta)
+    p = extrapolar(bolha(28, 40, r=3), 40, 40, (1.0, 0.0), dbz_moderada=35, alcance_px=15)
+    assert p is not None and p.min_ate_moderada == 10 and p.vindo_de == "oeste"
+
+
+def test_moderada_alem_do_alcance_nao_conta():
+    p = extrapolar(bolha(10, 40, r=3), 40, 40, (1.0, 0.0), dbz_moderada=35, alcance_px=15)
+    assert p is not None and p.min_ate_moderada is None
+
+
+def test_chuva_fraca_vindo_nao_e_moderada():
+    p = extrapolar(bolha(28, 40, r=3, dbz=25), 40, 40, (1.0, 0.0), dbz_moderada=35, alcance_px=15)
+    assert p is not None and p.min_ate_chegar == 10 and p.min_ate_moderada is None
+
+
+def test_moderada_indo_embora_nao_avisa():
+    p = extrapolar(bolha(28, 40, r=3), 40, 40, (-1.0, 0.0), dbz_moderada=35, alcance_px=15)
+    assert p is not None and p.min_ate_moderada is None
+
+
+@pytest.mark.parametrize(
+    ("vel", "origem"),
+    [
+        ((1, 0), "oeste"),
+        ((-1, 0), "leste"),
+        ((0, 1), "norte"),
+        ((0, -1), "sul"),
+        ((1, 1), "noroeste"),
+        ((-1, -1), "sudeste"),
+        ((0, 0), None),
+    ],
+)
+def test_direcao_de_origem(vel, origem):
+    assert direcao_de_origem(vel) == origem
+
+
+def test_celula_que_cresce_entre_quadros():
+    # célula 10 px a oeste andando 1 px/min; há 20 min estava 20 px mais a oeste e mais fraca
+    antes, agora = bolha(10, 40, r=3, dbz=35), bolha(30, 40, r=3, dbz=45)
+    assert esta_crescendo(agora, antes, 40, 40, (1.0, 0.0), 20, 10)
+    assert not esta_crescendo(agora, bolha(10, 40, r=3, dbz=45), 40, 40, (1.0, 0.0), 20, 10)

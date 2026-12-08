@@ -45,11 +45,18 @@ def texto_motivo(m: Motivo) -> str:
         case C.RIO_7D_ATENCAO:
             return f"{mm(float(v['mm_7d']))} mm em 7 dias"
         case C.RADAR_FORTE_NO_LOCAL:
-            return f"chuva forte sobre o local agora (~{mm(dbz_para_mm_h(float(v['dbz'])))} mm/h pelo radar)"
+            return f"chuva forte {_onde(v)} (~{mm(dbz_para_mm_h(float(v['dbz'])))} mm/h pelo radar)"
+        case C.RADAR_FORTE_SEM_CHUVA_NO_CHAO:
+            return (
+                f"o radar vê uma nuvem de chuva forte {_onde(v)}, mas o pluviômetro mais perto marcou só "
+                f"{mm(float(v['mm']))} mm na última hora: pode desabar ou passar sem chover"
+            )
         case C.RADAR_NUCLEO_PROXIMO:
             return f"núcleo de chuva forte a {mm(float(v['km']))} km"
         case C.RADAR_MODERADO_PROXIMO:
-            return f"chuva moderada a até {mm(float(v['raio_km']))} km"
+            return f"chuva moderada a até {mm(float(v['raio_km'])).removesuffix(',0')} km"
+        case C.RADAR_MODERADO_CHEGANDO:
+            return "chuva moderada " + _chegando(v)
         case C.RIO_TRANSBORDAMENTO:
             return f"Paraibuna em {metros(float(v['nivel_m']))} m, acima da cota de transbordamento ({metros(float(v['cota_m']))} m)"
         case C.RIO_ALERTA:
@@ -88,7 +95,31 @@ def texto_motivo(m: Motivo) -> str:
 
 _DESLIZAMENTO = {C.DESLIZAMENTO_PERIGO, C.DESLIZAMENTO_ALERTA, C.DESLIZAMENTO_ATENCAO}
 _RIO = {C.RIO_7D_PERIGO, C.RIO_7D_ALERTA, C.RIO_7D_ATENCAO, C.RIO_TRANSBORDAMENTO, C.RIO_ALERTA, C.RIO_ATENCAO}
-_RADAR_PERTO = {C.RADAR_NUCLEO_PROXIMO, C.RADAR_MODERADO_PROXIMO}
+_RADAR_PERTO = {C.RADAR_NUCLEO_PROXIMO, C.RADAR_MODERADO_PROXIMO, C.RADAR_MODERADO_CHEGANDO, C.RADAR_FORTE_SEM_CHUVA_NO_CHAO}
+# só chuva medida no chão ou rio dizem "já chegou no nível que costuma alagar"
+_ALAGAMENTO_MEDIDO = {
+    C.CHUVA_1H_PERIGO,
+    C.CHUVA_3H_PERIGO,
+    C.CHUVA_1H_SOLO_ENCHARCADO,
+    C.RIO_7D_PERIGO,
+    C.RIO_TRANSBORDAMENTO,
+    C.RIO_ALERTA,
+}
+
+
+def _onde(v: dict[str, float | str]) -> str:
+    km = float(v.get("km", 0) or 0)
+    return "sobre o local" if km <= 1.5 else f"a {mm(km).removesuffix(',0')} km"
+
+
+def _chegando(v: dict[str, float | str]) -> str:
+    """'chegando do noroeste em ~15 min, ganhando força' (estimativa pelo radar)."""
+    de = f" do {v['vindo_de']}" if v.get("vindo_de") else ""
+    forca = ", ganhando força" if v.get("crescendo") else ""
+    minutos = f" em ~{int(float(v['min']))} min" if "min" in v else ""
+    return f"chegando{de}{minutos}{forca}"
+
+
 EMERGENCIA = "Emergência: Bombeiros 193 · Defesa Civil 199."
 
 
@@ -118,6 +149,8 @@ def _minutos(k: int) -> str:
 def _frase_chuva(av: Avaliacao) -> str | None:
     """'Chuva moderada agora, deve passar em ~40 min' e afins (sem ponto final)."""
     p = av.condicoes.previsao
+    if _chao_seco(av):
+        return "Nuvem de chuva forte por perto, mas ainda sem chuva forte no chão"
     if p is not None and p.chovendo:
         frase = f"Chuva {intensidade(p.mm_h_agora)} agora"
         if p.min_ate_parar is not None:
@@ -125,6 +158,9 @@ def _frase_chuva(av: Avaliacao) -> str | None:
         if p.movimento_conhecido:
             return f"{frase}, sem sinal de parar na próxima hora"
         return frase
+    chegando = next((m for m in av.motivos if m.codigo is C.RADAR_MODERADO_CHEGANDO), None)
+    if chegando is not None:
+        return "Chuva moderada " + _chegando(chegando.valores)
     if p is not None and p.min_ate_chegar is not None:
         return f"Chuva chegando, em {_minutos(p.min_ate_chegar)}"
     if _codigos(av) & _RADAR_PERTO:
@@ -139,7 +175,7 @@ def _titulo_simples(av: Avaliacao) -> str:
     principal = _motivo_principal(av)
     codigos = _codigos(av)
     p = av.condicoes.previsao
-    chovendo = p is not None and p.chovendo
+    chovendo = p is not None and p.chovendo and not _chao_seco(av)
     if principal is None:
         return "chovendo, sem risco de alagar" if chovendo else "tudo tranquilo"
     if principal.codigo in _DESLIZAMENTO:
@@ -202,7 +238,9 @@ def _barra(fracao: float, tamanho: int = 8) -> str:
 def _linhas_detalhadas(av: Avaliacao) -> list[str]:
     linhas: list[str] = []
     c, p = av.condicoes.chuva, av.condicoes.previsao
-    if p is not None and p.chovendo:
+    if p is not None and p.chovendo and _chao_seco(av):
+        linhas.append(f"🌧️ Agora: o radar vê ~{mm(p.mm_h_agora)} mm/h no alto, mas o pluviômetro ainda não confirma")
+    elif p is not None and p.chovendo:
         linhas.append(f"🌧️ Agora: chuva {intensidade(p.mm_h_agora)} (~{mm(p.mm_h_agora)} mm/h pelo radar)")
     elif p is not None and p.min_ate_chegar is not None:
         linhas.append(f"🌧️ Agora: sem chuva aqui; deve chegar em {_minutos(p.min_ate_chegar)} (estimativa pelo radar)")
@@ -224,7 +262,7 @@ def _linhas_detalhadas(av: Avaliacao) -> list[str]:
         linhas.append(f"🌊 Pra alagar aqui: {mm(lim_1h)} mm numa hora, ou mais {mm(float(v['falta_3h']))} mm nas próximas 3 h")
         fracao = max(c.mm_1h / lim_1h if lim_1h else 0, c.mm_3h / lim_3h if lim_3h else 0)
         linhas.append(f"   Rumo ao alagamento: {_barra(fracao)} {min(100, round(fracao * 100))}%")
-    elif _perigo_de_alagar(av) and c is not None:
+    elif _alagamento_medido(av) and c is not None:
         linhas.append("🌊 A chuva já chegou no nível que costuma alagar")
     if c is not None:
         partes = [f"3h {mm(c.mm_3h)} mm"]
@@ -240,6 +278,14 @@ def _linhas_detalhadas(av: Avaliacao) -> list[str]:
 
 def _perigo_de_alagar(av: Avaliacao) -> bool:
     return any(m.nivel >= N.PERIGO and m.codigo not in _DESLIZAMENTO for m in av.motivos)
+
+
+def _chao_seco(av: Avaliacao) -> bool:
+    return C.RADAR_FORTE_SEM_CHUVA_NO_CHAO in _codigos(av)
+
+
+def _alagamento_medido(av: Avaliacao) -> bool:
+    return any(m.nivel >= N.PERIGO and m.codigo in _ALAGAMENTO_MEDIDO for m in av.motivos)
 
 
 def _rodape(av: Avaliacao, modo: ModoAviso) -> list[str]:

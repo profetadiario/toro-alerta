@@ -59,7 +59,7 @@ class RadarFixo:
     def amostrar(self, centro, raio_km, dbz_forte):  # type: ignore[no-untyped-def]
         return AmostraRadar(self.dbz, self.km if raio_km > 5 else None)
 
-    def previsao(self, centro):  # type: ignore[no-untyped-def]
+    def previsao(self, centro, dbz_moderada=35, alcance_km=10):  # type: ignore[no-untyped-def]
         return None
 
 
@@ -154,6 +154,8 @@ def test_todo_motivo_tem_texto_proprio(codigo):
         "dbz": 50,
         "km": 7,
         "raio_km": 25,
+        "min": 15,
+        "vindo_de": "noroeste",
         "nivel_m": 2.5,
         "cota_m": 2.2,
         "limite_1h": 15,
