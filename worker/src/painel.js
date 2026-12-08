@@ -42,10 +42,15 @@ async function hmac(chave, texto) {
 
 const hex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
 
-/** Assina como o Telegram (usado nos testes e na validação). */
-export async function assinaturaInitData(token, campos) {
+/**
+ * Assina como o Telegram (usado nos testes e na validação). Pela documentação,
+ * com o token do bot a string de checagem leva TODOS os campos menos `hash`,
+ * inclusive `signature` (que só sai na validação de terceiros, por Ed25519).
+ * `semSignature` existe para clientes antigos que não mandam ou não assinam o campo.
+ */
+export async function assinaturaInitData(token, campos, semSignature = false) {
   const linhas = [...campos.entries()]
-    .filter(([k]) => k !== "hash" && k !== "signature")
+    .filter(([k]) => k !== "hash" && !(semSignature && k === "signature"))
     .map(([k, v]) => `${k}=${v}`)
     .sort();
   const segredo = await hmac("WebAppData", token);
@@ -57,16 +62,27 @@ export async function assinaturaInitData(token, campos) {
  * Devolve o usuário ({id, first_name...}) ou null.
  */
 export async function validarInitData(initData, token, agoraMs = Date.now()) {
-  if (typeof initData !== "string" || !initData || initData.length > 4096) return null;
+  if (typeof initData !== "string" || !initData || initData.length > 16384) return null;
   const campos = new URLSearchParams(initData);
   const hash = campos.get("hash");
   if (!hash || !/^[0-9a-f]{64}$/.test(hash)) return null;
-  const esperado = await assinaturaInitData(token, campos);
-  let diferenca = 0;
-  for (let i = 0; i < 64; i++) diferenca |= hash.charCodeAt(i) ^ esperado.charCodeAt(i);
-  if (diferenca !== 0) return null;
+  const confere = (esperado) => {
+    let diferenca = 0;
+    for (let i = 0; i < 64; i++) diferenca |= hash.charCodeAt(i) ^ esperado.charCodeAt(i);
+    return diferenca === 0;
+  };
+  const ok =
+    confere(await assinaturaInitData(token, campos)) ||
+    (campos.has("signature") && confere(await assinaturaInitData(token, campos, true)));
+  if (!ok) {
+    console.warn("initData com assinatura que não confere; campos:", [...campos.keys()].sort().join(","));
+    return null;
+  }
   const quando = Number(campos.get("auth_date"));
-  if (!Number.isFinite(quando) || agoraMs / 1000 - quando > VALIDADE_INITDATA_S) return null;
+  if (!Number.isFinite(quando) || agoraMs / 1000 - quando > VALIDADE_INITDATA_S) {
+    console.warn("initData velho demais");
+    return null;
+  }
   try {
     const usuario = JSON.parse(campos.get("user") || "null");
     return usuario && Number.isSafeInteger(usuario.id) ? usuario : null;
