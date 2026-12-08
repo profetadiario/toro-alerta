@@ -87,6 +87,11 @@ const HTML = `<!doctype html>
   .legenda { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--tg-theme-hint-color, #777); margin-top: 6px; }
   .legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
   .leaflet-popup-content { font-size: 13px; margin: 10px 12px; }
+  .bolha { background: var(--tg-theme-secondary-bg-color, #f2f2f5); border-radius: 14px 14px 14px 4px; padding: 10px 12px;
+    white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+  .bolha code { font-family: ui-monospace, monospace; font-size: 13px; }
+  .idade { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+  .idade b { font-size: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .prev { display: flex; gap: 4px; align-items: flex-end; height: 90px; margin-top: 4px; }
   .prev div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%;
     font-size: 10px; color: var(--tg-theme-hint-color, #777); }
@@ -140,6 +145,21 @@ const APP = `(function () {
     if (h < 48) return "há " + h + " h" + (min % 60 ? " " + (min % 60) + " min" : "");
     return "há " + Math.round(h / 24) + " dias";
   }
+  var ENTIDADES = { "&lt;": "<", "&gt;": ">", "&amp;": "&", "&quot;": '"', "&#x27;": "'", "&#39;": "'" };
+  function desescapar(t) { return t.replace(/&(lt|gt|amp|quot|#x27|#39);/g, function (m) { return ENTIDADES[m]; }); }
+  /** Monta o HTML simples do Telegram (<b>, <i>, <code>) criando elementos (nunca interpretando HTML). */
+  function htmlTelegram(texto, destino) {
+    var pilha = [destino];
+    String(texto).split(/(<\\/?(?:b|i|code)>)/).forEach(function (parte) {
+      var m = /^<(\\/?)(b|i|code)>$/.exec(parte);
+      if (m && !m[1]) { var e = document.createElement(m[2]); pilha[pilha.length - 1].appendChild(e); pilha.push(e); }
+      else if (m) { if (pilha.length > 1) pilha.pop(); }
+      else if (parte) pilha[pilha.length - 1].appendChild(document.createTextNode(desescapar(parte)));
+    });
+    return destino;
+  }
+  var relogios = [];
+  setInterval(function () { relogios.forEach(function (r) { r.el.textContent = ha(r.iso, new Date().toISOString()); }); }, 30000);
   function selo(n) { return el("span", "selo n" + n, NOMES[n] || "?"); }
   function cartao(rot, val, sub, nivel) {
     var c = el("div", "cartao" + (nivel !== undefined ? " n" + nivel : ""));
@@ -321,6 +341,8 @@ const APP = `(function () {
     return li;
   }
 
+  function hist_n(d) { return (d.historico || []).length; }
+
   function desenhar(d) {
     var raiz = $("conteudo");
     raiz.textContent = "";
@@ -328,6 +350,26 @@ const APP = `(function () {
     if (!p) { raiz.appendChild(el("div", "erro", "Ainda não chegou nenhuma rodada do bot. Volte depois do próximo ciclo.")); return; }
     $("quando").textContent = (d.publico ? "Dados de " : "Última rodada do bot ") + ha(p.gerado_em, d.agora) + " (" + hora(p.gerado_em) + ")";
     var c = p.cidade || {};
+
+    if (!d.publico) {
+      secao(raiz, "Último aviso enviado");
+      var ultimo = (d.historico || [])[0];
+      if (!ultimo) raiz.appendChild(el("div", "dica", "Nenhum aviso desde que o painel foi ligado."));
+      else {
+        var topo = el("div", "idade");
+        var idade = el("b", "", ha(ultimo.em, new Date().toISOString()));
+        relogios = [{ el: idade, iso: ultimo.em }];
+        topo.appendChild(idade);
+        var info = el("span", "dica", hora(ultimo.em) + " · " + ultimo.apelido + " · " + (TIPOS[ultimo.tipo] || ultimo.tipo) + (ultimo.modo ? " · modo " + ultimo.modo : ""));
+        topo.appendChild(info);
+        raiz.appendChild(topo);
+        var bolha = el("div", "bolha n" + ultimo.nivel);
+        if (ultimo.texto) htmlTelegram(ultimo.texto, bolha);
+        else bolha.textContent = "(texto não guardado: aviso anterior a esta versão do painel)";
+        raiz.appendChild(bolha);
+        if (hist_n(d) > 1) raiz.appendChild(el("div", "dica", "Os outros avisos estão mais abaixo."));
+      }
+    }
 
     secao(raiz, "Sala de situação");
     var g = el("div", "grade");
