@@ -77,9 +77,26 @@ def test_chuva_da_semana_so_pesa_perto_do_rio(lim, mm_7d, esperado, codigo):
     assert codigo not in codigos(longe)
 
 
-def test_radar_forte_no_local_e_perigo(lim):
-    av = avaliar(local(), condicoes(radar_local=AmostraRadar(48, 0.5)), lim)
+def test_radar_forte_so_vira_perigo_com_pluviometro_confirmando(lim):
+    av = avaliar(local(), condicoes(acumulados(mm_1h=16), radar_local=AmostraRadar(48, 0.5)), lim)
     assert av.nivel is N.PERIGO and C.RADAR_FORTE_NO_LOCAL in codigos(av)
+
+
+def test_radar_forte_sem_pluviometro_e_alerta(lim):
+    av = avaliar(local(), condicoes(None, radar_local=AmostraRadar(48, 0.5)), lim)
+    assert av.nivel is N.ALERTA and C.RADAR_FORTE_NO_LOCAL in codigos(av)
+
+
+def test_radar_forte_com_chao_seco_e_so_atencao(lim):
+    # 08/12/2026: célula nascendo sobre JF com 45 dBZ e pluviômetros a ~1 mm/h deu PERIGO para todos
+    av = avaliar(local(), condicoes(acumulados(mm_1h=1.6, mm_72h=40), radar_local=AmostraRadar(45, 3.2)), lim)
+    assert av.nivel is N.ATENCAO
+    assert C.RADAR_FORTE_SEM_CHUVA_NO_CHAO in codigos(av)
+
+
+def test_radar_forte_com_chuva_comecando_e_alerta(lim):
+    av = avaliar(local(), condicoes(acumulados(mm_1h=4), radar_local=AmostraRadar(48, 0.5)), lim)
+    assert av.nivel is N.ALERTA
 
 
 def test_nucleo_forte_se_aproximando_e_alerta(lim):

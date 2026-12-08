@@ -11,6 +11,7 @@
   "radar_dbz_forte": 45,
   "radar_dbz_moderada": 35,
   "radar_raio_local_km": 5,
+  "radar_chuva_confirma_mm": 2,
   "radar_raio_aproximacao_km": 10,
   "pluviometro_raio_km": 4,
   "pontos_alagamento_raio_km": 1.0,

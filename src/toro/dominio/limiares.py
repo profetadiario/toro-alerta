@@ -27,6 +27,9 @@ class Limiares:
     radar_dbz_forte: int = 45
     radar_dbz_moderada: int = 35
     radar_raio_local_km: float = 5
+    # radar forte perto, mas o pluviômetro mais próximo com menos que isto na última
+    # hora: ainda não chove forte no chão (só ATENÇÃO)
+    radar_chuva_confirma_mm: float = 2
     radar_raio_aproximacao_km: float = 10
     pluviometro_raio_km: float = 4
     pontos_alagamento_raio_km: float = 1.0
