@@ -20,6 +20,9 @@ from .coleta import Panorama
 log = logging.getLogger(__name__)
 
 CHUVA_FORTE_1H_MM = 5.0  # bem abaixo do alerta (15 mm/h): vigia de perto antes de apertar
+# O vigia olha bem além do raio dos avisos: chuva a 25 km da cidade já pede rodadas
+# mais frequentes, senão ela chega durante um intervalo de 3 h.
+RADAR_ALEM_DA_CIDADE_KM = 25.0
 
 
 def sinal_da_cidade(p: Panorama, centro: Coordenada, raio_cidade_km: float, lim: Limiares) -> str:
@@ -29,7 +32,7 @@ def sinal_da_cidade(p: Panorama, centro: Coordenada, raio_cidade_km: float, lim:
     dbz = None
     if p.radar is not None:
         try:
-            dbz = p.radar.amostrar(centro, raio_cidade_km + lim.radar_raio_aproximacao_km, lim.radar_dbz_forte).dbz_max
+            dbz = p.radar.amostrar(centro, raio_cidade_km + RADAR_ALEM_DA_CIDADE_KM, lim.radar_dbz_forte).dbz_max
         except Exception as e:
             log.warning("radar da cidade indisponível para o vigia: %s", e)
 

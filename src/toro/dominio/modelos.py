@@ -121,6 +121,10 @@ class PrevisaoRadar:
     min_ate_parar: int | None = None
     min_ate_chegar: int | None = None
     movimento_conhecido: bool = False  # False: não deu para estimar para onde a chuva vai
+    # chuva moderada ou mais forte que hoje está a poucos km e vem na direção do ponto
+    min_ate_moderada: int | None = None
+    vindo_de: str | None = None  # "noroeste", "sul"... de onde a chuva vem
+    crescendo: bool = False  # a célula que vem ficou mais forte entre os dois últimos quadros
 
 
 @dataclass(frozen=True, slots=True)
@@ -245,8 +249,10 @@ class CodigoMotivo(StrEnum):
     RIO_7D_ALERTA = "rio_7d_alerta"
     RIO_7D_ATENCAO = "rio_7d_atencao"
     RADAR_FORTE_NO_LOCAL = "radar_forte_no_local"
+    RADAR_FORTE_SEM_CHUVA_NO_CHAO = "radar_forte_sem_chuva_no_chao"
     RADAR_NUCLEO_PROXIMO = "radar_nucleo_proximo"
     RADAR_MODERADO_PROXIMO = "radar_moderado_proximo"
+    RADAR_MODERADO_CHEGANDO = "radar_moderado_chegando"
     RIO_TRANSBORDAMENTO = "rio_transbordamento"
     RIO_ALERTA = "rio_alerta"
     RIO_ATENCAO = "rio_atencao"

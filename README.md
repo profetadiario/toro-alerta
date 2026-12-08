@@ -68,7 +68,7 @@ perguntado**: não manda aviso sozinho antes do horário do trajeto.
 | Chuva em 1 h (pluviômetro) | | ≥ 15 mm | ≥ 25 mm (ou ≥ 15 mm com solo encharcado) |
 | Chuva em 3 h | | | ≥ 35 mm |
 | Solo (72 h) | ≥ 70 mm | | |
-| Radar | moderada a ≤ 25 km | núcleo forte (≥ 45 dBZ) a ≤ 25 km | forte sobre o local |
+| Radar | moderada (≥ 35 dBZ) a ≤ 5 km, ou a ≤ 10 km vindo na direção do local; forte a ≤ 5 km com pluviômetro < 2 mm/h | núcleo forte (≥ 45 dBZ) a ≤ 10 km; forte a ≤ 5 km com chuva começando no pluviômetro (ou sem pluviômetro) | forte a ≤ 5 km **e** pluviômetro ≥ 15 mm/h |
 | Deslizamento, só para locais em área de risco R3/R4 da Defesa Civil | 3 dias ≥ 50 mm | 3 dias ≥ 80 mm ou 24 h ≥ 60 mm | 3 dias ≥ 120 mm ou 24 h ≥ 90 mm |
 | Rio, só para locais a ≤ 500 m dele | 7 dias ≥ 100 mm | 7 dias ≥ 150 mm · nível ≥ cota de atenção | 7 dias ≥ 190 mm · nível ≥ cota de alerta |
 
@@ -76,7 +76,20 @@ Os limiares de deslizamento são valores iniciais, no padrão de chuva acumulada
 planos de contingência, e ainda precisam ser calibrados com as ocorrências de JF.
 As áreas de risco vêm do mapa da Defesa Civil (`config/areas_risco/`). Os demais
 limiares vêm de 9 temporais com alagamento (2022–2026) e de 19 anos da estação
-A518 do INMET. Estão em `config/limiares.json` e podem ser ajustados. O teste de
+A518 do INMET. Estão em `config/limiares.json` e podem ser ajustados.
+
+O radar (RainViewer, ~1,1 km por pixel em JF) chega com 10 a 20 min de atraso; antes
+de medir as distâncias, o bot "adianta" a chuva até agora pelo movimento dos
+últimos 20 min. O aviso de chuva chegando diz de onde ela vem, em quantos minutos
+e se a célula está ganhando força. Para chuva de verão (convectiva) a estimativa
+é boa para uns 15 a 30 min: células novas que nascem no caminho escapam.
+
+Para medir o acerto com dados reais: `toro radar-reavaliar` (ou o workflow
+`radar-reavaliar`, que roda sozinho em PRs que mexem no radar) pega as últimas
+~2 h de radar, finge que é cada um daqueles momentos, decide quem seria avisado
+numa grade de pontos sobre JF e confere se a chuva moderada chegou em até 30 min.
+O placar compara a regra atual com a antiga (moderada a 25 km). `--gravar PASTA`
+guarda os quadros; `--de PASTA` repete a mesma chuva sem rede. O teste de
 backtest garante que os 9 eventos reais dariam "perigo".
 
 ## Instalação (uns 5 minutos)
