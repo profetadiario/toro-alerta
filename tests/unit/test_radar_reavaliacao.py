@@ -71,6 +71,7 @@ def test_celula_chegando_e_avisada_antes_e_confere():
     assert res.regra_nova.alarmes_falsos == 0  # o núcleo que já passou e vai embora não conta
     assert res.erro_medio_tempo_min is not None and res.erro_medio_tempo_min <= 10
     assert res.motivos_perdidos == {"longe": 2}
+    assert res.chegada_por_alcance[20.0].perdidos == 0  # com 20 km de alcance, nada escapa
     texto = relatorio(res)
     assert "| Nova" in texto and "Erro médio" in texto and "2: vinha de mais de 10 km" in texto
 
