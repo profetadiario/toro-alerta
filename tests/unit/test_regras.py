@@ -171,11 +171,41 @@ def test_sem_margem_quando_ja_e_perigo_ou_seco(lim):
 
 
 def test_pontos_proximos_so_aparecem_a_partir_de_alerta(lim):
-    p = (PontoAlagamento("m", "Mergulhão", "Centro", BEIRA_RIO, ("2026-02-03",)),)
+    p = (PontoAlagamento("m", "Mergulhão", "Centro", BEIRA_RIO, ("2026-02-03",), limite_1h_mm=20),)
     alerta = avaliar(local(), condicoes(acumulados(mm_1h=16), pontos=p), lim)
     atencao = avaliar(local(), condicoes(acumulados(mm_72h=70), pontos=p), lim)
     assert C.PONTOS_PROXIMOS in codigos(alerta)
     assert C.PONTOS_PROXIMOS not in codigos(atencao)
+
+
+def _pontos(av):
+    return next((m for m in av.motivos if m.codigo is C.PONTOS_PROXIMOS), None)
+
+
+def test_ponto_so_e_citado_quando_a_chuva_se_aproxima_do_limite_dele(lim):
+    baixo = PontoAlagamento("a", "Baixo", "Centro", BEIRA_RIO, (), limite_1h_mm=23)
+    alto = PontoAlagamento("b", "Alto", "Centro", BEIRA_RIO, (), limite_1h_mm=45)
+    pontos = (alto, baixo)
+    # 15 mm/h: ALERTA, mas longe dos dois limites (70% de 23 = 16,1)
+    assert _pontos(avaliar(local(), condicoes(acumulados(mm_1h=15), pontos=pontos), lim)) is None
+    m = _pontos(avaliar(local(), condicoes(acumulados(mm_1h=17), pontos=pontos), lim))
+    assert m is not None and m.valores["nomes"] == "Baixo" and m.valores["limite_1h"] == 23
+    m = _pontos(avaliar(local(), condicoes(acumulados(mm_1h=40), pontos=pontos), lim))
+    assert m is not None and m.valores["nomes"] == "Baixo, Alto" and m.valores["limite_1h"] == 23
+
+
+def test_ponto_sem_dado_de_chuva_so_em_perigo(lim):
+    p = (PontoAlagamento("a", "Sem dado", "Centro", BEIRA_RIO, ()),)
+    assert _pontos(avaliar(local(), condicoes(acumulados(mm_1h=16), pontos=p), lim)) is None
+    assert _pontos(avaliar(local(), condicoes(acumulados(mm_1h=30), pontos=p), lim)) is not None
+
+
+def test_com_rio_cheio_cita_so_os_pontos_que_alagam_pelo_rio(lim):
+    rio = PontoAlagamento("r", "Pelo rio", "Centro", BEIRA_RIO, (), limite_1h_mm=31, pelo_rio=True)
+    chuva = PontoAlagamento("c", "Pela chuva", "Centro", BEIRA_RIO, (), limite_1h_mm=31)
+    av = avaliar(local(perto_do_rio=True), condicoes(acumulados(mm_1h=0, mm_7d=200), pontos=(chuva, rio)), lim)
+    m = _pontos(av)
+    assert m is not None and m.valores["nomes"] == "Pelo rio" and "pelo_rio" in m.valores and "limite_1h" not in m.valores
 
 
 def test_motivos_ordenados_do_mais_grave(lim):

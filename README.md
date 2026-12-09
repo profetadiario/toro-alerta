@@ -52,7 +52,7 @@ Sem parâmetro, o bot explica o que falta e oferece botões.
 🌤️ Ida, amanhã 07:30: sem chuva prevista (chance 10%)
 ⛈️ Volta, hoje 18:00: chuva forte — até 12 mm/h por volta das 18h, perto da chegada (chance 85%)
 
-⚠️ Já alagou no caminho: R. Sen. Feliciano Pena × Av. Brasil
+⚠️ Costuma alagar no caminho em chuva forte: R. Sen. Feliciano Pena × Av. Brasil
 ```
 
 A previsão é a do Open-Meteo, por hora, consultada em todos os pontos da rota

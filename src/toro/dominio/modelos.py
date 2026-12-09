@@ -134,6 +134,10 @@ class PontoAlagamento:
     bairro: str
     posicao: Coordenada
     datas: tuple[str, ...]
+    # menor chuva em 1 h (mm) entre os temporais em que o ponto alagou; None = sem dado
+    limite_1h_mm: float | None = None
+    # alaga quando o Paraibuna enche (represamento ou transbordamento)
+    pelo_rio: bool = False
 
 
 @dataclass(frozen=True, slots=True)

@@ -47,6 +47,7 @@ class PontoDTO(BaseModel):
     lat: float = Field(ge=-90, le=90)
     lon: float = Field(ge=-180, le=180)
     datas: list[str]
+    causa: str = ""
 
 
 class PropriedadesAreaDTO(BaseModel):
@@ -104,13 +105,28 @@ def carregar_areas_risco(pasta: Path) -> tuple[AreaRisco, ...]:
     return tuple(areas)
 
 
+def limite_do_ponto(datas: list[str], picos: dict[str, float]) -> float | None:
+    """Menor pico de 1 h entre os temporais em que o ponto alagou (arredondado para baixo)."""
+    conhecidos = [picos[d] for d in datas if d in picos]
+    return float(int(min(conhecidos))) if conhecidos else None
+
+
 class Configuracao:
     def __init__(self, pasta: Path) -> None:
         self.pasta = pasta
         self.cidade = CidadeConfig.model_validate(self._json("cidade.json"))
         self.limiares = Limiares.de_dict(self._json("limiares.json"))
+        picos: dict[str, float] = {k: float(v) for k, v in self._json("temporais.json")["pico_1h_mm"].items()}
         self.pontos = tuple(
-            PontoAlagamento(d.id, d.nome, d.bairro, Coordenada(d.lat, d.lon), tuple(d.datas))
+            PontoAlagamento(
+                d.id,
+                d.nome,
+                d.bairro,
+                Coordenada(d.lat, d.lon),
+                tuple(d.datas),
+                limite_1h_mm=limite_do_ponto(d.datas, picos),
+                pelo_rio="paraibuna" in d.causa.lower(),
+            )
             for d in (PontoDTO.model_validate(x) for x in self._json("pontos_alagamento.json"))
         )
         rio = self._json("rio_paraibuna.json")
