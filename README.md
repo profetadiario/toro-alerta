@@ -52,7 +52,7 @@ Sem parâmetro, o bot explica o que falta e oferece botões.
 🌤️ Ida, amanhã 07:30: sem chuva prevista (chance 10%)
 ⛈️ Volta, hoje 18:00: chuva forte — até 12 mm/h por volta das 18h, perto da chegada (chance 85%)
 
-⚠️ Já alagou no caminho: R. Sen. Feliciano Pena × Av. Brasil
+⚠️ Costuma alagar no caminho em chuva forte: R. Sen. Feliciano Pena × Av. Brasil
 ```
 
 A previsão é a do Open-Meteo, por hora, consultada em todos os pontos da rota
@@ -68,7 +68,7 @@ perguntado**: não manda aviso sozinho antes do horário do trajeto.
 | Chuva em 1 h (pluviômetro) | | ≥ 15 mm | ≥ 25 mm (ou ≥ 15 mm com solo encharcado) |
 | Chuva em 3 h | | | ≥ 35 mm |
 | Solo (72 h) | ≥ 70 mm | | |
-| Radar | moderada (≥ 35 dBZ) a ≤ 5 km, ou a ≤ 10 km vindo na direção do local; forte a ≤ 5 km com pluviômetro < 2 mm/h | núcleo forte (≥ 45 dBZ) a ≤ 10 km; forte a ≤ 5 km com chuva começando no pluviômetro (ou sem pluviômetro) | forte a ≤ 5 km **e** pluviômetro ≥ 15 mm/h |
+| Radar | moderada (≥ 35 dBZ) a ≤ 5 km, ou a ≤ 10 km vindo na direção do local; forte a ≤ 5 km com pluviômetro < 2 mm/h | núcleo forte (≥ 45 dBZ) a ≤ 10 km; forte a ≤ 5 km com chuva começando no pluviômetro (ou sem pluviômetro) | forte a ≤ 5 km **e** pluviômetro ≥ 25 mm/h (15 com solo encharcado) |
 | Deslizamento, só para locais em área de risco R3/R4 da Defesa Civil | 3 dias ≥ 50 mm | 3 dias ≥ 80 mm ou 24 h ≥ 60 mm | 3 dias ≥ 120 mm ou 24 h ≥ 90 mm |
 | Rio, só para locais a ≤ 500 m dele | 7 dias ≥ 100 mm | 7 dias ≥ 150 mm · nível ≥ cota de atenção | 7 dias ≥ 190 mm · nível ≥ cota de alerta |
 

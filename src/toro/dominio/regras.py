@@ -59,7 +59,11 @@ def _regras_radar(cond: CondicoesLocais, lim: Limiares) -> list[Motivo]:
         # sozinho nunca dá PERIGO: o pluviômetro perto confirma ou segura o nível.
         c = cond.chuva
         v: dict[str, float | str] = {"dbz": local.dbz_max, "km": local.km_ate_nucleo_forte or 0.0}
-        if c is not None and c.mm_1h >= lim.chuva_1h_alerta_mm:
+        # PERIGO só quando o pluviômetro já mostra chuva de alagar (como na regra da chuva);
+        # entre o alerta e isso, radar forte fica em ALERTA
+        encharcado = c is not None and c.mm_72h >= lim.solo_encharcado_72h_mm
+        perigo_1h = lim.chuva_1h_perigo_solo_encharcado_mm if encharcado else lim.chuva_1h_perigo_mm
+        if c is not None and c.mm_1h >= perigo_1h:
             return [Motivo(C.RADAR_FORTE_NO_LOCAL, N.PERIGO, v)]
         if c is not None and c.mm_1h < lim.radar_chuva_confirma_mm:
             return [Motivo(C.RADAR_FORTE_SEM_CHUVA_NO_CHAO, N.ATENCAO, {**v, "mm": c.mm_1h})]
@@ -134,6 +138,41 @@ def _margem(cond: CondicoesLocais, lim: Limiares, nivel: N) -> list[Motivo]:
     return [Motivo(C.MARGEM_PARA_ALAGAR, N.NORMAL, valores)]
 
 
+_RIO_CHEIO = {C.RIO_7D_PERIGO, C.RIO_7D_ALERTA, C.RIO_TRANSBORDAMENTO, C.RIO_ALERTA}
+
+
+def _pontos_que_costumam_alagar(cond: CondicoesLocais, lim: Limiares, motivos: list[Motivo], nivel: N) -> list[Motivo]:
+    """Pontos perto que já alagaram, só quando a situação de agora se parece com a deles.
+
+    Com o rio cheio, entram os que alagam pelo Paraibuna. Pela chuva, entram os
+    que têm limite conhecido e a última hora já chegou perto dele (fração
+    configurável); os sem dado de chuva só entram em PERIGO.
+    """
+    rio_cheio = any(m.codigo in _RIO_CHEIO for m in motivos)
+    mm_1h = cond.chuva.mm_1h if cond.chuva is not None else 0.0
+    pelo_rio = [p for p in cond.pontos_proximos if rio_cheio and p.pelo_rio]
+    pela_chuva = [
+        p
+        for p in cond.pontos_proximos
+        if p not in pelo_rio
+        and (
+            (p.limite_1h_mm is not None and mm_1h >= lim.pontos_alagamento_fracao * p.limite_1h_mm)
+            or (p.limite_1h_mm is None and nivel >= N.PERIGO)
+        )
+    ]
+    pela_chuva.sort(key=lambda p: p.limite_1h_mm if p.limite_1h_mm is not None else float("inf"))
+    escolhidos = (pelo_rio + pela_chuva)[:3]
+    if not escolhidos:
+        return []
+    v: dict[str, float | str] = {"nomes": ", ".join(p.nome for p in escolhidos)}
+    if pelo_rio:
+        v["pelo_rio"] = "sim"
+    limites = [p.limite_1h_mm for p in escolhidos if p not in pelo_rio and p.limite_1h_mm is not None]
+    if limites:
+        v["limite_1h"] = min(limites)
+    return [Motivo(C.PONTOS_PROXIMOS, N.NORMAL, v)]
+
+
 def avaliar(local: Local, cond: CondicoesLocais, lim: Limiares) -> Avaliacao:
     motivos = _regras_chuva(local, cond, lim) + _regras_radar(cond, lim) + _regras_nivel_rio(local, cond) + _regras_deslizamento(cond, lim)
     nivel = max((m.nivel for m in motivos), default=N.NORMAL)
@@ -142,8 +181,7 @@ def avaliar(local: Local, cond: CondicoesLocais, lim: Limiares) -> Avaliacao:
     if nivel >= N.ALERTA and inundacao:
         pior = max(inundacao, key=lambda a: a.grau)
         motivos.append(Motivo(C.AREA_INUNDACAO, N.NORMAL, {"grau": f"R{int(pior.grau)}"}))
-    if nivel >= N.ALERTA and cond.pontos_proximos:
-        nomes = ", ".join(p.nome for p in cond.pontos_proximos[:3])
-        motivos.append(Motivo(C.PONTOS_PROXIMOS, N.NORMAL, {"nomes": nomes}))
+    if nivel >= N.ALERTA:
+        motivos += _pontos_que_costumam_alagar(cond, lim, motivos, nivel)
     motivos.sort(key=lambda m: -m.nivel)
     return Avaliacao(local=local, nivel=N(nivel), motivos=tuple(motivos), condicoes=cond)
