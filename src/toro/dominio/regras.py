@@ -59,7 +59,11 @@ def _regras_radar(cond: CondicoesLocais, lim: Limiares) -> list[Motivo]:
         # sozinho nunca dá PERIGO: o pluviômetro perto confirma ou segura o nível.
         c = cond.chuva
         v: dict[str, float | str] = {"dbz": local.dbz_max, "km": local.km_ate_nucleo_forte or 0.0}
-        if c is not None and c.mm_1h >= lim.chuva_1h_alerta_mm:
+        # PERIGO só quando o pluviômetro já mostra chuva de alagar (como na regra da chuva);
+        # entre o alerta e isso, radar forte fica em ALERTA
+        encharcado = c is not None and c.mm_72h >= lim.solo_encharcado_72h_mm
+        perigo_1h = lim.chuva_1h_perigo_solo_encharcado_mm if encharcado else lim.chuva_1h_perigo_mm
+        if c is not None and c.mm_1h >= perigo_1h:
             return [Motivo(C.RADAR_FORTE_NO_LOCAL, N.PERIGO, v)]
         if c is not None and c.mm_1h < lim.radar_chuva_confirma_mm:
             return [Motivo(C.RADAR_FORTE_SEM_CHUVA_NO_CHAO, N.ATENCAO, {**v, "mm": c.mm_1h})]
