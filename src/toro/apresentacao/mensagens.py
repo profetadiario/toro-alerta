@@ -278,8 +278,9 @@ def _linhas_detalhadas(av: Avaliacao) -> list[str]:
         linhas.append(f"🌊 Pra alagar aqui: {mm(lim_1h)} mm numa hora, ou mais {mm(float(v['falta_3h']))} mm nas próximas 3 h")
         fracao = max(c.mm_1h / lim_1h if lim_1h else 0, c.mm_3h / lim_3h if lim_3h else 0)
         linhas.append(f"   Nível de risco: {_barra(fracao)} {min(100, round(fracao * 100))}% do limite")
-    elif _alagamento_medido(av) and c is not None:
-        linhas.append("🌊 A chuva já chegou no nível que costuma alagar")
+    elif _alagamento_medido(av):
+        pela_chuva = any(m.nivel >= N.PERIGO and m.codigo in _ALAGAMENTO_MEDIDO - _RIO for m in av.motivos)
+        linhas.append(f"🌊 {'A chuva' if pela_chuva else 'O rio'} já chegou no nível que costuma alagar")
     if c is not None:
         partes = [f"3h {mm(c.mm_3h)} mm"]
         if c.mm_12h is not None:

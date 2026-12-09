@@ -78,8 +78,11 @@ def test_chuva_da_semana_so_pesa_perto_do_rio(lim, mm_7d, esperado, codigo):
 
 
 def test_radar_forte_so_vira_perigo_com_pluviometro_confirmando(lim):
-    av = avaliar(local(), condicoes(acumulados(mm_1h=16), radar_local=AmostraRadar(48, 0.5)), lim)
+    av = avaliar(local(), condicoes(acumulados(mm_1h=26), radar_local=AmostraRadar(48, 0.5)), lim)
     assert av.nivel is N.PERIGO and C.RADAR_FORTE_NO_LOCAL in codigos(av)
+    # 16 mm/h com radar forte: chuva forte, mas ainda laranja
+    av = avaliar(local(), condicoes(acumulados(mm_1h=16), radar_local=AmostraRadar(48, 0.5)), lim)
+    assert av.nivel is N.ALERTA
 
 
 def test_radar_forte_sem_pluviometro_e_alerta(lim):
