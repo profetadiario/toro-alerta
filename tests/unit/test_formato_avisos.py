@@ -46,7 +46,7 @@ def test_detalhado_tem_agora_ultima_hora_fim_margem_e_historico(lim):
     assert "⏱️ Última hora: 3,9 mm" in t
     assert "⏳ Deve parar em ~40 min (estimativa pelo radar)" in t
     assert "🌊 Pra alagar aqui: 25 mm numa hora, ou mais 27 mm nas próximas 3 h" in t
-    assert "Rumo ao alagamento: ▓▓░░░░░░ 24%" in t
+    assert "Nível de risco: ▓▓░░░░░░ 24% do limite" in t
     assert "📊 Já choveu: 3h 8,3 mm · 12h 20 mm · 1 dia 31 mm · 3 dias 44 mm" in t
     assert "7 dias" not in t  # só para lugar perto do rio
     assert "⚠️ chuva moderada a até 5 km" in t
@@ -157,3 +157,13 @@ def test_modo_e_salvo_e_estado_antigo_entra_no_simples():
     assert volta.inscritos[insc.id].modo is DETALHADO
     antigo = {"versao": 1, "inscritos": [{"id": "telegram:1", "canal": "telegram", "destino": "1", "nome": "Ana"}]}
     assert desserializar(json.dumps(antigo).encode()).inscritos["telegram:1"].modo is SIMPLES
+
+
+def test_pontos_que_costumam_alagar_nao_soam_como_alagou_agora(lim):
+    from toro.dominio.modelos import PontoAlagamento
+
+    p = (PontoAlagamento("m", "Mergulhão", "Centro", local().posicao, (), limite_1h_mm=31),)
+    av = avaliar(local(), condicoes(acumulados(mm_1h=26), pontos=p), lim)
+    t = txt.aviso(av, TipoAviso.SUBIU, SIMPLES)
+    assert "Perto de Casa, quando chove mais de 31 mm em 1 hora, costuma alagar em: Mergulhão." in t
+    assert "já alagou" not in t.lower()

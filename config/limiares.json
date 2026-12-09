@@ -15,6 +15,7 @@
   "radar_raio_aproximacao_km": 10,
   "pluviometro_raio_km": 4,
   "pontos_alagamento_raio_km": 1.0,
+  "pontos_alagamento_fracao": 0.7,
   "rio_distancia_max_km": 0.5,
   "dados_velhos_min": 90,
   "repetir_alerta_apos_h": 3,

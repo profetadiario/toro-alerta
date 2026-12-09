@@ -83,7 +83,7 @@ def texto_motivo(m: Motivo) -> str:
         case C.AREA_INUNDACAO:
             return f"o local fica numa área de risco {v['grau']} de inundação mapeada pela Defesa Civil"
         case C.PONTOS_PROXIMOS:
-            return f"pontos que já alagaram perto: {escapar(str(v['nomes']))}"
+            return _frase_pontos(None, m)
     return m.codigo.value
 
 
@@ -195,6 +195,22 @@ def _titulo_simples(av: Avaliacao) -> str:
     return "fique de olho na chuva"
 
 
+def _frase_pontos(rotulo: str | None, m: Motivo) -> str:
+    """Pontos que costumam alagar, com a chuva que já bastou para isso (sem soar como "alagou agora")."""
+    v = m.valores
+    perto = f"Perto de {escapar(rotulo)}" if rotulo else "Perto daqui"
+    nomes = escapar(str(v["nomes"]))
+    if "limite_1h" in v and "pelo_rio" not in v:
+        quando = f"quando chove mais de {mm(float(v['limite_1h']))} mm em 1 hora"
+    elif "pelo_rio" in v and "limite_1h" not in v:
+        quando = "quando o Paraibuna enche"
+    elif "pelo_rio" in v:
+        quando = f"com o Paraibuna cheio ou chuva de mais de {mm(float(v['limite_1h']))} mm em 1 hora"
+    else:
+        quando = "em chuva muito forte"
+    return f"{perto}, {quando}, costuma alagar em: {nomes}"
+
+
 def _corpo_simples(av: Avaliacao) -> list[str]:
     codigos = _codigos(av)
     principal = _motivo_principal(av)
@@ -226,7 +242,7 @@ def _corpo_simples(av: Avaliacao) -> list[str]:
     if av.nivel >= N.ALERTA:
         pontos = next((m for m in av.motivos if m.codigo is C.PONTOS_PROXIMOS), None)
         if pontos is not None:
-            frases.append(f"Aqui perto já alagou: {escapar(str(pontos.valores['nomes']))}.")
+            frases.append(_frase_pontos(av.local.rotulo, pontos) + ".")
     return frases
 
 
@@ -261,7 +277,7 @@ def _linhas_detalhadas(av: Avaliacao) -> list[str]:
         lim_1h, lim_3h = float(v["limite_1h"]), float(v.get("limite_3h", 0) or 0)
         linhas.append(f"🌊 Pra alagar aqui: {mm(lim_1h)} mm numa hora, ou mais {mm(float(v['falta_3h']))} mm nas próximas 3 h")
         fracao = max(c.mm_1h / lim_1h if lim_1h else 0, c.mm_3h / lim_3h if lim_3h else 0)
-        linhas.append(f"   Rumo ao alagamento: {_barra(fracao)} {min(100, round(fracao * 100))}%")
+        linhas.append(f"   Nível de risco: {_barra(fracao)} {min(100, round(fracao * 100))}% do limite")
     elif _alagamento_medido(av) and c is not None:
         linhas.append("🌊 A chuva já chegou no nível que costuma alagar")
     if c is not None:
@@ -611,7 +627,7 @@ def resposta_trajeto(r: RespostaTrajeto) -> str:
         preocupa = preocupa or av.nivel >= N.ATENCAO
     if preocupa and r.pontos_alagamento:
         nomes = "; ".join(escapar(p.nome) for p in r.pontos_alagamento[:3])
-        linhas += ["", f"⚠️ <b>Já alagou no caminho</b>: {nomes}"]
+        linhas += ["", f"⚠️ <b>Costuma alagar no caminho</b> em chuva forte: {nomes}"]
     linhas += ["", "<i>Previsão por hora (Open-Meteo); chuva de verão muda rápido, confira de novo perto de sair.</i>"]
     return "\n".join(linhas)
 
