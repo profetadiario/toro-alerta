@@ -1,99 +1,139 @@
 {
- "gerado_em": "2026-12-09T06:05:40.444719+00:00",
- "radar_em": "2026-12-09T06:00:00+00:00",
- "falhas": [
-  "estacao 3573: https://mapservices.cemaden.gov.br/MapaInterativoWS/resources/horario/3573/167 falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3572: https://mapservices.cemaden.gov.br/MapaInterativoWS/resources/horario/3572/167 falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3575: https://mapservices.cemaden.gov.br/MapaInterativoWS/resources/horario/3575/167 falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3574: https://mapservices.cemaden.gov.br/MapaInterativoWS/resources/horario/3574/167 falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3576: https://mapservices.cemaden.gov.br/MapaInterativoWS/resources/horario/3576/167 falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3577: https://mapservices.cemaden.gov.br/MapaInterativoWS/resources/horario/3577/167 falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3598: https://mapservices.cemaden.gov.br/MapaInterativoWS/resources/horario/3598/167 falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3578: https://mapservices.cemaden.gov.br/MapaInterativoWS/resources/horario/3578/167 falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3596: https://mapservices.cemaden.gov.br/MapaInterativoWS/resources/horario/3596/167 falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3597: https://mapservices.cemaden.gov.br/MapaInterativoWS/resources/horario/3597/167 falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3599: https://mapservices.cemaden.gov.br/MapaInterativoWS/resources/horario/3599/167 falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3579: https://mapservices.cemaden.gov.br/MapaInterativoWS/resources/horario/3579/167 falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3600: https://mapservices.cemaden.gov.br/MapaInterativoWS/resources/horario/3600/167 falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3602: https://mapservices.cemaden.gov.br/MapaInterativoWS/resources/horario/3602/167 falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3604: https://mapservices.cemaden.gov.br/MapaInterativoWS/resources/horario/3604/167 falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3603: https://mapservices.cemaden.gov.br/MapaInterativoWS/resources/horario/3603/167 falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3605: https://mapservices.cemaden.gov.br/MapaInterativoWS/resources/horario/3605/167 falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3601: https://mapservices.cemaden.gov.br/MapaInterativoWS/resources/horario/3601/167 falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 13599: https://mapservices.cemaden.gov.br/MapaInterativoWS/resources/horario/13599/167 falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 6625: https://mapservices.cemaden.gov.br/MapaInterativoWS/resources/horario/6625/167 falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3606: https://mapservices.cemaden.gov.br/MapaInterativoWS/resources/horario/3606/167 falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3775: https://mapservices.cemaden.gov.br/MapaInterativoWS/resources/horario/3775/167 falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 6455: https://mapservices.cemaden.gov.br/MapaInterativoWS/resources/horario/6455/167 falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3656: https://mapservices.cemaden.gov.br/MapaInterativoWS/resources/horario/3656/167 falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 14214: https://mapservices.cemaden.gov.br/MapaInterativoWS/resources/horario/14214/167 falhou após 3 tentativas: HTTP Error 502: Proxy Error"
- ],
+ "gerado_em": "2026-12-09T06:10:47.903237+00:00",
+ "radar_em": "2026-12-09T06:10:00+00:00",
+ "falhas": [],
  "pluviometros": [
   {
    "id": 3572,
    "nome": "São Pedro",
    "lat": -21.777,
-   "lon": -43.408
+   "lon": -43.408,
+   "ultimo_dado": "2026-12-09T06:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 1.8,
+   "mm_72h": 36.3,
+   "mm_7d": 61.1
   },
   {
    "id": 3573,
    "nome": "Chácaras Passos Del ReY",
    "lat": -21.797,
-   "lon": -43.415
+   "lon": -43.415,
+   "ultimo_dado": "2026-12-08T21:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 2.4,
+   "mm_24h": 20.4,
+   "mm_72h": 26.4,
+   "mm_7d": 26.6
   },
   {
    "id": 3574,
    "nome": "Floresta",
    "lat": -21.759,
-   "lon": -43.285
+   "lon": -43.285,
+   "ultimo_dado": "2026-12-09T06:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 7.1,
+   "mm_72h": 26.0,
+   "mm_7d": 51.7
   },
   {
    "id": 3575,
    "nome": "Caiçaras",
    "lat": -21.76,
-   "lon": -43.392
+   "lon": -43.392,
+   "ultimo_dado": "2026-12-09T06:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 18.3,
+   "mm_72h": 50.9,
+   "mm_7d": 88.6
   },
   {
    "id": 3576,
    "nome": "Aeroporto",
    "lat": -21.793,
-   "lon": -43.384
+   "lon": -43.384,
+   "ultimo_dado": "2026-12-09T06:00:00+00:00",
+   "mm_1h": 0.2,
+   "mm_3h": 0.2,
+   "mm_24h": 7.8,
+   "mm_72h": 42.9,
+   "mm_7d": 75.5
   },
   {
    "id": 3577,
    "nome": "Centro",
    "lat": -21.757,
-   "lon": -43.35
+   "lon": -43.35,
+   "ultimo_dado": "2026-12-09T06:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 16.1,
+   "mm_72h": 40.8,
+   "mm_7d": 67.2
   },
   {
    "id": 3578,
    "nome": "Distrito Industrial",
    "lat": -21.674,
-   "lon": -43.444
+   "lon": -43.444,
+   "ultimo_dado": "2026-12-09T06:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.4,
+   "mm_24h": 13.0,
+   "mm_72h": 36.6,
+   "mm_7d": 65.3
   },
   {
    "id": 3579,
    "nome": "Ipiranga",
    "lat": -21.78947,
-   "lon": -43.35419
+   "lon": -43.35419,
+   "ultimo_dado": "2026-12-09T06:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 8.9,
+   "mm_72h": 35.7,
+   "mm_7d": 64.7
   },
   {
    "id": 3596,
    "nome": "Monte Castelo",
    "lat": -21.744,
-   "lon": -43.384
+   "lon": -43.384,
+   "ultimo_dado": "2026-12-09T06:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 8.9,
+   "mm_72h": 29.9,
+   "mm_7d": 48.9
   },
   {
    "id": 3597,
    "nome": "Santa Efigênia",
    "lat": -21.8,
-   "lon": -43.357
+   "lon": -43.357,
+   "ultimo_dado": "2026-12-09T06:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 3.4,
+   "mm_72h": 34.7,
+   "mm_7d": 73.7
   },
   {
    "id": 3598,
    "nome": "Ponte Preta",
    "lat": -21.677,
-   "lon": -43.436
+   "lon": -43.436,
+   "ultimo_dado": "2026-12-09T06:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.2,
+   "mm_24h": 13.2,
+   "mm_72h": 34.2,
+   "mm_7d": 69.2
   },
   {
    "id": 3599,
@@ -105,79 +145,157 @@
    "id": 3600,
    "nome": "São Judas Tadeu",
    "lat": -21.704,
-   "lon": -43.436
+   "lon": -43.436,
+   "ultimo_dado": "2026-12-09T06:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.4,
+   "mm_24h": 28.0,
+   "mm_72h": 50.7,
+   "mm_7d": 75.3
   },
   {
    "id": 3601,
    "nome": "Paula Lima",
    "lat": -21.58,
-   "lon": -43.488
+   "lon": -43.488,
+   "ultimo_dado": "2026-12-09T06:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.4,
+   "mm_24h": 0.4,
+   "mm_72h": 18.8,
+   "mm_7d": 48.7
   },
   {
    "id": 3602,
    "nome": "Igrejinha",
    "lat": -21.707,
-   "lon": -43.485
+   "lon": -43.485,
+   "ultimo_dado": "2026-12-09T06:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 1.0,
+   "mm_24h": 24.0,
+   "mm_72h": 46.9,
+   "mm_7d": 74.1
   },
   {
    "id": 3603,
    "nome": "Grama",
    "lat": -21.694,
-   "lon": -43.353
+   "lon": -43.353,
+   "ultimo_dado": "2026-12-09T06:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.4,
+   "mm_24h": 6.7,
+   "mm_72h": 34.2,
+   "mm_7d": 79.8
   },
   {
    "id": 3604,
    "nome": "Graminha",
    "lat": -21.79,
-   "lon": -43.332
+   "lon": -43.332,
+   "ultimo_dado": "2026-12-09T06:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 10.6,
+   "mm_72h": 37.7,
+   "mm_7d": 71.1
   },
   {
    "id": 3605,
    "nome": "Chapeu D Uvas",
    "lat": -21.594,
-   "lon": -43.506
+   "lon": -43.506,
+   "ultimo_dado": "2026-12-09T06:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 2.4,
+   "mm_24h": 20.7,
+   "mm_72h": 44.0,
+   "mm_7d": 74.6
   },
   {
    "id": 3606,
    "nome": "Cidade Universitária",
    "lat": -21.77,
-   "lon": -43.364
+   "lon": -43.364,
+   "ultimo_dado": "2026-12-09T06:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 8.7,
+   "mm_72h": 37.3,
+   "mm_7d": 66.0
   },
   {
    "id": 3656,
    "nome": "Milho Branco",
    "lat": -21.743,
-   "lon": -43.406
+   "lon": -43.406,
+   "ultimo_dado": "2026-12-09T06:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 14.8,
+   "mm_72h": 41.8,
+   "mm_7d": 65.2
   },
   {
    "id": 3775,
    "nome": "Represa",
    "lat": -21.684,
-   "lon": -43.404
+   "lon": -43.404,
+   "ultimo_dado": "2026-12-09T06:00:00+00:00",
+   "mm_1h": 0.2,
+   "mm_3h": 0.6,
+   "mm_24h": 4.4,
+   "mm_72h": 17.2,
+   "mm_7d": 46.5
   },
   {
    "id": 6455,
    "nome": "Nossa Senhora de Lourdes",
    "lat": -21.76991,
-   "lon": -43.32747
+   "lon": -43.32747,
+   "ultimo_dado": "2026-12-09T06:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 12.6,
+   "mm_72h": 37.9,
+   "mm_7d": 66.4
   },
   {
    "id": 6625,
    "nome": "Rio Paraibuna",
    "lat": -21.7444,
-   "lon": -43.3632
+   "lon": -43.3632,
+   "ultimo_dado": "2026-12-09T06:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 17.0,
+   "mm_72h": 45.6,
+   "mm_7d": 81.8
   },
   {
    "id": 13599,
    "nome": "Linhares",
    "lat": -21.72027,
-   "lon": -43.31173
+   "lon": -43.31173,
+   "ultimo_dado": "2026-12-09T06:00:00+00:00",
+   "mm_1h": 0.2,
+   "mm_3h": 0.4,
+   "mm_24h": 11.4,
+   "mm_72h": 35.9,
+   "mm_7d": 68.2
   },
   {
    "id": 14214,
    "nome": "Santa Rita",
    "lat": -21.73752,
-   "lon": -43.33879
+   "lon": -43.33879,
+   "ultimo_dado": "2026-12-09T06:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 13.4,
+   "mm_72h": 35.6,
+   "mm_7d": 50.4
   }
  ],
  "rios": [
