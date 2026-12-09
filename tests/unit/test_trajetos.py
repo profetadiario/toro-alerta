@@ -324,7 +324,7 @@ def test_consulta_junta_previsao_situacao_atual_e_pontos():
     assert r.situacao_atual is not None and r.situacao_atual.nivel is N.ALERTA
     texto = txt.resposta_trajeto(r)
     assert "⛈️" in texto and "chuva forte" in texto and "até 9,0 mm/h" in texto and "por volta das 12h" in texto
-    assert "Agora</b>: alerta no caminho" in texto and "Já alagou no caminho" in texto and "Halfeld" in texto
+    assert "Agora</b>: alerta no caminho" in texto and "Costuma alagar no caminho" in texto and "Halfeld" in texto
 
 
 def test_consulta_seca_nao_assusta_e_falha_de_previsao_avisa():
