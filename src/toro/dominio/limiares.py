@@ -33,6 +33,9 @@ class Limiares:
     radar_raio_aproximacao_km: float = 10
     pluviometro_raio_km: float = 4
     pontos_alagamento_raio_km: float = 1.0
+    # só cita um ponto que já alagou quando a chuva da última hora passa desta
+    # fração do limite dele (menor chuva com que já alagou)
+    pontos_alagamento_fracao: float = 0.7
     rio_distancia_max_km: float = 0.5
     dados_velhos_min: int = 90
     repetir_alerta_apos_h: float = 3

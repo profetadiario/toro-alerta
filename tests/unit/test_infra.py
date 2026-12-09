@@ -353,3 +353,13 @@ def test_trajeto_de_ponta_a_ponta_pela_cli(tmp_path, monkeypatch):
     dados = repo_mod.RepositorioCriptografado(tmp_path / "dados" / "estado.enc", chave).carregar()
     [t] = dados.inscritos["telegram:42"].trajetos
     assert (t.rotulo, t.distancia_km, t.duracao_min) == ("Trabalho", 1.5, 6)
+
+
+def test_pontos_de_alagamento_tem_limite_da_menor_chuva_com_que_alagaram():
+    from toro.config import limite_do_ponto
+
+    assert limite_do_ponto(["2026-02-23", "2026-11-29"], {"2026-02-23": 31.6, "2026-11-29": 70.0}) == 31
+    assert limite_do_ponto(["2026-11-22"], {"2026-02-23": 31.6}) is None
+    pontos = {p.id: p for p in Configuracao(CONFIG).pontos}
+    assert pontos["mergulhao"].limite_1h_mm == 31 and not pontos["mergulhao"].pelo_rio
+    assert pontos["feliciano"].pelo_rio
