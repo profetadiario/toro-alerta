@@ -1,19 +1,10 @@
 {
- "gerado_em": "2026-12-10T12:46:10.415480+00:00",
- "radar_em": "2026-12-10T12:40:00+00:00",
+ "gerado_em": "2026-12-10T12:50:50.489604+00:00",
+ "radar_em": "2026-12-10T12:50:00+00:00",
  "falhas": [
-  "pluviometros: https://resources.cemaden.gov.br/dados/311_24.json falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>"
+  "pluviometros: https://resources.cemaden.gov.br/dados/311_24.json falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "rio: https://resources.cemaden.gov.br/dados/327mi_24.json falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>"
  ],
  "pluviometros": [],
- "rios": [
-  {
-   "nome": "Rio Paraibuna",
-   "lat": -21.7444,
-   "lon": -43.3632,
-   "nivel_m": 2.65,
-   "cota_atencao_m": 1.66,
-   "cota_alerta_m": 2.22,
-   "cota_transbordamento_m": 2.77
-  }
- ]
+ "rios": []
 }
