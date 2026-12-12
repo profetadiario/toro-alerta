@@ -102,8 +102,41 @@ def _regras_nivel_rio(local: Local, cond: CondicoesLocais) -> list[Motivo]:
     return []
 
 
+def _regras_queda_blocos(cond: CondicoesLocais, lim: Limiares) -> list[Motivo]:
+    """Encosta de rocha com queda de blocos: limites baixos, de 72 h e de 1 h."""
+    c = cond.chuva
+    areas = [a for a in cond.areas_risco if a.queda_de_blocos and a.grau >= lim.deslizamento_grau_minimo]
+    if c is None or not areas:
+        return []
+    area = max(areas, key=lambda a: a.grau)
+    v: dict[str, float | str] = {
+        "grau": f"R{int(area.grau)}",
+        "processo": area.processo,
+        "queda_blocos": "sim",
+        "mm_1h": c.mm_1h,
+        "mm_24h": c.mm_24h,
+        "mm_72h": c.mm_72h,
+    }
+    if c.mm_72h >= lim.queda_blocos_72h_sair_mm or c.mm_1h >= lim.queda_blocos_1h_sair_mm:
+        return [Motivo(C.DESLIZAMENTO_PERIGO, N.PERIGO, v)]
+    if c.mm_72h >= lim.queda_blocos_72h_atencao_mm or c.mm_1h >= lim.queda_blocos_1h_atencao_mm:
+        return [Motivo(C.DESLIZAMENTO_ATENCAO, N.ATENCAO, v)]
+    return []
+
+
 def _regras_deslizamento(cond: CondicoesLocais, lim: Limiares) -> list[Motivo]:
-    """Chuva acumulada sobre um local dentro de área de risco geológico mapeada."""
+    """Chuva acumulada sobre um local dentro de área de risco geológico mapeada.
+
+    Em área de queda de blocos vale o pior entre a regra de blocos e a geral.
+    """
+    blocos = _regras_queda_blocos(cond, lim)
+    geral = _regras_deslizamento_geral(cond, lim)
+    if blocos and (not geral or blocos[0].nivel >= geral[0].nivel):
+        return blocos
+    return geral
+
+
+def _regras_deslizamento_geral(cond: CondicoesLocais, lim: Limiares) -> list[Motivo]:
     c = cond.chuva
     areas = [a for a in cond.areas_risco if a.frente is Frente.GEOLOGICA and a.grau >= lim.deslizamento_grau_minimo]
     if c is None or not areas:

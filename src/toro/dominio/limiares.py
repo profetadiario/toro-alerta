@@ -49,6 +49,14 @@ class Limiares:
     deslizamento_72h_perigo_mm: float = 120
     deslizamento_24h_alerta_mm: float = 60
     deslizamento_24h_perigo_mm: float = 90
+    # Queda de blocos (encosta de rocha fraturada, ex.: pedreira do Morro do Cristo):
+    # pedra cai com pouca chuva, então os limites são bem mais baixos e olham também
+    # a chuva de 1 h. "Sair" vira PERIGO. Vale para quem está até a margem da área.
+    queda_blocos_72h_atencao_mm: float = 30
+    queda_blocos_1h_atencao_mm: float = 10
+    queda_blocos_72h_sair_mm: float = 40
+    queda_blocos_1h_sair_mm: float = 15
+    queda_blocos_margem_m: float = 150
 
     def __post_init__(self) -> None:
         for f in fields(self):
@@ -66,6 +74,10 @@ class Limiares:
             raise ErroDominio("limiares de deslizamento em 72 h fora de ordem (atenção <= alerta <= perigo)")
         if not self.deslizamento_24h_alerta_mm <= self.deslizamento_24h_perigo_mm:
             raise ErroDominio("limiares de deslizamento em 24 h fora de ordem (alerta <= perigo)")
+        if not self.queda_blocos_72h_atencao_mm <= self.queda_blocos_72h_sair_mm:
+            raise ErroDominio("limiares de queda de blocos em 72 h fora de ordem (atenção <= sair)")
+        if not self.queda_blocos_1h_atencao_mm <= self.queda_blocos_1h_sair_mm:
+            raise ErroDominio("limiares de queda de blocos em 1 h fora de ordem (atenção <= sair)")
         if not self.radar_raio_local_km <= self.radar_raio_aproximacao_km:
             raise ErroDominio("raio local do radar deve ser <= raio de aproximação")
 

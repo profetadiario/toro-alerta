@@ -68,6 +68,16 @@ def texto_motivo(m: Motivo) -> str:
                 f"já choveram {mm(float(v['mm_72h']))} mm em 3 dias; {mm(float(v['limite_1h']))} mm em 1 hora "
                 f"ou mais {mm(float(v['falta_3h']))} mm nas próximas 3 horas já costumam alagar"
             )
+        case C.DESLIZAMENTO_PERIGO if "queda_blocos" in v:
+            return (
+                f"risco de queda de pedras: o local fica junto à encosta de queda de blocos ({v['grau']}) da Defesa Civil "
+                f"e já choveram {mm(float(v['mm_1h']))} mm na última hora e {mm(float(v['mm_72h']))} mm em 3 dias"
+            )
+        case C.DESLIZAMENTO_ATENCAO if "queda_blocos" in v:
+            return (
+                f"{mm(float(v['mm_72h']))} mm em 3 dias ({mm(float(v['mm_1h']))} mm na última hora) "
+                f"junto à encosta de queda de blocos ({v['grau']})"
+            )
         case C.DESLIZAMENTO_PERIGO:
             return (
                 f"risco de deslizamento: o local fica em área de risco {v['grau']} da Defesa Civil e já choveram "
@@ -138,6 +148,10 @@ def _motivo_principal(av: Avaliacao) -> Motivo | None:
     return av.motivos[0] if av.motivos and av.motivos[0].nivel > N.NORMAL else None
 
 
+def _queda_blocos(m: Motivo) -> bool:
+    return "queda_blocos" in m.valores
+
+
 def _codigos(av: Avaliacao) -> set[C]:
     return {m.codigo for m in av.motivos}
 
@@ -178,6 +192,8 @@ def _titulo_simples(av: Avaliacao) -> str:
     chovendo = p is not None and p.chovendo and not _chao_seco(av)
     if principal is None:
         return "chovendo, sem risco de alagar" if chovendo else "tudo tranquilo"
+    if principal.codigo in _DESLIZAMENTO and _queda_blocos(principal):
+        return "HORA DE SAIR: risco de queda de pedras" if principal.codigo is C.DESLIZAMENTO_PERIGO else "atenção à encosta"
     if principal.codigo in _DESLIZAMENTO:
         return "risco de deslizamento" if principal.codigo is C.DESLIZAMENTO_PERIGO else "encosta encharcada"
     if av.nivel >= N.PERIGO:
@@ -218,7 +234,19 @@ def _corpo_simples(av: Avaliacao) -> list[str]:
     chuva = _frase_chuva(av)
     if chuva:
         frases.append(chuva + ".")
-    if principal is not None and principal.codigo in _DESLIZAMENTO:
+    if principal is not None and principal.codigo in _DESLIZAMENTO and _queda_blocos(principal):
+        if principal.codigo is C.DESLIZAMENTO_PERIGO:
+            frases.append(
+                "A chuva chegou ao limite combinado para essa encosta de pedra. "
+                "Saia do imóvel e só volte 24 horas depois que a chuva parar."
+            )
+        else:
+            frases.append(
+                "Choveu o bastante para aumentar o risco de queda de pedras. "
+                "Evite os cômodos voltados para a encosta e deixe a mochila pronta."
+            )
+        frases.append("Com ou sem chuva: ouviu estalo ou viu pedra nova, saia na hora.")
+    elif principal is not None and principal.codigo in _DESLIZAMENTO:
         frases.append("Choveu muito nos últimos dias e a encosta onde fica esse lugar é área de risco da Defesa Civil.")
         if principal.codigo is C.DESLIZAMENTO_PERIGO:
             frases.append(
@@ -308,7 +336,18 @@ def _alagamento_medido(av: Avaliacao) -> bool:
 def _rodape(av: Avaliacao, modo: ModoAviso) -> list[str]:
     codigos = _codigos(av)
     linhas: list[str] = []
-    if C.DESLIZAMENTO_PERIGO in codigos:
+    blocos = any(m.codigo in _DESLIZAMENTO and _queda_blocos(m) for m in av.motivos)
+    if blocos and C.DESLIZAMENTO_PERIGO in codigos:
+        if modo is ModoAviso.DETALHADO:
+            linhas.append(
+                "<i>Saia do imóvel e só volte 24 horas depois que a chuva parar. Ouviu estalo ou viu pedra nova, "
+                "saia na hora, com ou sem chuva. Defesa Civil 199 · Bombeiros 193.</i>"
+            )
+        else:
+            linhas.append("<i>Defesa Civil 199 · Bombeiros 193.</i>")
+    elif blocos and modo is ModoAviso.DETALHADO:
+        linhas.append("<i>Ouviu estalo ou viu pedra nova, saia na hora. Defesa Civil 199.</i>")
+    elif C.DESLIZAMENTO_PERIGO in codigos:
         if modo is ModoAviso.DETALHADO:
             linhas.append(
                 "<i>Se notar rachaduras novas, portas ou janelas emperrando, estalos, água barrenta brotando do chão "

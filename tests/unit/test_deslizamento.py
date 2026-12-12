@@ -101,3 +101,58 @@ def test_coleta_marca_as_areas_do_ponto():
 def test_limiares_de_deslizamento_validados(valores):
     with pytest.raises(ErroDominio):
         Limiares(**valores)
+
+
+# ---------------- Queda de blocos (encosta de rocha) ----------------
+
+
+def area_blocos(grau=GrauRisco.R3, id="b"):  # type: ignore[no-untyped-def]
+    return AreaRisco(id, Frente.GEOLOGICA, grau, "Queda de blocos", "Paineiras", "C_21_L2_S8", ((ANEL,),))
+
+
+@pytest.mark.parametrize(
+    ("chuva", "nivel"),
+    [
+        (acumulados(mm_72h=25), N.NORMAL),
+        (acumulados(mm_72h=32), N.ATENCAO),
+        (acumulados(mm_1h=11), N.ATENCAO),
+        (acumulados(mm_72h=42), N.PERIGO),
+        (acumulados(mm_1h=16), N.PERIGO),
+    ],
+)
+def test_queda_de_blocos_usa_limites_baixos(chuva, nivel):
+    av = avaliar(local(), condicoes(chuva, areas=(area_blocos(),)), LIM)
+    desl = [m for m in av.motivos if m.codigo in {C.DESLIZAMENTO_ATENCAO, C.DESLIZAMENTO_PERIGO}]
+    if nivel is N.NORMAL:
+        assert not desl
+    else:
+        assert desl[0].nivel == nivel and desl[0].valores["queda_blocos"] == "sim"
+
+
+def test_queda_de_blocos_r2_nao_avisa():
+    _, codigos = nivel_e_codigos(acumulados(mm_72h=45), area_blocos(GrauRisco.R2))
+    assert C.DESLIZAMENTO_PERIGO not in codigos
+
+
+def test_margem_vale_so_para_queda_de_blocos():
+    from toro.dominio.areas_risco import areas_no_ponto
+    from toro.dominio.modelos import Coordenada
+
+    # ~90 m e ~310 m a leste da borda da área
+    perto = Coordenada(P.lat, P.lon + LADO + 0.0009)
+    longe = Coordenada(P.lat, P.lon + LADO + 0.0030)
+    areas = (area_blocos(), area(id="solo"))
+    assert {a.id for a in areas_no_ponto(perto, areas, margem_blocos_km=0.15)} == {"b"}
+    assert areas_no_ponto(longe, areas, margem_blocos_km=0.15) == ()
+    assert areas_no_ponto(perto, areas) == ()
+
+
+def test_mensagem_de_queda_de_blocos_manda_sair():
+    av = avaliar(local(), condicoes(acumulados(mm_72h=42), areas=(area_blocos(),)), LIM)
+    texto = txt.aviso(av, TipoAviso.SUBIU)
+    assert "HORA DE SAIR" in texto and "24 horas" in texto and "199" in texto
+
+
+def test_limiares_de_queda_de_blocos_validados():
+    with pytest.raises(ErroDominio):
+        Limiares(queda_blocos_72h_atencao_mm=50, queda_blocos_72h_sair_mm=40)
