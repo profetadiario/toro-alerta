@@ -116,6 +116,6 @@ def condicoes_no_ponto(p: Panorama, ponto: Coordenada, perto_do_rio: bool, lim: 
         radar_aproximacao=radar_aprox,
         rio=rio,
         pontos_proximos=pontos,
-        areas_risco=areas_no_ponto(ponto, p.areas_risco),
+        areas_risco=areas_no_ponto(ponto, p.areas_risco, margem_blocos_km=lim.queda_blocos_margem_m / 1000),
         previsao=previsao,
     )
