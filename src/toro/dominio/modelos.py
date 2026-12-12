@@ -246,10 +246,10 @@ class Inscrito:
 
 
 class CodigoMotivo(StrEnum):
-    CHUVA_1H_PERIGO = "chuva_1h_perigo"
-    CHUVA_3H_PERIGO = "chuva_3h_perigo"
-    CHUVA_1H_SOLO_ENCHARCADO = "chuva_1h_solo_encharcado"
+    CHUVA_PERIGO = "chuva_perigo"  # passou das marcas de 1 h e de 3 h
+    CHUVA_PERIGO_SOLO_ENCHARCADO = "chuva_perigo_solo_encharcado"
     CHUVA_1H_ALERTA = "chuva_1h_alerta"
+    CHUVA_3H_ALERTA = "chuva_3h_alerta"
     SOLO_ENCHARCADO = "solo_encharcado"
     RIO_7D_PERIGO = "rio_7d_perigo"
     RIO_7D_ALERTA = "rio_7d_alerta"

@@ -36,8 +36,15 @@ def nivel_e_codigos(chuva, *areas):  # type: ignore[no-untyped-def]
         (acumulados(mm_72h=55), N.ATENCAO, C.DESLIZAMENTO_ATENCAO),
         (acumulados(mm_72h=85), N.ALERTA, C.DESLIZAMENTO_ALERTA),
         (acumulados(mm_24h=62), N.ALERTA, C.DESLIZAMENTO_ALERTA),
-        (acumulados(mm_72h=125), N.PERIGO, C.DESLIZAMENTO_PERIGO),
-        (acumulados(mm_24h=95), N.PERIGO, C.DESLIZAMENTO_PERIGO),
+        # acumulado alto sozinho (já parou de chover) fica em ALERTA
+        (acumulados(mm_72h=125), N.ALERTA, C.DESLIZAMENTO_ALERTA),
+        (acumulados(mm_24h=95), N.ALERTA, C.DESLIZAMENTO_ALERTA),
+        # acumulado de perigo e ainda chovendo (5 mm em 1 h, 10 mm em 3 h)
+        (acumulados(mm_1h=5, mm_3h=10, mm_72h=125), N.PERIGO, C.DESLIZAMENTO_PERIGO),
+        (acumulados(mm_1h=5, mm_3h=10, mm_24h=95), N.PERIGO, C.DESLIZAMENTO_PERIGO),
+        # encosta encharcada (alerta) e chuva forte agora: 15 mm em 1 h e 25 mm em 3 h
+        (acumulados(mm_1h=15, mm_3h=25, mm_72h=85), N.PERIGO, C.DESLIZAMENTO_PERIGO),
+        (acumulados(mm_1h=15, mm_3h=24, mm_72h=85), N.ALERTA, C.DESLIZAMENTO_ALERTA),
     ],
 )
 def test_chuva_acumulada_em_area_r4(chuva, nivel, codigo):
@@ -75,7 +82,7 @@ def test_area_de_inundacao_aparece_como_contexto_so_em_alerta():
 
 
 def test_mensagem_de_perigo_de_deslizamento_orienta_sair_de_casa():
-    av = avaliar(local(), condicoes(acumulados(mm_72h=130), areas=(area(),)), LIM)
+    av = avaliar(local(), condicoes(acumulados(mm_1h=6, mm_3h=12, mm_72h=130), areas=(area(),)), LIM)
     texto = txt.aviso(av, TipoAviso.SUBIU)
     assert "deslizamento" in texto and "saia de casa" in texto and "199" in texto
     assert "ruas alagadas" not in texto  # perigo é só de deslizamento
@@ -190,3 +197,34 @@ def test_mensagens_de_queda_de_blocos(chuva, trechos):
 def test_limiares_de_queda_de_blocos_validados(valores):
     with pytest.raises(ErroDominio):
         Limiares(**valores)
+
+
+@pytest.mark.parametrize(
+    ("data", "mm_1h", "mm_3h", "mm_72h_antes"),
+    [
+        # Temporais de 2025-2026 com chão já molhado (A518): na encosta R4, viram PERIGO
+        ("2025-01-05", 28.0, 38.2, 70.0),
+        ("2026-02-09", 35.8, 36.8, 130.6),
+        ("2026-02-22", 37.4, 84.6, 64.0),
+        ("2026-02-23", 31.6, 62.6, 129.4),
+        ("2026-02-25", 65.8, 107.0, 203.6),
+    ],
+)
+def test_backtest_temporais_com_chao_molhado_dao_perigo_na_encosta(data, mm_1h, mm_3h, mm_72h_antes):
+    chuva = acumulados(mm_1h=mm_1h, mm_3h=mm_3h, mm_72h=mm_72h_antes + mm_3h)
+    assert nivel_e_codigos(chuva, area())[0] is N.PERIGO, data
+
+
+def test_temporal_em_encosta_seca_e_alerta_de_deslizamento():
+    # 17/12/2022: 40 mm em 1 h com 3 dias secos; o PERIGO do aviso é o de alagar
+    av = avaliar(local(), condicoes(acumulados(mm_1h=39.6, mm_3h=44.2, mm_72h=47.6), areas=(area(),)), LIM)
+    deslizamento = next(m for m in av.motivos if m.codigo is C.DESLIZAMENTO_ALERTA)
+    assert deslizamento.valores["temporal"] == "sim"
+    assert "chuva forte (40 mm em 1 h, 44 mm em 3 h)" in txt.texto_motivo(deslizamento)
+
+
+def test_perigo_de_alagar_e_de_deslizamento_juntos_cita_a_encosta_sem_repetir_telefones():
+    av = avaliar(local(), condicoes(acumulados(mm_1h=18, mm_3h=30, mm_72h=90), areas=(area(),)), LIM)
+    texto = txt.aviso(av, TipoAviso.SUBIU)
+    assert "rua alagada" in texto and "risco de deslizamento" in texto
+    assert texto.count("199") == 1

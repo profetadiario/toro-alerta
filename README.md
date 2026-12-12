@@ -26,7 +26,7 @@ GitHub Actions, sem servidor.
 ```
 🟠 Trabalho: ALERTA
 • Paraibuna em 2,20 m, acima da cota de atenção (1,66 m)
-• já choveram 31 mm em 3 dias; 25 mm em 1 hora ou mais 28 mm nas próximas 3 horas já costumam alagar
+• já choveram 31 mm em 3 dias; costuma alagar quando passa de 23 mm em 1 hora e 30 mm em 3 horas
 • pontos que já alagaram perto: R. Sen. Feliciano Pena × Av. Brasil, Mergulhão
 ```
 
@@ -65,17 +65,19 @@ perguntado**: não manda aviso sozinho antes do horário do trajeto.
 
 | Sinal | Atenção 🟡 | Alerta 🟠 | Perigo 🔴 |
 |---|---|---|---|
-| Chuva em 1 h (pluviômetro) | | ≥ 15 mm | ≥ 25 mm (ou ≥ 15 mm com solo encharcado) |
-| Chuva em 3 h | | | ≥ 35 mm |
+| Chuva medida (pluviômetro) | | 1 h ≥ 15 mm, ou só a marca de 3 h (≥ 30 mm) | 1 h ≥ 23 mm **e** 3 h ≥ 30 mm (com solo encharcado: 1 h ≥ 15 **e** 3 h ≥ 25) |
 | Solo (72 h) | ≥ 70 mm | | |
-| Radar | moderada (≥ 35 dBZ) a ≤ 5 km, ou a ≤ 10 km vindo na direção do local; forte a ≤ 5 km com pluviômetro < 2 mm/h | núcleo forte (≥ 45 dBZ) a ≤ 10 km; forte a ≤ 5 km com chuva começando no pluviômetro (ou sem pluviômetro) | forte a ≤ 5 km **e** pluviômetro ≥ 25 mm/h (15 com solo encharcado) |
-| Deslizamento, só para locais em área de risco R3/R4 da Defesa Civil | 3 dias ≥ 50 mm | 3 dias ≥ 80 mm ou 24 h ≥ 60 mm | 3 dias ≥ 120 mm ou 24 h ≥ 90 mm |
+| Radar | moderada (≥ 35 dBZ) a ≤ 5 km, ou a ≤ 10 km vindo na direção do local; forte a ≤ 5 km com pluviômetro < 2 mm/h | núcleo forte (≥ 45 dBZ) a ≤ 10 km; forte a ≤ 5 km com chuva começando no pluviômetro (ou sem pluviômetro) | forte a ≤ 5 km **e** pluviômetro passando das marcas de 1 h e 3 h |
+| Deslizamento, só para locais em área de risco R3/R4 da Defesa Civil | 3 dias ≥ 50 mm | 3 dias ≥ 80 mm ou 24 h ≥ 60 mm (encosta encharcada); ou temporal com as marcas de alagamento | encosta encharcada **e** 1 h ≥ 15 e 3 h ≥ 25 mm; ou 3 dias ≥ 120 / 24 h ≥ 90 mm **e** ainda chovendo (1 h ≥ 5 e 3 h ≥ 10 mm) |
 | Rio, só para locais a ≤ 500 m dele | 7 dias ≥ 100 mm | 7 dias ≥ 150 mm · nível ≥ cota de atenção | 7 dias ≥ 190 mm · nível ≥ cota de alerta |
 
-Os limiares de deslizamento são valores iniciais, no padrão de chuva acumulada dos
-planos de contingência, e ainda precisam ser calibrados com as ocorrências de JF.
+PERIGO de alagar só vem com a chuva medida passando das duas marcas, 1 h e 3 h:
+pancada curta ou chuva longa e fraca ficam em alerta. No deslizamento, o acumulado
+de 3 dias e 24 h diz se a encosta está encharcada, e a chuva de agora (1 h e 3 h)
+decide o perigo; sem chuva agora, fica em alerta. Esses limiares de deslizamento
+ainda precisam ser conferidos com as ocorrências de JF.
 As áreas de risco vêm do mapa da Defesa Civil (`config/areas_risco/`). Os demais
-limiares vêm de 9 temporais com alagamento (2022–2026) e de 19 anos da estação
+limiares vêm de 14 temporais com alagamento (2022–2026) e de 19 anos da estação
 A518 do INMET. Estão em `config/limiares.json` e podem ser ajustados.
 
 O radar (RainViewer, ~1,1 km por pixel em JF) chega com 10 a 20 min de atraso; antes

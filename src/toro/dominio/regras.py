@@ -9,6 +9,7 @@ from __future__ import annotations
 from .areas_risco import Frente
 from .limiares import Limiares
 from .modelos import (
+    Acumulados,
     Avaliacao,
     CondicoesLocais,
     Local,
@@ -22,21 +23,43 @@ from .modelos import (
 )
 
 
+def marcas_perigo(c: Acumulados, lim: Limiares) -> tuple[float, float]:
+    """Marcas de 1 h e 3 h que a chuva medida precisa passar, as duas, para PERIGO de alagar.
+
+    Solo encharcado (muita chuva nos 3 dias) baixa as duas marcas.
+    """
+    if c.mm_72h >= lim.solo_encharcado_72h_mm:
+        return lim.chuva_1h_perigo_solo_encharcado_mm, lim.chuva_3h_perigo_solo_encharcado_mm
+    return lim.chuva_1h_perigo_mm, lim.chuva_3h_perigo_mm
+
+
+def chuva_de_perigo(c: Acumulados | None, lim: Limiares) -> bool:
+    if c is None:
+        return False
+    m1, m3 = marcas_perigo(c, lim)
+    return c.mm_1h >= m1 and c.mm_3h >= m3
+
+
 def _regras_chuva(local: Local, cond: CondicoesLocais, lim: Limiares) -> list[Motivo]:
     c = cond.chuva
     if c is None:
         return []
     m: list[Motivo] = []
     encharcado = c.mm_72h >= lim.solo_encharcado_72h_mm
+    m1, m3 = marcas_perigo(c, lim)
+    v: dict[str, float | str] = {"mm_1h": c.mm_1h, "mm_3h": c.mm_3h, "limite_1h": m1, "limite_3h": m3}
 
-    if c.mm_1h >= lim.chuva_1h_perigo_mm:
-        m.append(Motivo(C.CHUVA_1H_PERIGO, N.PERIGO, {"mm": c.mm_1h}))
-    elif c.mm_3h >= lim.chuva_3h_perigo_mm:
-        m.append(Motivo(C.CHUVA_3H_PERIGO, N.PERIGO, {"mm": c.mm_3h}))
-    elif encharcado and c.mm_1h >= lim.chuva_1h_perigo_solo_encharcado_mm:
-        m.append(Motivo(C.CHUVA_1H_SOLO_ENCHARCADO, N.PERIGO, {"mm": c.mm_1h, "mm_72h": c.mm_72h}))
+    if chuva_de_perigo(c, lim):
+        if encharcado:
+            m.append(Motivo(C.CHUVA_PERIGO_SOLO_ENCHARCADO, N.PERIGO, {**v, "mm_72h": c.mm_72h}))
+        else:
+            m.append(Motivo(C.CHUVA_PERIGO, N.PERIGO, v))
     elif c.mm_1h >= lim.chuva_1h_alerta_mm:
-        m.append(Motivo(C.CHUVA_1H_ALERTA, N.ALERTA, {"mm": c.mm_1h}))
+        # pancada forte, mas ainda sem o volume de 3 h que costuma alagar
+        m.append(Motivo(C.CHUVA_1H_ALERTA, N.ALERTA, {"mm": c.mm_1h, **v}))
+    elif c.mm_3h >= m3:
+        # chuva longa: o volume de 3 h chegou, mas sem a força de 1 h
+        m.append(Motivo(C.CHUVA_3H_ALERTA, N.ALERTA, v))
 
     if encharcado:
         m.append(Motivo(C.SOLO_ENCHARCADO, N.ATENCAO, {"mm_72h": c.mm_72h}))
@@ -59,11 +82,9 @@ def _regras_radar(cond: CondicoesLocais, lim: Limiares) -> list[Motivo]:
         # sozinho nunca dá PERIGO: o pluviômetro perto confirma ou segura o nível.
         c = cond.chuva
         v: dict[str, float | str] = {"dbz": local.dbz_max, "km": local.km_ate_nucleo_forte or 0.0}
-        # PERIGO só quando o pluviômetro já mostra chuva de alagar (como na regra da chuva);
-        # entre o alerta e isso, radar forte fica em ALERTA
-        encharcado = c is not None and c.mm_72h >= lim.solo_encharcado_72h_mm
-        perigo_1h = lim.chuva_1h_perigo_solo_encharcado_mm if encharcado else lim.chuva_1h_perigo_mm
-        if c is not None and c.mm_1h >= perigo_1h:
+        # PERIGO só quando o pluviômetro já passou das marcas de 1 h e de 3 h (a mesma
+        # regra da chuva); antes disso, radar forte fica em ALERTA
+        if chuva_de_perigo(c, lim):
             return [Motivo(C.RADAR_FORTE_NO_LOCAL, N.PERIGO, v)]
         if c is not None and c.mm_1h < lim.radar_chuva_confirma_mm:
             return [Motivo(C.RADAR_FORTE_SEM_CHUVA_NO_CHAO, N.ATENCAO, {**v, "mm": c.mm_1h})]
@@ -144,16 +165,31 @@ def _regras_deslizamento(local: Local, cond: CondicoesLocais, lim: Limiares) -> 
 
 
 def _regras_deslizamento_geral(cond: CondicoesLocais, lim: Limiares) -> list[Motivo]:
+    """Acumulado (72 h/24 h) diz se a encosta está encharcada; a chuva de agora (1 h e 3 h) decide o PERIGO."""
     c = cond.chuva
     areas = [a for a in cond.areas_risco if a.frente is Frente.GEOLOGICA and a.grau >= lim.deslizamento_grau_minimo]
     if c is None or not areas:
         return []
     area = max(areas, key=lambda a: a.grau)
-    v: dict[str, float | str] = {"grau": f"R{int(area.grau)}", "processo": area.processo, "mm_24h": c.mm_24h, "mm_72h": c.mm_72h}
-    if c.mm_72h >= lim.deslizamento_72h_perigo_mm or c.mm_24h >= lim.deslizamento_24h_perigo_mm:
+    v: dict[str, float | str] = {
+        "grau": f"R{int(area.grau)}",
+        "processo": area.processo,
+        "mm_1h": c.mm_1h,
+        "mm_3h": c.mm_3h,
+        "mm_24h": c.mm_24h,
+        "mm_72h": c.mm_72h,
+    }
+    extremo = c.mm_72h >= lim.deslizamento_72h_perigo_mm or c.mm_24h >= lim.deslizamento_24h_perigo_mm
+    encharcada = extremo or c.mm_72h >= lim.deslizamento_72h_alerta_mm or c.mm_24h >= lim.deslizamento_24h_alerta_mm
+    if extremo and c.mm_1h >= lim.deslizamento_1h_perigo_extremo_mm and c.mm_3h >= lim.deslizamento_3h_perigo_extremo_mm:
         return [Motivo(C.DESLIZAMENTO_PERIGO, N.PERIGO, v)]
-    if c.mm_72h >= lim.deslizamento_72h_alerta_mm or c.mm_24h >= lim.deslizamento_24h_alerta_mm:
+    if encharcada and c.mm_1h >= lim.deslizamento_1h_perigo_mm and c.mm_3h >= lim.deslizamento_3h_perigo_mm:
+        return [Motivo(C.DESLIZAMENTO_PERIGO, N.PERIGO, v)]
+    # encosta encharcada sem chuva forte agora, ou temporal forte em encosta ainda seca
+    if encharcada:
         return [Motivo(C.DESLIZAMENTO_ALERTA, N.ALERTA, v)]
+    if c.mm_1h >= lim.chuva_1h_perigo_mm and c.mm_3h >= lim.chuva_3h_perigo_mm:
+        return [Motivo(C.DESLIZAMENTO_ALERTA, N.ALERTA, {**v, "temporal": "sim"})]
     if c.mm_72h >= lim.deslizamento_72h_atencao_mm:
         return [Motivo(C.DESLIZAMENTO_ATENCAO, N.ATENCAO, v)]
     return []
@@ -164,16 +200,15 @@ def _margem(cond: CondicoesLocais, lim: Limiares, nivel: N) -> list[Motivo]:
     c = cond.chuva
     if c is None or nivel >= N.PERIGO:
         return []
-    encharcado = c.mm_72h >= lim.solo_encharcado_72h_mm
     if nivel < N.ATENCAO and c.mm_72h < 0.6 * lim.solo_encharcado_72h_mm:
         return []
-    limite_1h = lim.chuva_1h_perigo_solo_encharcado_mm if encharcado else lim.chuva_1h_perigo_mm
-    falta_3h = max(0.0, lim.chuva_3h_perigo_mm - c.mm_3h)
+    limite_1h, limite_3h = marcas_perigo(c, lim)
     valores: dict[str, float | str] = {
         "mm_72h": c.mm_72h,
         "limite_1h": limite_1h,
-        "falta_3h": falta_3h,
-        "limite_3h": lim.chuva_3h_perigo_mm,
+        "limite_3h": limite_3h,
+        "falta_1h": max(0.0, limite_1h - c.mm_1h),
+        "falta_3h": max(0.0, limite_3h - c.mm_3h),
     }
     return [Motivo(C.MARGEM_PARA_ALAGAR, N.NORMAL, valores)]
 
