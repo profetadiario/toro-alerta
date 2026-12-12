@@ -28,6 +28,7 @@ ROTULO_FILA = "toro-alerta/fila"
 ROTULO_VIGIA = "toro-alerta/vigia"
 ROTULO_PAINEL = "toro-alerta/painel"
 ROTULO_APELIDO = "toro-alerta/painel-apelido"
+ROTULO_ENCOSTAS = "toro-alerta/encostas"
 
 
 def derivar_segredo(token: str, rotulo: str) -> str:
@@ -254,3 +255,11 @@ def publicar_painel(http: ClienteHttp, token: str, base_worker: str, painel: dic
     resp = http.enviar_json(f"{base_worker.rstrip('/')}/painel", painel, cab)
     if not isinstance(resp, dict) or not resp.get("ok"):
         raise ErroTelegram(f"worker recusou o painel: {resp!r}"[:200])
+
+
+def publicar_encostas(http: ClienteHttp, token: str, base_worker: str, encostas: dict[str, Any]) -> None:
+    """Manda ao worker quem mora perto de cada encosta de blocos, para /queda sair na hora."""
+    cab = {"Authorization": f"Bearer {derivar_segredo(token, ROTULO_ENCOSTAS)}"}
+    resp = http.enviar_json(f"{base_worker.rstrip('/')}/encostas", encostas, cab)
+    if not isinstance(resp, dict) or not resp.get("ok"):
+        raise ErroTelegram(f"worker recusou as encostas: {resp!r}"[:200])

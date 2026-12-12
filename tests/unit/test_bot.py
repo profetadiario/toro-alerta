@@ -476,10 +476,11 @@ def _dados_com_vizinhos():  # type: ignore[no-untyped-def]
 def test_queda_relatada_avisa_na_hora_os_vizinhos_da_mesma_encosta():
     _, c = rodar("/queda", dados=_dados_com_vizinhos(), areas=(_area_blocos(),))
     para = {m.destino: m.texto for m in c.enviadas}
-    assert set(para) == {"7", "42"}  # vizinho a 80 m que aceitou + confirmação; longe, pausado e sem opt-in ficam de fora
-    assert "QUEDA DE PEDRA RELATADA" in para["7"] and "Apê" in para["7"] and "199" in para["7"]
+    # vizinhos a 80 m (aceitando ou não os avisos de chuva) + confirmação; longe e pausado ficam de fora
+    assert set(para) == {"7", "6", "42"}
+    assert "PERIGO" in para["6"] and "QUEDA DE PEDRA RELATADA" in para["7"] and "Apê" in para["7"] and "199" in para["7"]
     assert "Ana" not in para["7"]  # não expõe quem relatou
-    assert "avisei 1 pessoa" in para["42"] and "199" in para["42"]
+    assert "avisei 2 pessoas" in para["42"] and "199" in para["42"]
 
 
 def test_queda_relatada_longe_de_encosta_de_blocos_so_orienta():
@@ -513,3 +514,23 @@ def test_comando_encosta_liga_e_desliga_para_quem_ja_esta_cadastrado():
     dados, c = rodar("/encosta", "não", dados=dados, areas=(_area_blocos(),))
     assert locais(dados)[0].aviso_encosta is False
     assert c.textos()[-1] == txt.ENCOSTA_RECUSADA
+
+
+def test_textos_da_queda_iguais_aos_do_worker():
+    import json
+    from pathlib import Path
+
+    f = json.loads((Path(__file__).parents[1] / "fixtures" / "queda_textos.json").read_text(encoding="utf-8"))
+    assert txt.queda_relatada(f["rotulo"]) == f["relatada"]
+    for n in (0, 1, 3):
+        assert txt.queda_confirmada("Casa", n) == f[f"confirmada_{n}"]
+
+
+def test_destinos_das_encostas_para_o_worker():
+    from toro.aplicacao.encostas import destinos_encostas
+
+    enc = destinos_encostas(_dados_com_vizinhos(), [_area_blocos()], 0.1, "telegram", AGORA)
+    por_chat = {d["chat_id"]: d for d in enc["destinos"]}
+    assert set(por_chat) == {42, 7, 6}  # todos no raio, com ou sem opt-in; pausado e longe ficam de fora
+    assert por_chat[7] == {"chat_id": 7, "rotulo": "Apê", "encostas": ["blocos1"]}
+    assert enc["gerado_em"] == AGORA.isoformat()
