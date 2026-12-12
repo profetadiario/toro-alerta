@@ -45,8 +45,9 @@ def test_detalhado_tem_agora_ultima_hora_fim_margem_e_historico(lim):
     assert "🌧️ Agora: chuva moderada (~4,2 mm/h pelo radar)" in t
     assert "⏱️ Última hora: 3,9 mm" in t
     assert "⏳ Deve parar em ~40 min (estimativa pelo radar)" in t
-    assert "🌊 Pra alagar aqui: 25 mm numa hora, ou mais 27 mm nas próximas 3 h" in t
-    assert "Nível de risco: ▓▓░░░░░░ 24% do limite" in t
+    assert "🌊 Costuma alagar com mais de 23 mm em 1 h e 30 mm em 3 h (as duas marcas)" in t
+    # as duas marcas precisam passar: vale a mais distante (3,9 de 23 mm em 1 h)
+    assert "Nível de risco: ▓░░░░░░░ 17% do limite" in t
     assert "📊 Já choveu: 3h 8,3 mm · 12h 20 mm · 1 dia 31 mm · 3 dias 44 mm" in t
     assert "7 dias" not in t  # só para lugar perto do rio
     assert "⚠️ chuva moderada a até 5 km" in t
@@ -126,7 +127,7 @@ def test_simples_deslizamento(lim):
     p = local().posicao
     anel = ((p.lon - 0.01, p.lat - 0.01), (p.lon + 0.01, p.lat - 0.01), (p.lon + 0.01, p.lat + 0.01), (p.lon - 0.01, p.lat - 0.01))
     area = AreaRisco("a", Frente.GEOLOGICA, GrauRisco.R4, "Escorregamento planar", "São Mateus", "S1", ((anel,),))
-    av = avaliar(local(), condicoes(acumulados(mm_72h=130), areas=(area,)), lim)
+    av = avaliar(local(), condicoes(acumulados(mm_1h=6, mm_3h=12, mm_72h=130), areas=(area,)), lim)
     t = txt.aviso(av, TipoAviso.SUBIU)
     assert t.startswith("⛰️ <b>Casa: risco de deslizamento</b>")
     assert "saia de casa" in t and "Defesa Civil 199" in t

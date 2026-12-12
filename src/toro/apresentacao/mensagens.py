@@ -28,14 +28,21 @@ def metros(v: float) -> str:
 def texto_motivo(m: Motivo) -> str:
     v = m.valores
     match m.codigo:
-        case C.CHUVA_1H_PERIGO:
-            return f"{mm(float(v['mm']))} mm na última hora — nos alagamentos de 2022–2026 bastaram ~25 mm/h"
-        case C.CHUVA_3H_PERIGO:
-            return f"{mm(float(v['mm']))} mm nas últimas 3 horas"
-        case C.CHUVA_1H_SOLO_ENCHARCADO:
-            return f"{mm(float(v['mm']))} mm na última hora com o solo encharcado ({mm(float(v['mm_72h']))} mm em 3 dias)"
+        case C.CHUVA_PERIGO:
+            return (
+                f"{mm(float(v['mm_1h']))} mm na última hora e {mm(float(v['mm_3h']))} mm em 3 horas: passou das duas marcas "
+                f"dos alagamentos de 2022–2026 ({mm(float(v['limite_1h']))} mm em 1 h e {mm(float(v['limite_3h']))} mm em 3 h)"
+            )
+        case C.CHUVA_PERIGO_SOLO_ENCHARCADO:
+            return (
+                f"{mm(float(v['mm_1h']))} mm na última hora e {mm(float(v['mm_3h']))} mm em 3 horas com o solo encharcado "
+                f"({mm(float(v['mm_72h']))} mm em 3 dias): com o chão assim, {mm(float(v['limite_1h']))} mm em 1 h e "
+                f"{mm(float(v['limite_3h']))} mm em 3 h já bastam"
+            )
         case C.CHUVA_1H_ALERTA:
             return f"{mm(float(v['mm']))} mm na última hora"
+        case C.CHUVA_3H_ALERTA:
+            return f"{mm(float(v['mm_3h']))} mm nas últimas 3 horas"
         case C.SOLO_ENCHARCADO:
             return f"solo encharcado: {mm(float(v['mm_72h']))} mm nos últimos 3 dias"
         case C.RIO_7D_PERIGO:
@@ -65,8 +72,8 @@ def texto_motivo(m: Motivo) -> str:
             return f"Paraibuna em {metros(float(v['nivel_m']))} m, acima da cota de atenção ({metros(float(v['cota_m']))} m)"
         case C.MARGEM_PARA_ALAGAR:
             return (
-                f"já choveram {mm(float(v['mm_72h']))} mm em 3 dias; {mm(float(v['limite_1h']))} mm em 1 hora "
-                f"ou mais {mm(float(v['falta_3h']))} mm nas próximas 3 horas já costumam alagar"
+                f"já choveram {mm(float(v['mm_72h']))} mm em 3 dias; costuma alagar quando passa de "
+                f"{mm(float(v['limite_1h']))} mm em 1 hora e {mm(float(v['limite_3h']))} mm em 3 horas"
             )
         case C.DESLIZAMENTO_PERIGO | C.DESLIZAMENTO_ALERTA | C.DESLIZAMENTO_ATENCAO if "queda_blocos" in v:
             return (
@@ -75,8 +82,13 @@ def texto_motivo(m: Motivo) -> str:
             )
         case C.DESLIZAMENTO_PERIGO:
             return (
-                f"risco de deslizamento: o local fica em área de risco {v['grau']} da Defesa Civil e já choveram "
-                f"{mm(float(v['mm_24h']))} mm em 24 h e {mm(float(v['mm_72h']))} mm em 3 dias"
+                f"risco de deslizamento: o local fica em área de risco {v['grau']} da Defesa Civil, já choveram "
+                f"{mm(float(v['mm_72h']))} mm em 3 dias e continua chovendo ({mm(float(v['mm_3h']))} mm nas últimas 3 horas)"
+            )
+        case C.DESLIZAMENTO_ALERTA if "temporal" in v:
+            return (
+                f"chuva forte ({mm(float(v['mm_1h']))} mm em 1 h, {mm(float(v['mm_3h']))} mm em 3 h) "
+                f"numa área de risco {v['grau']} de deslizamento"
             )
         case C.DESLIZAMENTO_ALERTA:
             return (
@@ -103,9 +115,8 @@ _RIO = {C.RIO_7D_PERIGO, C.RIO_7D_ALERTA, C.RIO_7D_ATENCAO, C.RIO_TRANSBORDAMENT
 _RADAR_PERTO = {C.RADAR_NUCLEO_PROXIMO, C.RADAR_MODERADO_PROXIMO, C.RADAR_MODERADO_CHEGANDO, C.RADAR_FORTE_SEM_CHUVA_NO_CHAO}
 # só chuva medida no chão ou rio dizem "já chegou no nível que costuma alagar"
 _ALAGAMENTO_MEDIDO = {
-    C.CHUVA_1H_PERIGO,
-    C.CHUVA_3H_PERIGO,
-    C.CHUVA_1H_SOLO_ENCHARCADO,
+    C.CHUVA_PERIGO,
+    C.CHUVA_PERIGO_SOLO_ENCHARCADO,
     C.RIO_7D_PERIGO,
     C.RIO_TRANSBORDAMENTO,
     C.RIO_ALERTA,
@@ -206,7 +217,9 @@ def _titulo_simples(av: Avaliacao) -> str:
     if principal.codigo in _DESLIZAMENTO and _queda_blocos(principal):
         return _TITULO_BLOCOS[principal.codigo]
     if principal.codigo in _DESLIZAMENTO:
-        return "risco de deslizamento" if principal.codigo is C.DESLIZAMENTO_PERIGO else "encosta encharcada"
+        if principal.codigo is C.DESLIZAMENTO_PERIGO:
+            return "risco de deslizamento"
+        return "chuva forte na encosta" if "temporal" in principal.valores else "encosta encharcada"
     if av.nivel >= N.PERIGO:
         return "RISCO DE ALAGAMENTO: rio Paraibuna cheio" if principal.codigo in _RIO else "RISCO DE ALAGAMENTO AGORA"
     if principal.codigo in _RIO:
@@ -249,7 +262,14 @@ def _corpo_simples(av: Avaliacao) -> list[str]:
         frases.append(_FRASE_BLOCOS[principal.codigo])
         frases.append("Com ou sem chuva: ouviu estalo ou viu pedra nova, saia na hora e mande /queda para avisar os vizinhos.")
     elif principal is not None and principal.codigo in _DESLIZAMENTO:
-        frases.append("Choveu muito nos últimos dias e a encosta onde fica esse lugar é área de risco da Defesa Civil.")
+        if principal.codigo is C.DESLIZAMENTO_PERIGO:
+            frases.append(
+                "Choveu muito nos últimos dias, continua chovendo e a encosta onde fica esse lugar é área de risco da Defesa Civil."
+            )
+        elif "temporal" in principal.valores:
+            frases.append("Chove forte agora e a encosta onde fica esse lugar é área de risco da Defesa Civil.")
+        else:
+            frases.append("Choveu muito nos últimos dias e a encosta onde fica esse lugar é área de risco da Defesa Civil.")
         if principal.codigo is C.DESLIZAMENTO_PERIGO:
             frases.append(
                 "Se notar rachaduras novas, portas emperrando, estalos ou água barrenta brotando do chão, "
@@ -260,6 +280,11 @@ def _corpo_simples(av: Avaliacao) -> list[str]:
     deslizamento_e_o_principal = principal is not None and principal.codigo in _DESLIZAMENTO
     if _perigo_de_alagar(av):
         frases.append("Não atravesse rua alagada, nem a pé nem de carro.")
+        if not deslizamento_e_o_principal and C.DESLIZAMENTO_PERIGO in codigos:
+            frases.append(
+                "A encosta daí também é área de risco de deslizamento: se notar rachaduras novas, estalos "
+                "ou água barrenta brotando do chão, saia de casa."
+            )
     elif deslizamento_e_o_principal:
         pass  # o recado da encosta já foi dado acima
     elif av.nivel >= N.ALERTA:
@@ -304,9 +329,10 @@ def _linhas_detalhadas(av: Avaliacao) -> list[str]:
     margem = next((m for m in av.motivos if m.codigo is C.MARGEM_PARA_ALAGAR), None)
     if margem is not None and c is not None:
         v = margem.valores
-        lim_1h, lim_3h = float(v["limite_1h"]), float(v.get("limite_3h", 0) or 0)
-        linhas.append(f"🌊 Pra alagar aqui: {mm(lim_1h)} mm numa hora, ou mais {mm(float(v['falta_3h']))} mm nas próximas 3 h")
-        fracao = max(c.mm_1h / lim_1h if lim_1h else 0, c.mm_3h / lim_3h if lim_3h else 0)
+        lim_1h, lim_3h = float(v["limite_1h"]), float(v["limite_3h"])
+        linhas.append(f"🌊 Costuma alagar com mais de {mm(lim_1h)} mm em 1 h e {mm(lim_3h)} mm em 3 h (as duas marcas)")
+        # as duas marcas precisam passar: o risco é o da que está mais longe
+        fracao = min(c.mm_1h / lim_1h if lim_1h else 1, c.mm_3h / lim_3h if lim_3h else 1)
         linhas.append(f"   Nível de risco: {_barra(fracao)} {min(100, round(fracao * 100))}% do limite")
     elif _alagamento_medido(av):
         pela_chuva = any(m.nivel >= N.PERIGO and m.codigo in _ALAGAMENTO_MEDIDO - _RIO for m in av.motivos)
@@ -353,7 +379,7 @@ def _rodape(av: Avaliacao, modo: ModoAviso) -> list[str]:
                 "<i>Se notar rachaduras novas, portas ou janelas emperrando, estalos, água barrenta brotando do chão "
                 "ou árvores e postes inclinando, saia de casa e vá para um lugar seguro. Defesa Civil 199 · Bombeiros 193.</i>"
             )
-        else:
+        elif not _perigo_de_alagar(av):  # senão o rodapé de emergência abaixo já traz os telefones
             linhas.append("<i>Defesa Civil 199 · Bombeiros 193.</i>")
     elif C.DESLIZAMENTO_ALERTA in codigos and modo is ModoAviso.DETALHADO:
         linhas.append("<i>Fique atento a rachaduras novas, estalos e água barrenta na encosta. Defesa Civil 199.</i>")
