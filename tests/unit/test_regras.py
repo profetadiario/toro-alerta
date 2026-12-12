@@ -22,12 +22,19 @@ def test_sem_dado_nenhum_e_normal(lim):
 @pytest.mark.parametrize(
     ("chuva", "esperado", "codigo"),
     [
-        (acumulados(mm_1h=25), N.PERIGO, C.CHUVA_1H_PERIGO),
-        (acumulados(mm_1h=10, mm_3h=35), N.PERIGO, C.CHUVA_3H_PERIGO),
-        (acumulados(mm_1h=15, mm_72h=70), N.PERIGO, C.CHUVA_1H_SOLO_ENCHARCADO),
+        # PERIGO só passando das duas marcas: 23 mm em 1 h E 30 mm em 3 h
+        (acumulados(mm_1h=23, mm_3h=30), N.PERIGO, C.CHUVA_PERIGO),
+        # pancada curta: 1 h passou, 3 h não
+        (acumulados(mm_1h=28, mm_3h=29), N.ALERTA, C.CHUVA_1H_ALERTA),
+        # chuva longa e fraca: 3 h passou, 1 h não
+        (acumulados(mm_1h=10, mm_3h=40), N.ALERTA, C.CHUVA_3H_ALERTA),
+        (acumulados(mm_1h=22.9, mm_3h=60), N.ALERTA, C.CHUVA_1H_ALERTA),
+        # solo encharcado (72 h >= 70) baixa as marcas para 15 mm em 1 h e 25 mm em 3 h
+        (acumulados(mm_1h=15, mm_3h=25, mm_72h=70), N.PERIGO, C.CHUVA_PERIGO_SOLO_ENCHARCADO),
+        (acumulados(mm_1h=15, mm_3h=24, mm_72h=70), N.ALERTA, C.CHUVA_1H_ALERTA),
         (acumulados(mm_1h=15), N.ALERTA, C.CHUVA_1H_ALERTA),
         (acumulados(mm_72h=70), N.ATENCAO, C.SOLO_ENCHARCADO),
-        (acumulados(mm_1h=14.9, mm_3h=34.9, mm_72h=69.9), N.NORMAL, None),
+        (acumulados(mm_1h=14.9, mm_3h=29.9, mm_72h=69.9), N.NORMAL, None),
     ],
 )
 def test_limiares_de_chuva(lim, chuva, esperado, codigo):
@@ -51,8 +58,10 @@ def test_limiares_de_chuva(lim, chuva, esperado, codigo):
         ("2026-02-23", 31.6, 62.6, 129.4),
         ("2026-02-25", 65.8, 107.0, 203.6),
         # Novembro/2026: números da imprensa (pluviômetro do bairro ou Defesa
-        # Civil), não da A518. Sem dado de 3 h, usa o de 1 h; sem dado dos dias
-        # anteriores, 0 (pior caso). 22/11 fica de fora: só há 57,9 mm em 6 h.
+        # Civil), não da A518. Sem dado de 3 h, usa o de 1 h (a de 3 h foi pelo
+        # menos isso); sem dado dos dias anteriores, 0 (pior caso). 22/11 fica de
+        # fora: só há 57,9 mm em 6 h. O menor 1 h (23,4 em 13/01/2026) e o menor
+        # 3 h (31 em 20/11/2026) definem as marcas de 23 e 30 mm.
         ("2026-11-05", 76.0, 76.0, 0.0),
         ("2026-11-16", 27.8, 37.1, 0.0),
         ("2026-11-20", 31.0, 31.0, 0.0),
@@ -78,8 +87,11 @@ def test_chuva_da_semana_so_pesa_perto_do_rio(lim, mm_7d, esperado, codigo):
 
 
 def test_radar_forte_so_vira_perigo_com_pluviometro_confirmando(lim):
-    av = avaliar(local(), condicoes(acumulados(mm_1h=26), radar_local=AmostraRadar(48, 0.5)), lim)
+    av = avaliar(local(), condicoes(acumulados(mm_1h=26, mm_3h=32), radar_local=AmostraRadar(48, 0.5)), lim)
     assert av.nivel is N.PERIGO and C.RADAR_FORTE_NO_LOCAL in codigos(av)
+    # 26 mm na hora, mas só isso em 3 h: radar forte não basta, fica laranja
+    av = avaliar(local(), condicoes(acumulados(mm_1h=26, mm_3h=26), radar_local=AmostraRadar(48, 0.5)), lim)
+    assert av.nivel is N.ALERTA
     # 16 mm/h com radar forte: chuva forte, mas ainda laranja
     av = avaliar(local(), condicoes(acumulados(mm_1h=16), radar_local=AmostraRadar(48, 0.5)), lim)
     assert av.nivel is N.ALERTA
@@ -157,19 +169,20 @@ def test_nivel_do_rio_ignorado_longe_do_rio_ou_sem_leitura(lim):
 
 
 def test_margem_explica_quanto_falta(lim):
-    av = avaliar(local(), condicoes(acumulados(mm_3h=10, mm_72h=50)), lim)
+    av = avaliar(local(), condicoes(acumulados(mm_1h=3, mm_3h=10, mm_72h=50)), lim)
     margem = next(m for m in av.motivos if m.codigo is C.MARGEM_PARA_ALAGAR)
-    assert margem.valores == {"mm_72h": 50, "limite_1h": 25, "falta_3h": 25, "limite_3h": 35}
+    assert margem.valores == {"mm_72h": 50, "limite_1h": 23, "limite_3h": 30, "falta_1h": 20, "falta_3h": 20}
 
 
 def test_margem_com_solo_encharcado_usa_limite_menor(lim):
     av = avaliar(local(), condicoes(acumulados(mm_72h=80)), lim)
     margem = next(m for m in av.motivos if m.codigo is C.MARGEM_PARA_ALAGAR)
     assert margem.valores["limite_1h"] == lim.chuva_1h_perigo_solo_encharcado_mm
+    assert margem.valores["limite_3h"] == lim.chuva_3h_perigo_solo_encharcado_mm
 
 
 def test_sem_margem_quando_ja_e_perigo_ou_seco(lim):
-    assert C.MARGEM_PARA_ALAGAR not in codigos(avaliar(local(), condicoes(acumulados(mm_1h=30)), lim))
+    assert C.MARGEM_PARA_ALAGAR not in codigos(avaliar(local(), condicoes(acumulados(mm_1h=30, mm_3h=40)), lim))
     assert C.MARGEM_PARA_ALAGAR not in codigos(avaliar(local(), condicoes(acumulados(mm_72h=5)), lim))
 
 
