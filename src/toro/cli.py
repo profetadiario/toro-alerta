@@ -134,6 +134,7 @@ def cmd_rodar(args: argparse.Namespace) -> int:
             areas_deslizamento=tuple(
                 a for a in _areas_risco(cfg) if a.frente is Frente.GEOLOGICA and a.grau >= cfg.limiares.deslizamento_grau_minimo
             ),
+            margem_blocos_km=cfg.limiares.queda_blocos_margem_m / 1000,
         )
         try:
             n = bot.processar(dados)

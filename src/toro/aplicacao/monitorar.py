@@ -38,6 +38,26 @@ def avaliar_local(p: Panorama, local: Local, lim: Limiares) -> Avaliacao:
     return regras.avaliar(local, condicoes_no_ponto(p, local.posicao, local.perto_do_rio, lim), lim)
 
 
+def _registrar_queda_blocos(av: Avaliacao, tipo: TipoAviso, p: Panorama) -> None:
+    """Uma linha por aviso de encosta de blocos, para calibrar os limites depois.
+
+    Sem dados pessoais: só a área (pública, da Defesa Civil), o nível e a chuva.
+    """
+    m = next((m for m in av.motivos if "queda_blocos" in m.valores), None)
+    if m is None:
+        return
+    log.warning(
+        "DISPARO QUEDA DE BLOCOS em=%s tipo=%s nivel=%s 1h=%.1f 24h=%.1f 72h=%.1f estacoes=%s",
+        p.agora.isoformat(timespec="minutes"),
+        tipo.value,
+        av.nivel.name,
+        float(m.valores["mm_1h"]),
+        float(m.valores["mm_24h"]),
+        float(m.valores["mm_72h"]),
+        ",".join(av.condicoes.estacoes_usadas),
+    )
+
+
 def ciclo(p: Panorama, dados: Instantaneo, canais: dict[str, CanalMensagens], lim: Limiares) -> Relatorio:
     rel = Relatorio()
     for inscrito in list(dados.inscritos.values()):
@@ -64,6 +84,7 @@ def ciclo(p: Panorama, dados: Instantaneo, canais: dict[str, CanalMensagens], li
                     rel.falhas_envio += 1
                     continue  # não grava o estado: tenta de novo no próximo ciclo
                 rel.avisos_enviados += 1
+                _registrar_queda_blocos(av, decisao.tipo, p)
                 rel.enviados.append((chave, av, decisao.tipo, inscrito.modo))
             dados.avisos[chave] = decisao.novo_estado
     return rel

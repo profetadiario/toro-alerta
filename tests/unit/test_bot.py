@@ -445,3 +445,47 @@ def test_limite_atingido_entre_o_pino_e_o_nome_e_explicado():
     dados, c = rodar("Sexto", dados=dados)
     assert "5" in c.textos()[-1]
     assert len(locais(dados)) == 5
+
+
+# ---------------- /queda: morador relata queda de pedra ----------------
+
+
+def _area_blocos():  # type: ignore[no-untyped-def]
+    lado = 0.002
+    p = PRACA_SAO_MATEUS
+    anel = ((p.lon - lado, p.lat - lado), (p.lon + lado, p.lat - lado), (p.lon + lado, p.lat + lado), (p.lon - lado, p.lat - lado))
+    return AreaRisco("blocos1", Frente.GEOLOGICA, GrauRisco.R3, "Queda de blocos", "Paineiras", "C1", ((anel,),))
+
+
+def _dados_com_vizinhos():  # type: ignore[no-untyped-def]
+    from toro.dominio.modelos import Inscrito, Local
+
+    p = PRACA_SAO_MATEUS
+    vizinho_80m = Coordenada(p.lat, p.lon + 0.002 + 0.00078)  # fora do polígono, dentro da margem
+    dados = Instantaneo()
+    dados.inscritos = {
+        "telegram:42": Inscrito("telegram:42", "telegram", "42", "Ana", (Local("casa", "Casa", p, False),)),
+        "telegram:7": Inscrito("telegram:7", "telegram", "7", "Bia", (Local("ap", "Apê", vizinho_80m, False),)),
+        "telegram:8": Inscrito("telegram:8", "telegram", "8", "Caio", (Local("x", "Trabalho", BEIRA_RIO, False),)),
+        "telegram:9": Inscrito("telegram:9", "telegram", "9", "Duda", (Local("y", "Casa", p, False),), ativo=False),
+    }
+    return dados
+
+
+def test_queda_relatada_avisa_na_hora_os_vizinhos_da_mesma_encosta():
+    _, c = rodar("/queda", dados=_dados_com_vizinhos(), areas=(_area_blocos(),))
+    para = {m.destino: m.texto for m in c.enviadas}
+    assert set(para) == {"7", "42"}  # vizinho a 80 m + confirmação; longe e pausado ficam de fora
+    assert "QUEDA DE PEDRA RELATADA" in para["7"] and "Apê" in para["7"] and "199" in para["7"]
+    assert "Ana" not in para["7"]  # não expõe quem relatou
+    assert "avisei 1 pessoa" in para["42"] and "199" in para["42"]
+
+
+def test_queda_relatada_longe_de_encosta_de_blocos_so_orienta():
+    dados = _dados_com_vizinhos()
+    dados.inscritos["telegram:42"] = dados.inscritos["telegram:8"].__class__(
+        "telegram:42", "telegram", "42", "Ana", dados.inscritos["telegram:8"].locais
+    )
+    _, c = rodar("/queda", dados=dados, areas=(_area_blocos(),))
+    assert [m.destino for m in c.enviadas] == ["42"]
+    assert c.textos()[0] == txt.QUEDA_SEM_ENCOSTA

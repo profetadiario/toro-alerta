@@ -51,12 +51,15 @@ class Limiares:
     deslizamento_24h_perigo_mm: float = 90
     # Queda de blocos (encosta de rocha fraturada, ex.: pedreira do Morro do Cristo):
     # pedra cai com pouca chuva, então os limites são bem mais baixos e olham também
-    # a chuva de 1 h. "Sair" vira PERIGO. Vale para quem está até a margem da área.
+    # a chuva de 1 h. Atenção -> ATENÇÃO; dormir fora -> ALERTA; sair até a vistoria
+    # -> PERIGO. Só chuva medida (nada de previsão). Vale até a margem da área.
     queda_blocos_72h_atencao_mm: float = 30
     queda_blocos_1h_atencao_mm: float = 10
-    queda_blocos_72h_sair_mm: float = 40
-    queda_blocos_1h_sair_mm: float = 15
-    queda_blocos_margem_m: float = 150
+    queda_blocos_72h_dormir_fora_mm: float = 60
+    queda_blocos_24h_dormir_fora_mm: float = 40
+    queda_blocos_1h_dormir_fora_mm: float = 20
+    queda_blocos_72h_vistoria_mm: float = 120
+    queda_blocos_margem_m: float = 100
 
     def __post_init__(self) -> None:
         for f in fields(self):
@@ -74,10 +77,10 @@ class Limiares:
             raise ErroDominio("limiares de deslizamento em 72 h fora de ordem (atenção <= alerta <= perigo)")
         if not self.deslizamento_24h_alerta_mm <= self.deslizamento_24h_perigo_mm:
             raise ErroDominio("limiares de deslizamento em 24 h fora de ordem (alerta <= perigo)")
-        if not self.queda_blocos_72h_atencao_mm <= self.queda_blocos_72h_sair_mm:
-            raise ErroDominio("limiares de queda de blocos em 72 h fora de ordem (atenção <= sair)")
-        if not self.queda_blocos_1h_atencao_mm <= self.queda_blocos_1h_sair_mm:
-            raise ErroDominio("limiares de queda de blocos em 1 h fora de ordem (atenção <= sair)")
+        if not self.queda_blocos_72h_atencao_mm <= self.queda_blocos_72h_dormir_fora_mm <= self.queda_blocos_72h_vistoria_mm:
+            raise ErroDominio("limiares de queda de blocos em 72 h fora de ordem (atenção <= dormir fora <= vistoria)")
+        if not self.queda_blocos_1h_atencao_mm <= self.queda_blocos_1h_dormir_fora_mm:
+            raise ErroDominio("limiares de queda de blocos em 1 h fora de ordem (atenção <= dormir fora)")
         if not self.radar_raio_local_km <= self.radar_raio_aproximacao_km:
             raise ErroDominio("raio local do radar deve ser <= raio de aproximação")
 

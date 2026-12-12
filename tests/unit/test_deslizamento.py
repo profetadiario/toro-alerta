@@ -8,7 +8,7 @@ from toro.apresentacao import mensagens as txt
 from toro.dominio.areas_risco import AreaRisco, Frente, GrauRisco
 from toro.dominio.limiares import Limiares
 from toro.dominio.modelos import CodigoMotivo as C
-from toro.dominio.modelos import ErroDominio
+from toro.dominio.modelos import ErroDominio, ModoAviso
 from toro.dominio.modelos import NivelRisco as N
 from toro.dominio.politica import TipoAviso
 from toro.dominio.regras import avaliar
@@ -116,13 +116,16 @@ def area_blocos(grau=GrauRisco.R3, id="b"):  # type: ignore[no-untyped-def]
         (acumulados(mm_72h=25), N.NORMAL),
         (acumulados(mm_72h=32), N.ATENCAO),
         (acumulados(mm_1h=11), N.ATENCAO),
-        (acumulados(mm_72h=42), N.PERIGO),
-        (acumulados(mm_1h=16), N.PERIGO),
+        (acumulados(mm_72h=59), N.ATENCAO),
+        (acumulados(mm_72h=62), N.ALERTA),
+        (acumulados(mm_24h=41), N.ALERTA),
+        (acumulados(mm_1h=21), N.ALERTA),
+        (acumulados(mm_72h=125), N.PERIGO),
     ],
 )
 def test_queda_de_blocos_usa_limites_baixos(chuva, nivel):
     av = avaliar(local(), condicoes(chuva, areas=(area_blocos(),)), LIM)
-    desl = [m for m in av.motivos if m.codigo in {C.DESLIZAMENTO_ATENCAO, C.DESLIZAMENTO_PERIGO}]
+    desl = [m for m in av.motivos if m.codigo in {C.DESLIZAMENTO_ATENCAO, C.DESLIZAMENTO_ALERTA, C.DESLIZAMENTO_PERIGO}]
     if nivel is N.NORMAL:
         assert not desl
     else:
@@ -138,21 +141,40 @@ def test_margem_vale_so_para_queda_de_blocos():
     from toro.dominio.areas_risco import areas_no_ponto
     from toro.dominio.modelos import Coordenada
 
-    # ~90 m e ~310 m a leste da borda da área
-    perto = Coordenada(P.lat, P.lon + LADO + 0.0009)
-    longe = Coordenada(P.lat, P.lon + LADO + 0.0030)
+    # ~80 m e ~200 m a leste da borda da área
+    perto = Coordenada(P.lat, P.lon + LADO + 0.00078)
+    longe = Coordenada(P.lat, P.lon + LADO + 0.0019)
     areas = (area_blocos(), area(id="solo"))
-    assert {a.id for a in areas_no_ponto(perto, areas, margem_blocos_km=0.15)} == {"b"}
-    assert areas_no_ponto(longe, areas, margem_blocos_km=0.15) == ()
+    assert {a.id for a in areas_no_ponto(perto, areas, margem_blocos_km=0.1)} == {"b"}
+    assert areas_no_ponto(longe, areas, margem_blocos_km=0.1) == ()
     assert areas_no_ponto(perto, areas) == ()
 
 
-def test_mensagem_de_queda_de_blocos_manda_sair():
-    av = avaliar(local(), condicoes(acumulados(mm_72h=42), areas=(area_blocos(),)), LIM)
-    texto = txt.aviso(av, TipoAviso.SUBIU)
-    assert "HORA DE SAIR" in texto and "24 horas" in texto and "199" in texto
+@pytest.mark.parametrize(
+    ("chuva", "trechos"),
+    [
+        (acumulados(mm_72h=32), ("atenção à encosta", "mochila", "/queda")),
+        (acumulados(mm_72h=62), ("DORMIR FORA", "24 horas", "199")),
+        (acumulados(mm_72h=125), ("SAIR ATÉ A VISTORIA", "vistoria da Defesa Civil", "199")),
+    ],
+)
+def test_mensagens_de_queda_de_blocos(chuva, trechos):
+    av = avaliar(local(), condicoes(chuva, areas=(area_blocos(),)), LIM)
+    for modo in ModoAviso:
+        texto = txt.aviso(av, TipoAviso.SUBIU, modo)
+        if modo is ModoAviso.SIMPLES:
+            assert all(t in texto for t in trechos), texto
+        assert "ruas alagadas" not in texto
 
 
-def test_limiares_de_queda_de_blocos_validados():
+@pytest.mark.parametrize(
+    "valores",
+    [
+        {"queda_blocos_72h_atencao_mm": 70},
+        {"queda_blocos_72h_vistoria_mm": 50},
+        {"queda_blocos_1h_atencao_mm": 25},
+    ],
+)
+def test_limiares_de_queda_de_blocos_validados(valores):
     with pytest.raises(ErroDominio):
-        Limiares(queda_blocos_72h_atencao_mm=50, queda_blocos_72h_sair_mm=40)
+        Limiares(**valores)

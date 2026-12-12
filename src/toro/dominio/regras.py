@@ -117,8 +117,14 @@ def _regras_queda_blocos(cond: CondicoesLocais, lim: Limiares) -> list[Motivo]:
         "mm_24h": c.mm_24h,
         "mm_72h": c.mm_72h,
     }
-    if c.mm_72h >= lim.queda_blocos_72h_sair_mm or c.mm_1h >= lim.queda_blocos_1h_sair_mm:
+    if c.mm_72h >= lim.queda_blocos_72h_vistoria_mm:
         return [Motivo(C.DESLIZAMENTO_PERIGO, N.PERIGO, v)]
+    if (
+        c.mm_72h >= lim.queda_blocos_72h_dormir_fora_mm
+        or c.mm_24h >= lim.queda_blocos_24h_dormir_fora_mm
+        or c.mm_1h >= lim.queda_blocos_1h_dormir_fora_mm
+    ):
+        return [Motivo(C.DESLIZAMENTO_ALERTA, N.ALERTA, v)]
     if c.mm_72h >= lim.queda_blocos_72h_atencao_mm or c.mm_1h >= lim.queda_blocos_1h_atencao_mm:
         return [Motivo(C.DESLIZAMENTO_ATENCAO, N.ATENCAO, v)]
     return []
