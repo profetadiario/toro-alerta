@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 from enum import IntEnum, StrEnum
+from itertools import pairwise
 
 from .modelos import Coordenada, ErroDominio
 
@@ -86,13 +87,47 @@ class AreaRisco:
                 return True
         return False
 
+    @property
+    def queda_de_blocos(self) -> bool:
+        """Queda, rolamento ou tombamento de blocos de rocha (não escorregamento de solo)."""
+        return self.frente is Frente.GEOLOGICA and "bloco" in self.processo.lower()
+
+    def distancia_km(self, ponto: Coordenada) -> float:
+        """0 dentro da área; fora, distância aproximada até a borda externa mais próxima."""
+        if self.contem(ponto):
+            return 0.0
+        kx = 111.32 * math.cos(math.radians(ponto.lat))
+        ky = 110.57
+        melhor = math.inf
+        for poligono in self.poligonos:
+            externo = poligono[0]
+            for (x1, y1), (x2, y2) in pairwise(externo):
+                ax, ay = (x1 - ponto.lon) * kx, (y1 - ponto.lat) * ky
+                bx, by = (x2 - ponto.lon) * kx, (y2 - ponto.lat) * ky
+                dx, dy = bx - ax, by - ay
+                comp2 = dx * dx + dy * dy
+                t = 0.0 if comp2 == 0 else max(0.0, min(1.0, -(ax * dx + ay * dy) / comp2))
+                melhor = min(melhor, math.hypot(ax + t * dx, ay + t * dy))
+        return melhor
+
 
 def areas_no_ponto(
     ponto: Coordenada,
     areas: tuple[AreaRisco, ...],
     frente: Frente | None = None,
     grau_minimo: GrauRisco = GrauRisco.R1,
+    margem_blocos_km: float = 0.0,
 ) -> tuple[AreaRisco, ...]:
-    """Áreas que contêm o ponto, da mais grave para a menos grave."""
-    achadas = [a for a in areas if (frente is None or a.frente is frente) and a.grau >= grau_minimo and a.contem(ponto)]
+    """Áreas que contêm o ponto, da mais grave para a menos grave.
+
+    Áreas de queda de blocos também valem para quem está a até `margem_blocos_km`
+    da borda: o polígono marca a encosta, e a pedra rola até o pé dela.
+    """
+
+    def alcanca(a: AreaRisco) -> bool:
+        if a.contem(ponto):
+            return True
+        return margem_blocos_km > 0 and a.queda_de_blocos and a.distancia_km(ponto) <= margem_blocos_km
+
+    achadas = [a for a in areas if (frente is None or a.frente is frente) and a.grau >= grau_minimo and alcanca(a)]
     return tuple(sorted(achadas, key=lambda a: (-a.grau, a.id)))

@@ -1,5 +1,7 @@
 """Avisos de deslizamento para locais dentro de área de risco geológico."""
 
+from dataclasses import replace
+
 import pytest
 
 from tests.conftest import AGORA, PRACA_SAO_MATEUS, acumulados, condicoes, local
@@ -8,7 +10,7 @@ from toro.apresentacao import mensagens as txt
 from toro.dominio.areas_risco import AreaRisco, Frente, GrauRisco
 from toro.dominio.limiares import Limiares
 from toro.dominio.modelos import CodigoMotivo as C
-from toro.dominio.modelos import ErroDominio
+from toro.dominio.modelos import ErroDominio, ModoAviso
 from toro.dominio.modelos import NivelRisco as N
 from toro.dominio.politica import TipoAviso
 from toro.dominio.regras import avaliar
@@ -99,5 +101,92 @@ def test_coleta_marca_as_areas_do_ponto():
     ],
 )
 def test_limiares_de_deslizamento_validados(valores):
+    with pytest.raises(ErroDominio):
+        Limiares(**valores)
+
+
+# ---------------- Queda de blocos (encosta de rocha) ----------------
+
+
+def local_encosta():  # type: ignore[no-untyped-def]
+    return replace(local(), aviso_encosta=True)
+
+
+def test_sem_aceitar_os_avisos_da_encosta_vale_so_a_regra_geral():
+    av = avaliar(local(), condicoes(acumulados(mm_72h=62), areas=(area_blocos(),)), LIM)
+    assert av.nivel == N.ATENCAO  # regra geral de deslizamento (50 mm), não "dormir fora"
+    assert all("queda_blocos" not in m.valores for m in av.motivos)
+
+
+def area_blocos(grau=GrauRisco.R3, id="b"):  # type: ignore[no-untyped-def]
+    return AreaRisco(id, Frente.GEOLOGICA, grau, "Queda de blocos", "Paineiras", "C_21_L2_S8", ((ANEL,),))
+
+
+@pytest.mark.parametrize(
+    ("chuva", "nivel"),
+    [
+        (acumulados(mm_72h=25), N.NORMAL),
+        (acumulados(mm_72h=32), N.ATENCAO),
+        (acumulados(mm_1h=11), N.ATENCAO),
+        (acumulados(mm_72h=59), N.ATENCAO),
+        (acumulados(mm_72h=62), N.ALERTA),
+        (acumulados(mm_24h=41), N.ALERTA),
+        (acumulados(mm_1h=21), N.ALERTA),
+        (acumulados(mm_72h=125), N.PERIGO),
+    ],
+)
+def test_queda_de_blocos_usa_limites_baixos(chuva, nivel):
+    av = avaliar(local_encosta(), condicoes(chuva, areas=(area_blocos(),)), LIM)
+    desl = [m for m in av.motivos if m.codigo in {C.DESLIZAMENTO_ATENCAO, C.DESLIZAMENTO_ALERTA, C.DESLIZAMENTO_PERIGO}]
+    if nivel is N.NORMAL:
+        assert not desl
+    else:
+        assert desl[0].nivel == nivel and desl[0].valores["queda_blocos"] == "sim"
+
+
+def test_queda_de_blocos_r2_nao_avisa():
+    av = avaliar(local_encosta(), condicoes(acumulados(mm_72h=65), areas=(area_blocos(GrauRisco.R2),)), LIM)
+    assert av.nivel == N.NORMAL
+
+
+def test_margem_vale_so_para_queda_de_blocos():
+    from toro.dominio.areas_risco import areas_no_ponto
+    from toro.dominio.modelos import Coordenada
+
+    # ~80 m e ~200 m a leste da borda da área
+    perto = Coordenada(P.lat, P.lon + LADO + 0.00078)
+    longe = Coordenada(P.lat, P.lon + LADO + 0.0019)
+    areas = (area_blocos(), area(id="solo"))
+    assert {a.id for a in areas_no_ponto(perto, areas, margem_blocos_km=0.1)} == {"b"}
+    assert areas_no_ponto(longe, areas, margem_blocos_km=0.1) == ()
+    assert areas_no_ponto(perto, areas) == ()
+
+
+@pytest.mark.parametrize(
+    ("chuva", "trechos"),
+    [
+        (acumulados(mm_72h=32), ("atenção à encosta", "mochila", "/queda")),
+        (acumulados(mm_72h=62), ("DORMIR FORA", "24 horas", "199")),
+        (acumulados(mm_72h=125), ("SAIR ATÉ A VISTORIA", "vistoria da Defesa Civil", "199")),
+    ],
+)
+def test_mensagens_de_queda_de_blocos(chuva, trechos):
+    av = avaliar(local_encosta(), condicoes(chuva, areas=(area_blocos(),)), LIM)
+    for modo in ModoAviso:
+        texto = txt.aviso(av, TipoAviso.SUBIU, modo)
+        if modo is ModoAviso.SIMPLES:
+            assert all(t in texto for t in trechos), texto
+        assert "ruas alagadas" not in texto
+
+
+@pytest.mark.parametrize(
+    "valores",
+    [
+        {"queda_blocos_72h_atencao_mm": 70},
+        {"queda_blocos_72h_vistoria_mm": 50},
+        {"queda_blocos_1h_atencao_mm": 25},
+    ],
+)
+def test_limiares_de_queda_de_blocos_validados(valores):
     with pytest.raises(ErroDominio):
         Limiares(**valores)
