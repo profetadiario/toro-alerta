@@ -474,11 +474,31 @@ AJUDA = (
     "Se um lugar seu fica numa área de risco de deslizamento mapeada pela Defesa Civil, também aviso quando "
     "a chuva acumulada deixa a encosta perigosa ⛰️\n"
     "/queda — ouviu estalo ou viu pedra nova caindo de encosta de pedra? Mande isso e eu aviso na hora "
-    "quem mora perto da mesma encosta 🪨\n\n"
+    "quem mora perto da mesma encosta 🪨 · /encosta — ligar ou desligar os avisos da encosta\n\n"
     "<b>Níveis</b>: 🟡 atenção · 🟠 alerta · 🔴 perigo. "
     "Aviso quando o nível sobe, repito se o alerta durar 3 h e aviso quando normaliza.\n\n"
     "<i>Eu respondo em lotes, então pode levar alguns minutinhos ⏳</i>"
 )
+BOTAO_ENCOSTA_SIM = "✅ Quero"
+BOTAO_ENCOSTA_NAO = "❌ Não quero"
+PERGUNTA_ENCOSTA = (
+    "🪨 Esse lugar fica a menos de 100 m de uma <b>encosta de pedra com risco de queda de blocos</b> "
+    "mapeada pela Defesa Civil.\n\n"
+    "Quer receber os avisos especiais dessa encosta? Eles usam limites de chuva mais baixos:\n"
+    "🟡 <b>Atenção</b> (30 mm em 3 dias ou 10 mm em 1 h): evitar os cômodos do lado da encosta\n"
+    "🟠 <b>Dormir fora</b> (60 mm em 3 dias, 40 mm em 24 h ou 20 mm em 1 h)\n"
+    "🔴 <b>Sair até a vistoria</b> (120 mm em 3 dias)\n"
+    "🔴 <b>Queda relatada</b>: quando um vizinho mandar /queda, você é avisado na hora, com ou sem chuva.\n\n"
+    "<i>Não substitui a vistoria da Defesa Civil (199).</i>"
+)
+PERGUNTA_ENCOSTA_DE_NOVO = "Toque em <b>✅ Quero</b> ou <b>❌ Não quero</b>."
+ENCOSTA_ATIVADA = (
+    "Pronto 🪨 Vou mandar os avisos da encosta para os seus lugares perto dela.\n"
+    "Ouviu estalo ou viu pedra nova? Saia de perto e mande /queda: eu aviso os vizinhos na hora. "
+    "Para mudar de ideia: /encosta"
+)
+ENCOSTA_RECUSADA = "Tudo bem, sem os avisos da encosta. Se mudar de ideia: /encosta"
+ENCOSTA_SEM_LOCAL = "Nenhum lugar seu fica perto de uma encosta de queda de blocos mapeada pela Defesa Civil."
 QUEDA_SEM_ENCOSTA = (
     "Nenhum lugar seu fica junto a uma encosta de queda de blocos mapeada pela Defesa Civil, "
     "então não tenho vizinhos para avisar.\n\n"
@@ -719,6 +739,7 @@ COMANDOS: tuple[tuple[str, str], ...] = (
     ("trajetos", "Ver seus trajetos"),
     ("remover_trajeto", "Remover um trajeto"),
     ("queda", "Ouvi estalo ou vi pedra caindo: avisar os vizinhos"),
+    ("encosta", "Avisos da encosta de pedra (ligar ou desligar)"),
     ("modo", "Avisos simples ou detalhados"),
     ("parar", "Pausar os avisos"),
     ("voltar", "Reativar os avisos"),

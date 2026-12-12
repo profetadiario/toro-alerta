@@ -130,12 +130,13 @@ def _regras_queda_blocos(cond: CondicoesLocais, lim: Limiares) -> list[Motivo]:
     return []
 
 
-def _regras_deslizamento(cond: CondicoesLocais, lim: Limiares) -> list[Motivo]:
+def _regras_deslizamento(local: Local, cond: CondicoesLocais, lim: Limiares) -> list[Motivo]:
     """Chuva acumulada sobre um local dentro de área de risco geológico mapeada.
 
-    Em área de queda de blocos vale o pior entre a regra de blocos e a geral.
+    Os avisos de queda de blocos são opcionais (a pessoa aceita no cadastro ou em
+    /encosta); quem aceitou recebe o pior entre a regra de blocos e a geral.
     """
-    blocos = _regras_queda_blocos(cond, lim)
+    blocos = _regras_queda_blocos(cond, lim) if local.aviso_encosta else []
     geral = _regras_deslizamento_geral(cond, lim)
     if blocos and (not geral or blocos[0].nivel >= geral[0].nivel):
         return blocos
@@ -213,7 +214,9 @@ def _pontos_que_costumam_alagar(cond: CondicoesLocais, lim: Limiares, motivos: l
 
 
 def avaliar(local: Local, cond: CondicoesLocais, lim: Limiares) -> Avaliacao:
-    motivos = _regras_chuva(local, cond, lim) + _regras_radar(cond, lim) + _regras_nivel_rio(local, cond) + _regras_deslizamento(cond, lim)
+    motivos = (
+        _regras_chuva(local, cond, lim) + _regras_radar(cond, lim) + _regras_nivel_rio(local, cond) + _regras_deslizamento(local, cond, lim)
+    )
     nivel = max((m.nivel for m in motivos), default=N.NORMAL)
     motivos += _margem(cond, lim, nivel)
     inundacao = [a for a in cond.areas_risco if a.frente is Frente.HIDROLOGICA]

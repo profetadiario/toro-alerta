@@ -28,7 +28,7 @@ import logging
 import re
 import unicodedata
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import time
 
 from ..apresentacao import mensagens as txt
@@ -65,6 +65,7 @@ _PEDINDO_PONTO = {
 }
 DISTANCIA_MINIMA_KM = 0.2
 ESCOLHENDO_MODO = "escolhendo_modo"
+PERGUNTANDO_ENCOSTA = "perguntando_encosta"
 
 _SIM = {"sim", "s", "isso", "e ai", "e aí", "eh ai", "é aí", "isso mesmo", "certo", "exato", "ok", "👍"}
 _NAO = {"nao", "não", "n", "nao e", "não é", "errado", "nope"}
@@ -264,6 +265,8 @@ class ProcessadorBot:
                 self._escolher_remocao_trajeto(dados, insc, conversa, texto)
             case "escolhendo_modo":
                 self._escolher_modo(dados, insc, conversa, texto)
+            case "perguntando_encosta":
+                self._responder_encosta(dados, insc, conversa, texto)
             case _:
                 self._texto_livre(insc, conversa, texto)
 
@@ -313,6 +316,8 @@ class ProcessadorBot:
                     self._remover_trajeto(dados, insc, conversa, arg)
                 else:
                     self._escolher_trajeto_para(insc, conversa, ESCOLHENDO_REMOCAO_TRAJETO, txt.ESCOLHER_REMOCAO_TRAJETO)
+            case "/encosta":
+                self._comando_encosta(insc, conversa)
             case "/queda" | "/pedra":
                 self._relatar_queda(dados, insc)
             case "/ajuda" | "/help":
@@ -343,7 +348,7 @@ class ProcessadorBot:
         for outro in dados.inscritos.values():
             if outro.id == insc.id or not outro.ativo or outro.canal != self.canal.nome:
                 continue
-            perto = next((loc for loc in outro.locais if self._encostas_de_blocos(loc.posicao) & encostas), None)
+            perto = next((loc for loc in outro.locais if loc.aviso_encosta and self._encostas_de_blocos(loc.posicao) & encostas), None)
             if perto is None:
                 continue
             if self.canal.enviar(MensagemSaida(outro.destino, txt.queda_relatada(perto.rotulo))):
@@ -436,8 +441,32 @@ class ProcessadorBot:
             return
         dados.inscritos[insc.id] = atualizado
         conversa.limpar()
-        risco = areas_no_ponto(pos, self.areas_deslizamento, margem_blocos_km=self.margem_blocos_km)
+        risco = areas_no_ponto(pos, self.areas_deslizamento)
         self._responder(insc.destino, txt.local_salvo(rotulo, perto, risco[0] if risco else None), remover=True)
+        if self._encostas_de_blocos(pos):
+            self._perguntar_encosta(insc, conversa)
+
+    # ---------------- avisos especiais de encosta de blocos (opcionais) ----------------
+    def _perguntar_encosta(self, insc: Inscrito, conversa: Conversa) -> None:
+        conversa.etapa = PERGUNTANDO_ENCOSTA
+        self._responder(insc.destino, txt.PERGUNTA_ENCOSTA, (Botao(txt.BOTAO_ENCOSTA_SIM), Botao(txt.BOTAO_ENCOSTA_NAO)))
+
+    def _comando_encosta(self, insc: Inscrito, conversa: Conversa) -> None:
+        if not any(self._encostas_de_blocos(loc.posicao) for loc in insc.locais):
+            self._responder(insc.destino, txt.ENCOSTA_SEM_LOCAL)
+            return
+        self._perguntar_encosta(insc, conversa)
+
+    def _responder_encosta(self, dados: Instantaneo, insc: Inscrito, conversa: Conversa, texto: str) -> None:
+        resposta = _normalizar(texto.replace(txt.BOTAO_ENCOSTA_SIM, "sim").replace(txt.BOTAO_ENCOSTA_NAO, "não"))
+        if resposta not in _SIM and resposta not in _NAO:
+            self._responder(insc.destino, txt.PERGUNTA_ENCOSTA_DE_NOVO, (Botao(txt.BOTAO_ENCOSTA_SIM), Botao(txt.BOTAO_ENCOSTA_NAO)))
+            return
+        aceitou = resposta in _SIM
+        locais = tuple(replace(loc, aviso_encosta=aceitou) if self._encostas_de_blocos(loc.posicao) else loc for loc in insc.locais)
+        dados.inscritos[insc.id] = replace(insc, locais=locais)
+        conversa.limpar()
+        self._responder(insc.destino, txt.ENCOSTA_ATIVADA if aceitou else txt.ENCOSTA_RECUSADA, remover=True)
 
     # ---------------- modo dos avisos ----------------
     def _escolher_modo(self, dados: Instantaneo, insc: Inscrito, conversa: Conversa, texto: str) -> None:

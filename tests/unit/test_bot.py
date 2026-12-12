@@ -465,7 +465,8 @@ def _dados_com_vizinhos():  # type: ignore[no-untyped-def]
     dados = Instantaneo()
     dados.inscritos = {
         "telegram:42": Inscrito("telegram:42", "telegram", "42", "Ana", (Local("casa", "Casa", p, False),)),
-        "telegram:7": Inscrito("telegram:7", "telegram", "7", "Bia", (Local("ap", "Apê", vizinho_80m, False),)),
+        "telegram:7": Inscrito("telegram:7", "telegram", "7", "Bia", (Local("ap", "Apê", vizinho_80m, False, True),)),
+        "telegram:6": Inscrito("telegram:6", "telegram", "6", "Edu", (Local("ap", "Apê", vizinho_80m, False),)),  # não aceitou
         "telegram:8": Inscrito("telegram:8", "telegram", "8", "Caio", (Local("x", "Trabalho", BEIRA_RIO, False),)),
         "telegram:9": Inscrito("telegram:9", "telegram", "9", "Duda", (Local("y", "Casa", p, False),), ativo=False),
     }
@@ -475,7 +476,7 @@ def _dados_com_vizinhos():  # type: ignore[no-untyped-def]
 def test_queda_relatada_avisa_na_hora_os_vizinhos_da_mesma_encosta():
     _, c = rodar("/queda", dados=_dados_com_vizinhos(), areas=(_area_blocos(),))
     para = {m.destino: m.texto for m in c.enviadas}
-    assert set(para) == {"7", "42"}  # vizinho a 80 m + confirmação; longe e pausado ficam de fora
+    assert set(para) == {"7", "42"}  # vizinho a 80 m que aceitou + confirmação; longe, pausado e sem opt-in ficam de fora
     assert "QUEDA DE PEDRA RELATADA" in para["7"] and "Apê" in para["7"] and "199" in para["7"]
     assert "Ana" not in para["7"]  # não expõe quem relatou
     assert "avisei 1 pessoa" in para["42"] and "199" in para["42"]
@@ -489,3 +490,26 @@ def test_queda_relatada_longe_de_encosta_de_blocos_so_orienta():
     _, c = rodar("/queda", dados=dados, areas=(_area_blocos(),))
     assert [m.destino for m in c.enviadas] == ["42"]
     assert c.textos()[0] == txt.QUEDA_SEM_ENCOSTA
+
+
+def test_cadastro_perto_de_encosta_de_blocos_pergunta_e_ativa_os_avisos():
+    dados, c = rodar({"loc": PRACA_SAO_MATEUS}, "Casa", txt.BOTAO_ENCOSTA_SIM, areas=(_area_blocos(),))
+    assert any("encosta de pedra" in t for t in c.textos())
+    assert locais(dados)[0].aviso_encosta is True
+    assert c.textos()[-1] == txt.ENCOSTA_ATIVADA and etapa(dados) == OCIOSA
+
+
+def test_cadastro_longe_de_encosta_nao_pergunta():
+    dados, c = rodar({"loc": BEIRA_RIO}, "Casa", areas=(_area_blocos(),))
+    assert not any("encosta de pedra" in t for t in c.textos())
+    assert locais(dados)[0].aviso_encosta is False
+
+
+def test_comando_encosta_liga_e_desliga_para_quem_ja_esta_cadastrado():
+    dados = _dados_com_vizinhos()
+    dados, c = rodar("/encosta", txt.BOTAO_ENCOSTA_SIM, dados=dados, areas=(_area_blocos(),))
+    assert locais(dados)[0].aviso_encosta is True
+    dados.cursores.clear()  # as mensagens de teste recomeçam do id 1
+    dados, c = rodar("/encosta", "não", dados=dados, areas=(_area_blocos(),))
+    assert locais(dados)[0].aviso_encosta is False
+    assert c.textos()[-1] == txt.ENCOSTA_RECUSADA

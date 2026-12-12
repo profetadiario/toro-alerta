@@ -148,6 +148,8 @@ class Local:
     rotulo: str
     posicao: Coordenada
     perto_do_rio: bool
+    # a pessoa aceitou os avisos especiais da encosta de queda de blocos perto dali
+    aviso_encosta: bool = False
 
     def __post_init__(self) -> None:
         if not 1 <= len(self.rotulo) <= 30:

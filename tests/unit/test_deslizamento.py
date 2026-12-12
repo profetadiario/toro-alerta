@@ -1,5 +1,7 @@
 """Avisos de deslizamento para locais dentro de área de risco geológico."""
 
+from dataclasses import replace
+
 import pytest
 
 from tests.conftest import AGORA, PRACA_SAO_MATEUS, acumulados, condicoes, local
@@ -106,6 +108,16 @@ def test_limiares_de_deslizamento_validados(valores):
 # ---------------- Queda de blocos (encosta de rocha) ----------------
 
 
+def local_encosta():  # type: ignore[no-untyped-def]
+    return replace(local(), aviso_encosta=True)
+
+
+def test_sem_aceitar_os_avisos_da_encosta_vale_so_a_regra_geral():
+    av = avaliar(local(), condicoes(acumulados(mm_72h=62), areas=(area_blocos(),)), LIM)
+    assert av.nivel == N.ATENCAO  # regra geral de deslizamento (50 mm), não "dormir fora"
+    assert all("queda_blocos" not in m.valores for m in av.motivos)
+
+
 def area_blocos(grau=GrauRisco.R3, id="b"):  # type: ignore[no-untyped-def]
     return AreaRisco(id, Frente.GEOLOGICA, grau, "Queda de blocos", "Paineiras", "C_21_L2_S8", ((ANEL,),))
 
@@ -124,7 +136,7 @@ def area_blocos(grau=GrauRisco.R3, id="b"):  # type: ignore[no-untyped-def]
     ],
 )
 def test_queda_de_blocos_usa_limites_baixos(chuva, nivel):
-    av = avaliar(local(), condicoes(chuva, areas=(area_blocos(),)), LIM)
+    av = avaliar(local_encosta(), condicoes(chuva, areas=(area_blocos(),)), LIM)
     desl = [m for m in av.motivos if m.codigo in {C.DESLIZAMENTO_ATENCAO, C.DESLIZAMENTO_ALERTA, C.DESLIZAMENTO_PERIGO}]
     if nivel is N.NORMAL:
         assert not desl
@@ -133,8 +145,8 @@ def test_queda_de_blocos_usa_limites_baixos(chuva, nivel):
 
 
 def test_queda_de_blocos_r2_nao_avisa():
-    _, codigos = nivel_e_codigos(acumulados(mm_72h=45), area_blocos(GrauRisco.R2))
-    assert C.DESLIZAMENTO_PERIGO not in codigos
+    av = avaliar(local_encosta(), condicoes(acumulados(mm_72h=65), areas=(area_blocos(GrauRisco.R2),)), LIM)
+    assert av.nivel == N.NORMAL
 
 
 def test_margem_vale_so_para_queda_de_blocos():
@@ -159,7 +171,7 @@ def test_margem_vale_so_para_queda_de_blocos():
     ],
 )
 def test_mensagens_de_queda_de_blocos(chuva, trechos):
-    av = avaliar(local(), condicoes(chuva, areas=(area_blocos(),)), LIM)
+    av = avaliar(local_encosta(), condicoes(chuva, areas=(area_blocos(),)), LIM)
     for modo in ModoAviso:
         texto = txt.aviso(av, TipoAviso.SUBIU, modo)
         if modo is ModoAviso.SIMPLES:

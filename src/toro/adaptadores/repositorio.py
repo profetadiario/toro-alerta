@@ -40,6 +40,7 @@ class LocalDTO(_Base):
     rotulo: str = Field(min_length=1, max_length=30)
     posicao: CoordDTO
     perto_do_rio: bool
+    aviso_encosta: bool = False
 
 
 class TrajetoDTO(_Base):
@@ -112,6 +113,7 @@ def _para_dto(d: Instantaneo) -> InstantaneoDTO:
                         id=loc.id,
                         rotulo=loc.rotulo,
                         perto_do_rio=loc.perto_do_rio,
+                        aviso_encosta=loc.aviso_encosta,
                         posicao=CoordDTO(lat=loc.posicao.lat, lon=loc.posicao.lon),
                     )
                     for loc in i.locais
@@ -161,7 +163,10 @@ def _de_dto(dto: InstantaneoDTO) -> Instantaneo:
                 nome=i.nome,
                 ativo=i.ativo,
                 modo=i.modo,
-                locais=tuple(Local(loc.id, loc.rotulo, Coordenada(loc.posicao.lat, loc.posicao.lon), loc.perto_do_rio) for loc in i.locais),
+                locais=tuple(
+                    Local(loc.id, loc.rotulo, Coordenada(loc.posicao.lat, loc.posicao.lon), loc.perto_do_rio, loc.aviso_encosta)
+                    for loc in i.locais
+                ),
                 trajetos=tuple(
                     Trajeto(
                         t.id,
