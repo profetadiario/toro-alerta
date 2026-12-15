@@ -1,33 +1,32 @@
 {
- "gerado_em": "2026-12-15T18:15:42.240317+00:00",
- "radar_em": "2026-12-15T18:10:00+00:00",
+ "gerado_em": "2026-12-15T18:21:53.042236+00:00",
+ "radar_em": "2026-12-15T18:20:00+00:00",
  "falhas": [
-  "estacao 3572: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 104] Connection reset by peer>",
-  "estacao 3577: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 104] Connection reset by peer>",
-  "estacao 3573: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 104] Connection reset by peer>",
-  "estacao 3576: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 104] Connection reset by peer>",
-  "estacao 3574: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 104] Connection reset by peer>",
-  "estacao 3575: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 104] Connection reset by peer>",
-  "estacao 3597: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3596: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 3572: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 3576: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 3573: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 3574: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 3575: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 3577: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
   "estacao 3599: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3579: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 3597: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
   "estacao 3598: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 3596: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 3579: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
   "estacao 3578: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3600: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3602: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3603: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3605: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3604: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
   "estacao 3601: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 3603: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 3600: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 3604: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 3602: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 3605: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
   "estacao 3606: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3656: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3775: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 6455: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 13599: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
   "estacao 6625: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 14214: https://mapservices.cemaden.gov.br falhou após 3 tentativas: The read operation timed out",
-  "rio: https://resources.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>"
+  "estacao 13599: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 3775: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 3656: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 6455: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 14214: https://mapservices.cemaden.gov.br falhou após 3 tentativas: HTTP Error 503: Service Unavailable"
  ],
  "pluviometros": [
   {
@@ -181,5 +180,15 @@
    "lon": -43.33879
   }
  ],
- "rios": []
+ "rios": [
+  {
+   "nome": "Rio Paraibuna",
+   "lat": -21.7444,
+   "lon": -43.3632,
+   "nivel_m": 1.93,
+   "cota_atencao_m": 1.66,
+   "cota_alerta_m": 2.22,
+   "cota_transbordamento_m": 2.77
+  }
+ ]
 }
