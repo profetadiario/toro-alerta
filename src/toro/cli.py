@@ -35,12 +35,14 @@ from .adaptadores.telegram import (
     CanalTelegram,
     base_da_fila,
     derivar_segredo,
+    publicar_encostas,
     publicar_painel,
     publicar_relato_vigia,
 )
 from .aplicacao import monitorar
 from .aplicacao.bot import AreaAtendida, ProcessadorBot
 from .aplicacao.coleta import Panorama, coletar
+from .aplicacao.encostas import destinos_encostas
 from .aplicacao.painel import apelidador, montar_painel
 from .aplicacao.trajetos import ConsultorTrajetos
 from .aplicacao.vigia import montar_relato
@@ -173,6 +175,14 @@ def cmd_rodar(args: argparse.Namespace) -> int:
             publicar_painel(http, token, canal.fila_url, painel)
         except Exception as e:
             log.warning("não consegui atualizar o painel: %s", e)
+        # quem mora perto de cada encosta de blocos: o worker avisa /queda na hora
+        try:
+            areas_geo = [a for a in _areas_risco(cfg) if a.frente is Frente.GEOLOGICA and a.grau >= cfg.limiares.deslizamento_grau_minimo]
+            enc = destinos_encostas(dados, areas_geo, cfg.limiares.queda_blocos_margem_m / 1000, canal.nome, datetime.now(UTC))
+            publicar_encostas(http, token, canal.fila_url, enc)
+            log.info("encostas: %d pessoas perto de encostas de blocos", len(enc["destinos"]))
+        except Exception as e:
+            log.warning("não consegui mandar as encostas ao worker (/queda segue pelo ciclo): %s", e)
     PublicadorArquivo(RAIZ / args.status).publicar(monitorar.resumo_publico(panorama()))
     return 0 if rel.falhas_envio == 0 else 2
 

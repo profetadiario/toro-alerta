@@ -1,0 +1,7 @@
+{
+ "rotulo": "Bloco <D>",
+ "relatada": "🔴 <b>PERIGO — Bloco &lt;D&gt;: QUEDA DE PEDRA RELATADA</b>\nUm morador perto da mesma encosta acabou de avisar que ouviu estalo ou viu pedra nova caindo.\n\nSaia do lado da encosta agora, de preferência do imóvel, e não volte antes de uma vistoria.\n<i>Defesa Civil 199 · Bombeiros 193.</i>",
+ "confirmada_0": "Recebido (Casa): ninguém mais está cadastrado perto dessa encosta.\n\nSaia de perto da encosta agora e ligue para a Defesa Civil (199) pedindo vistoria. Em caso de ferido ou risco imediato: Bombeiros 193.",
+ "confirmada_1": "Recebido (Casa): avisei 1 pessoa cadastrada perto dessa encosta.\n\nSaia de perto da encosta agora e ligue para a Defesa Civil (199) pedindo vistoria. Em caso de ferido ou risco imediato: Bombeiros 193.",
+ "confirmada_3": "Recebido (Casa): avisei 3 pessoas cadastradas perto dessa encosta.\n\nSaia de perto da encosta agora e ligue para a Defesa Civil (199) pedindo vistoria. Em caso de ferido ou risco imediato: Bombeiros 193."
+}

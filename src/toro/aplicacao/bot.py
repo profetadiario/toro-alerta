@@ -351,10 +351,11 @@ class ProcessadorBot:
         return {a.id for a in areas_no_ponto(pos, self.areas_deslizamento, margem_blocos_km=self.margem_blocos_km) if a.queda_de_blocos}
 
     def _relatar_queda(self, dados: Instantaneo, insc: Inscrito) -> None:
-        """Morador ouviu estalo ou viu pedra nova: avisa na hora todos perto da mesma encosta.
+        """Morador ouviu estalo ou viu pedra nova: avisa todos perto da mesma encosta.
 
-        Não depende de chuva (as quedas do Paineiras vieram com tempo seco). Não pede
-        confirmação, porque cada ida e volta do bot custa minutos.
+        Caminho de reserva: normalmente o worker do Cloudflare já avisou em segundos
+        (worker/src/queda.js) e a mensagem nem chega aqui. Não depende de chuva nem
+        pede confirmação, porque cada ida e volta do bot custa minutos.
         """
         encostas: set[str] = set()
         rotulo_reporter = ""
@@ -370,7 +371,8 @@ class ProcessadorBot:
         for outro in dados.inscritos.values():
             if outro.id == insc.id or not outro.ativo or outro.canal != self.canal.nome:
                 continue
-            perto = next((loc for loc in outro.locais if loc.aviso_encosta and self._encostas_de_blocos(loc.posicao) & encostas), None)
+            # queda relatada é PERIGO para todos no raio, tenham ou não aceitado os avisos de chuva da encosta
+            perto = next((loc for loc in outro.locais if self._encostas_de_blocos(loc.posicao) & encostas), None)
             if perto is None:
                 continue
             if self.canal.enviar(MensagemSaida(outro.destino, txt.queda_relatada(perto.rotulo))):

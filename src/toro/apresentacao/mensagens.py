@@ -475,8 +475,8 @@ AJUDA = (
     "/trajetos — ver seus trajetos · /remover_trajeto — apagar um\n\n"
     "Se um lugar seu fica numa área de risco de deslizamento mapeada pela Defesa Civil, também aviso quando "
     "a chuva acumulada deixa a encosta perigosa ⛰️\n"
-    "/queda — ouviu estalo ou viu pedra nova caindo de encosta de pedra? Mande isso e eu aviso na hora "
-    "quem mora perto da mesma encosta 🪨 · /encosta — ligar ou desligar os avisos da encosta\n\n"
+    "/queda — ouviu estalo ou viu pedra nova caindo de encosta de pedra? Mande isso e eu aviso na hora, como PERIGO, "
+    "todos que moram perto da mesma encosta 🪨 · /encosta — ligar ou desligar os avisos da encosta\n\n"
     "<b>Níveis</b>: 🟡 atenção · 🟠 alerta · 🔴 perigo. "
     "Aviso quando o nível sobe, repito se o alerta durar 3 h e aviso quando normaliza.\n\n"
     "<b>Seus dados</b> 🔒\n"
@@ -493,7 +493,8 @@ PERGUNTA_ENCOSTA = (
     "🟡 <b>Atenção</b> (30 mm em 3 dias ou 10 mm em 1 h): evitar os cômodos do lado da encosta\n"
     "🟠 <b>Dormir fora</b> (60 mm em 3 dias, 40 mm em 24 h ou 20 mm em 1 h)\n"
     "🔴 <b>Sair até a vistoria</b> (120 mm em 3 dias)\n"
-    "🔴 <b>Queda relatada</b>: quando um vizinho mandar /queda, você é avisado na hora, com ou sem chuva.\n\n"
+    "Queda de pedra relatada por um vizinho (/queda) chega para todos perto da encosta, como PERIGO, "
+    "tenha você aceitado estes avisos ou não.\n\n"
     "<i>Não substitui a vistoria da Defesa Civil (199).</i>"
 )
 PERGUNTA_ENCOSTA_DE_NOVO = "Toque em <b>✅ Quero</b> ou <b>❌ Não quero</b>."
@@ -513,7 +514,7 @@ QUEDA_SEM_ENCOSTA = (
 
 def queda_relatada(rotulo: str) -> str:
     return (
-        f"🔴 <b>{escapar(rotulo)}: QUEDA DE PEDRA RELATADA</b>\n"
+        f"🔴 <b>PERIGO — {escapar(rotulo)}: QUEDA DE PEDRA RELATADA</b>\n"
         "Um morador perto da mesma encosta acabou de avisar que ouviu estalo ou viu pedra nova caindo.\n\n"
         "Saia do lado da encosta agora, de preferência do imóvel, e não volte antes de uma vistoria.\n"
         "<i>Defesa Civil 199 · Bombeiros 193.</i>"

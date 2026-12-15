@@ -2,6 +2,7 @@ import { ROTULO_VIGIA, anotarDisparo, gravarEstado, garantirTabela, validarRelat
 import { dadosCompletos, dadosPublicos, entregarDados, pedePainel, receberPainel, responderPedidoPainel } from "./painel.js";
 import { paginaPainel, scriptPainel } from "./pagina.js";
 import { PEDIR_LINK, avisoHtml, cookieSessao, sessaoValida, usarLink } from "./acesso-web.js";
+import { pedeQueda, receberEncostas, tratarQueda } from "./queda.js";
 
 /**
  * Toró Alerta — webhook do Telegram no Cloudflare Workers.
@@ -20,6 +21,9 @@ import { PEDIR_LINK, avisoHtml, cookieSessao, sessaoValida, usarLink } from "./a
  *   6. /sala                   sala de situação pública (só dados abertos).
  *   7. /web                    painel completo no navegador, com link de
  *                              entrada mandado pelo bot (ver acesso-web.js).
+ *   8. /queda                  queda de pedra relatada: avisa os vizinhos da
+ *                              encosta na hora (ver queda.js); POST /encostas
+ *                              recebe do Python quem mora perto de cada encosta.
  *
  * Segredos (wrangler secret): TELEGRAM_TOKEN, GH_DISPATCH_TOKEN e, opcional,
  * TELEGRAM_ADMIN_ID (quem pode abrir o painel).
@@ -86,6 +90,12 @@ async function receberWebhook(request, env, ctx) {
 
   // /painel do admin é respondido aqui mesmo, sem acordar o Python
   if (pedePainel(update) && (await responderPedidoPainel(update, env, new URL(request.url).origin))) {
+    return json({ ok: true });
+  }
+
+  // /queda é emergência: avisa os vizinhos aqui mesmo, em segundos
+  const chatQueda = pedeQueda(update) ? chatPrivado(update) : null;
+  if (chatQueda !== null && (await tratarQueda(update, env, chatQueda))) {
     return json({ ok: true });
   }
 
@@ -198,6 +208,7 @@ export default {
       if (request.method === "POST" && pathname === "/telegram/webhook") return await receberWebhook(request, env, ctx);
       if (request.method === "GET" && pathname === "/getUpdates") return await entregarFila(request, env);
       if (request.method === "POST" && pathname === "/vigia") return await receberRelato(request, env);
+      if (request.method === "POST" && pathname === "/encostas") return await receberEncostas(request, env, derivarSegredo, iguais, json);
       if (request.method === "POST" && pathname === "/painel") return await receberPainel(request, env, derivarSegredo, iguais, json);
       if (request.method === "GET" && pathname === "/painel") return paginaPainel();
       if (request.method === "GET" && pathname === "/painel/app.js") return scriptPainel();
