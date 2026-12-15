@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from datetime import UTC, timedelta
 
 import pytest
@@ -173,7 +174,10 @@ def test_ida_e_volta_criptografada(tmp_path):
     # nada legível em disco. Aspas e ponto não existem no base64 do Fernet: buscar só
     # b"Ana" falhava de vez em quando, porque o texto cifrado aleatório pode conter "Ana".
     assert b'"Ana"' not in bruto and b"-21.77" not in bruto
-    assert repo.carregar() == instantaneo()
+    # o nome da pessoa não é gravado (minimização, LGPD); o resto volta igual
+    esperado = instantaneo()
+    esperado.inscritos = {k: replace(i, nome="") for k, i in esperado.inscritos.items()}
+    assert repo.carregar() == esperado
 
 
 def test_chave_errada_ausente_ou_invalida(tmp_path):

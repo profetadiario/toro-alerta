@@ -429,9 +429,7 @@ def trajetos(dados):  # type: ignore[no-untyped-def]
 
 
 def test_cadastro_de_trajeto_tudo_de_uma_vez():
-    dados, c = conversar(
-        "/trajeto Rio Branco 2000 até Rua Halfeld 500", "✅ É aí", "✅ É aí", "🔁 Ida e volta", "7:30 e 18h", "Trabalho"
-    )
+    dados, c = conversar("/trajeto Rio Branco 2000 até Rua Halfeld 500", "✅ É aí", "✅ É aí", "🔁 Ida e volta", "7:30 e 18h", "Trabalho")
     [t] = trajetos(dados)
     assert (t.rotulo, t.ida_e_volta, t.hora_ida, t.hora_volta, t.distancia_km) == ("Trabalho", True, time(7, 30), time(18), 1.8)
     assert t.origem == RIO_BRANCO and t.destino == HALFELD

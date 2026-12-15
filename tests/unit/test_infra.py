@@ -137,7 +137,7 @@ def test_token_do_bot_nunca_aparece_em_erro(monkeypatch):
     monkeypatch.setattr(http_mod.urllib.request, "urlopen", erro)
     with pytest.raises(ErroHttp) as exc:
         ClienteHttpUrllib().obter_json("https://api.telegram.org/bot123456:ABC-def_ghi/getUpdates")
-    assert "ABC-def_ghi" not in str(exc.value) and "/bot***" in str(exc.value)
+    assert "ABC-def_ghi" not in str(exc.value) and "api.telegram.org" in str(exc.value)
     assert exc.value.__cause__ is None  # a exceção original (com a URL) não vai junto
 
 
