@@ -1,10 +1,283 @@
 {
- "gerado_em": "2026-12-15T18:46:50.349457+00:00",
- "radar_em": "2026-12-15T18:40:00+00:00",
+ "gerado_em": "2026-12-15T18:50:43.089046+00:00",
+ "radar_em": "2026-12-15T18:50:00+00:00",
  "falhas": [
-  "pluviometros: https://resources.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "rio: https://resources.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>"
+  "estacao 3575: https://mapservices.cemaden.gov.br falhou após 3 tentativas: HTTP Error 503: Service Unavailable",
+  "estacao 3573: https://mapservices.cemaden.gov.br falhou após 3 tentativas: HTTP Error 503: Service Unavailable",
+  "estacao 3574: https://mapservices.cemaden.gov.br falhou após 3 tentativas: HTTP Error 503: Service Unavailable",
+  "estacao 3576: https://mapservices.cemaden.gov.br falhou após 3 tentativas: HTTP Error 503: Service Unavailable",
+  "estacao 3572: https://mapservices.cemaden.gov.br falhou após 3 tentativas: HTTP Error 503: Service Unavailable",
+  "estacao 3577: https://mapservices.cemaden.gov.br falhou após 3 tentativas: HTTP Error 503: Service Unavailable"
  ],
- "pluviometros": [],
- "rios": []
+ "pluviometros": [
+  {
+   "id": 3572,
+   "nome": "São Pedro",
+   "lat": -21.777,
+   "lon": -43.408
+  },
+  {
+   "id": 3573,
+   "nome": "Chácaras Passos Del ReY",
+   "lat": -21.797,
+   "lon": -43.415
+  },
+  {
+   "id": 3574,
+   "nome": "Floresta",
+   "lat": -21.759,
+   "lon": -43.285
+  },
+  {
+   "id": 3575,
+   "nome": "Caiçaras",
+   "lat": -21.76,
+   "lon": -43.392
+  },
+  {
+   "id": 3576,
+   "nome": "Aeroporto",
+   "lat": -21.793,
+   "lon": -43.384
+  },
+  {
+   "id": 3577,
+   "nome": "Centro",
+   "lat": -21.757,
+   "lon": -43.35
+  },
+  {
+   "id": 3578,
+   "nome": "Distrito Industrial",
+   "lat": -21.674,
+   "lon": -43.444,
+   "ultimo_dado": "2026-12-15T18:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 0.0,
+   "mm_72h": 14.8,
+   "mm_7d": 54.3
+  },
+  {
+   "id": 3579,
+   "nome": "Ipiranga",
+   "lat": -21.78947,
+   "lon": -43.35419,
+   "ultimo_dado": "2026-12-15T18:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 0.0,
+   "mm_72h": 1.6,
+   "mm_7d": 31.3
+  },
+  {
+   "id": 3596,
+   "nome": "Monte Castelo",
+   "lat": -21.74709,
+   "lon": -43.38308,
+   "ultimo_dado": "2026-12-15T18:00:00+00:00",
+   "mm_1h": 0.2,
+   "mm_3h": 0.2,
+   "mm_24h": 7.1,
+   "mm_72h": 9.7,
+   "mm_7d": 41.5
+  },
+  {
+   "id": 3597,
+   "nome": "Santa Efigênia",
+   "lat": -21.8,
+   "lon": -43.357,
+   "ultimo_dado": "2026-12-15T18:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 0.0,
+   "mm_72h": 1.4,
+   "mm_7d": 21.1
+  },
+  {
+   "id": 3598,
+   "nome": "Ponte Preta",
+   "lat": -21.677,
+   "lon": -43.436,
+   "ultimo_dado": "2026-12-15T18:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 0.0,
+   "mm_72h": 16.9,
+   "mm_7d": 57.1
+  },
+  {
+   "id": 3599,
+   "nome": "Filgueiras",
+   "lat": -21.667,
+   "lon": -43.306
+  },
+  {
+   "id": 3600,
+   "nome": "São Judas Tadeu",
+   "lat": -21.704,
+   "lon": -43.436,
+   "ultimo_dado": "2026-12-15T18:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 0.0,
+   "mm_72h": 8.3,
+   "mm_7d": 66.4
+  },
+  {
+   "id": 3601,
+   "nome": "Paula Lima",
+   "lat": -21.58,
+   "lon": -43.488,
+   "ultimo_dado": "2026-12-15T18:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 0.0,
+   "mm_72h": 3.7,
+   "mm_7d": 12.0
+  },
+  {
+   "id": 3602,
+   "nome": "Igrejinha",
+   "lat": -21.707,
+   "lon": -43.485,
+   "ultimo_dado": "2026-12-15T18:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 0.0,
+   "mm_72h": 11.2,
+   "mm_7d": 74.5
+  },
+  {
+   "id": 3603,
+   "nome": "Grama",
+   "lat": -21.694,
+   "lon": -43.353,
+   "ultimo_dado": "2026-12-15T18:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 0.0,
+   "mm_72h": 4.9,
+   "mm_7d": 40.2
+  },
+  {
+   "id": 3604,
+   "nome": "Graminha",
+   "lat": -21.79,
+   "lon": -43.332,
+   "ultimo_dado": "2026-12-15T18:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 0.0,
+   "mm_72h": 1.0,
+   "mm_7d": 37.9
+  },
+  {
+   "id": 3605,
+   "nome": "Chapeu D Uvas",
+   "lat": -21.594,
+   "lon": -43.506,
+   "ultimo_dado": "2026-12-15T18:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 0.0,
+   "mm_72h": 45.2,
+   "mm_7d": 121.9
+  },
+  {
+   "id": 3606,
+   "nome": "Cidade Universitária",
+   "lat": -21.77,
+   "lon": -43.364,
+   "ultimo_dado": "2026-12-15T18:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 0.0,
+   "mm_72h": 4.0,
+   "mm_7d": 36.1
+  },
+  {
+   "id": 3656,
+   "nome": "Milho Branco",
+   "lat": -21.743,
+   "lon": -43.406,
+   "ultimo_dado": "2026-12-15T18:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 0.0,
+   "mm_72h": 2.2,
+   "mm_7d": 51.1
+  },
+  {
+   "id": 3775,
+   "nome": "Represa",
+   "lat": -21.684,
+   "lon": -43.404,
+   "ultimo_dado": "2026-12-15T18:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 0.0,
+   "mm_72h": 9.7,
+   "mm_7d": 20.9
+  },
+  {
+   "id": 6455,
+   "nome": "Nossa Senhora de Lourdes",
+   "lat": -21.76991,
+   "lon": -43.32747,
+   "ultimo_dado": "2026-12-14T23:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.2,
+   "mm_24h": 0.2,
+   "mm_72h": 1.4,
+   "mm_7d": 58.2
+  },
+  {
+   "id": 6625,
+   "nome": "Rio Paraibuna",
+   "lat": -21.7444,
+   "lon": -43.3632,
+   "ultimo_dado": "2026-12-15T18:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 0.2,
+   "mm_72h": 4.2,
+   "mm_7d": 56.6
+  },
+  {
+   "id": 13599,
+   "nome": "Linhares",
+   "lat": -21.72027,
+   "lon": -43.31173,
+   "ultimo_dado": "2026-12-15T18:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 0.0,
+   "mm_72h": 4.7,
+   "mm_7d": 54.5
+  },
+  {
+   "id": 14214,
+   "nome": "Santa Rita",
+   "lat": -21.73752,
+   "lon": -43.33879,
+   "ultimo_dado": "2026-12-15T18:00:00+00:00",
+   "mm_1h": 0.0,
+   "mm_3h": 0.0,
+   "mm_24h": 0.0,
+   "mm_72h": 2.4,
+   "mm_7d": 49.2
+  }
+ ],
+ "rios": [
+  {
+   "nome": "Rio Paraibuna",
+   "lat": -21.7444,
+   "lon": -43.3632,
+   "nivel_m": 1.93,
+   "cota_atencao_m": 1.66,
+   "cota_alerta_m": 2.22,
+   "cota_transbordamento_m": 2.77
+  }
+ ]
 }
