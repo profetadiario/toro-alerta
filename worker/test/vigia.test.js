@@ -66,6 +66,11 @@ test("orçamento apertado limita o ritmo", () => {
   assert.equal(decidirCadencia({ ...forte, chuvaMm: 0, relato: relato(), disparosNoMes: 1900 }).minutos, 180);
 });
 
+test("repositório público: sem freio de orçamento", () => {
+  const forte = { relato: relato({ nivel: 3 }), chuvaMm: 30, consultadas: 2, agora: AGORA, orcamento: [] };
+  assert.equal(decidirCadencia({ ...forte, disparosNoMes: 5000 }).minutos, 5);
+});
+
 // ---------------- rodada do cron ----------------
 
 function ambiente(estado = {}) {

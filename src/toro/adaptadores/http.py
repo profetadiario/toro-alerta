@@ -21,6 +21,12 @@ def ocultar_segredos(texto: str) -> str:
     return _SEGREDOS_NA_URL.sub(lambda m: (m.group(1) or m.group(2)) + "***", texto)
 
 
+def so_o_servidor(url: str) -> str:
+    """Para mensagens de erro: só o servidor. Caminho e query levam CEP, endereço e coordenadas."""
+    partes = urllib.parse.urlsplit(url)
+    return f"{partes.scheme}://{partes.netloc}" if partes.netloc else "(url)"
+
+
 class ErroHttp(RuntimeError):
     pass
 
@@ -41,12 +47,12 @@ class ClienteHttpUrllib:
             except urllib.error.HTTPError as e:
                 # 4xx (exceto 429) não melhora tentando de novo
                 if 400 <= e.code < 500 and e.code != 429:
-                    raise ErroHttp(ocultar_segredos(f"{req.full_url} -> HTTP {e.code}")) from None
+                    raise ErroHttp(f"{so_o_servidor(req.full_url)} -> HTTP {e.code}") from None
                 ultimo = e
             except (urllib.error.URLError, TimeoutError) as e:
                 ultimo = e
             time.sleep(self.espera_base_s * (2**i))
-        raise ErroHttp(ocultar_segredos(f"{req.full_url} falhou após {self.tentativas} tentativas: {ultimo}"))
+        raise ErroHttp(ocultar_segredos(f"{so_o_servidor(req.full_url)} falhou após {self.tentativas} tentativas: {ultimo}"))
 
     @staticmethod
     def _url(url: str, params: dict[str, Any] | None) -> str:

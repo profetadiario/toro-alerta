@@ -26,7 +26,7 @@
   "deslizamento_72h_perigo_mm": 120,
   "deslizamento_24h_alerta_mm": 60,
   "deslizamento_24h_perigo_mm": 90,
-  "_queda_blocos": "Encosta de rocha (queda/rolamento de blocos, R3/R4). Quedas no Paineiras em 18/03/2026 e 12/12/2026 vieram com pouca ou nenhuma chuva (72 h de 30-46 mm no pluviometro Centro), entao limites baixos. Atencao (amarelo), dormir fora (laranja), sair ate a vistoria (vermelho); so chuva medida. Vale ate a margem (m) da borda da area. Tabela aprovada pelo Enrique em 12/12/2026; nao substitui vistoria da Defesa Civil.",
+  "_queda_blocos": "Encosta de rocha (queda/rolamento de blocos, R3/R4). Quedas no Paineiras em 18/03/2026 e 12/12/2026 vieram com pouca ou nenhuma chuva (72 h de 30-46 mm no pluviometro Centro), entao limites baixos. Atencao (amarelo), dormir fora (laranja), sair ate a vistoria (vermelho); so chuva medida. Vale ate a margem (m) da borda da area. Tabela aprovada em 12/12/2026; nao substitui vistoria da Defesa Civil.",
   "queda_blocos_72h_atencao_mm": 30,
   "queda_blocos_1h_atencao_mm": 10,
   "queda_blocos_72h_dormir_fora_mm": 60,

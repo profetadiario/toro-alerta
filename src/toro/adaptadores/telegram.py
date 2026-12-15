@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from ..apresentacao.html import escapar as escapar  # reexportado por compatibilidade
 from ..dominio.modelos import Coordenada
 from ..portas import ClienteHttp, MensagemRecebida, MensagemSaida
+from ..privacidade import pseudonimo
 
 log = logging.getLogger(__name__)
 API = "https://api.telegram.org/bot{token}/{metodo}"
@@ -119,7 +120,9 @@ class CanalTelegram:
                 up = UpdateDTO.model_validate(bruto)
             except ValidationError as e:
                 uid = bruto.get("update_id") if isinstance(bruto, dict) else None
-                log.warning("update inválido ignorado (%s): %s", uid, e.errors()[:1])
+                # só onde e por quê: o "input" do erro traria o texto da pessoa
+                onde = [(".".join(map(str, er["loc"])), er["type"]) for er in e.errors()[:1]]
+                log.warning("update inválido ignorado: %s", onde)
                 if isinstance(uid, int):
                     saida.append(MensagemRecebida(uid, chat_id="", nome=""))  # só para avançar o cursor
                 continue
@@ -159,10 +162,10 @@ class CanalTelegram:
         try:
             resp = RespostaDTO.model_validate(self.http.enviar_json(self._url("sendMessage"), corpo))
         except Exception as e:  # falha de envio não pode derrubar o ciclo
-            log.error("falha ao enviar para %s: %s", mensagem.destino, e)
+            log.error("falha ao enviar para %s: %s", pseudonimo(mensagem.destino), e)
             return False
         if not resp.ok:
-            log.error("Telegram recusou mensagem para %s: %s", mensagem.destino, resp.description)
+            log.error("Telegram recusou mensagem para %s: %s", pseudonimo(mensagem.destino), resp.description)
         return resp.ok
 
     def _enviar_mapa(self, destino: str, ponto: Coordenada) -> None:
@@ -171,9 +174,9 @@ class CanalTelegram:
         try:
             resp = RespostaDTO.model_validate(self.http.enviar_json(self._url("sendLocation"), corpo))
             if not resp.ok:
-                log.warning("Telegram recusou o mapa para %s: %s", destino, resp.description)
+                log.warning("Telegram recusou o mapa para %s: %s", pseudonimo(destino), resp.description)
         except Exception as e:
-            log.warning("falha ao enviar mapa para %s: %s", destino, e)
+            log.warning("falha ao enviar mapa para %s: %s", pseudonimo(destino), e)
 
     # ---------------- Perfil do bot ----------------
 

@@ -13,6 +13,9 @@ crons = ["*/5 * * * *"]
 [vars]
 GH_REPO = "profetadiario/toro-alerta"
 GH_WORKFLOW = "monitor.yml"
+# "sim" liga o freio de disparos por mês (Actions grátis de repo privado = 2 mil min).
+# O repositório é público desde 2026-12: sem limite, sem freio.
+REPO_PRIVADO = "nao"
 
 [[d1_databases]]
 binding = "DB"

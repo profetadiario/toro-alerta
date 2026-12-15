@@ -49,6 +49,7 @@ from .config import Configuracao, Segredos
 from .dominio.areas_risco import AreaRisco, Frente
 from .dominio.modelos import Avaliacao, Coordenada, Local
 from .portas import CanalMensagens
+from .privacidade import instalar_filtro
 
 log = logging.getLogger("toro")
 RAIZ = Path.cwd()
@@ -273,6 +274,7 @@ def cmd_gerar_chave(_: argparse.Namespace) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    instalar_filtro()  # logs do Actions são públicos: nada de CEP, chat_id ou coordenada
     ap = argparse.ArgumentParser(prog="toro", description="Toró Alerta — aviso de chuva e alagamento por local")
     sub = ap.add_subparsers(dest="comando", required=True)
 

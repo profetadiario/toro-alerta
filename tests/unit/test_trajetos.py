@@ -358,8 +358,8 @@ def test_texto_garoa_e_sem_dado():
 
 
 def test_separar_origem_destino():
-    assert separar_origem_destino("Olegário Maciel 1930 até Chimarron") == ("Olegário Maciel 1930", "Chimarron")
-    assert separar_origem_destino("Olegario Maciel 1930 - Chimarron") == ("Olegario Maciel 1930", "Chimarron")
+    assert separar_origem_destino("Rio Branco 2000 até Chimarron") == ("Rio Branco 2000", "Chimarron")
+    assert separar_origem_destino("Rio Branco 2000 - Chimarron") == ("Rio Branco 2000", "Chimarron")
     assert separar_origem_destino("casa → trabalho") == ("casa", "trabalho")
     assert separar_origem_destino("casa pra escola") == ("casa", "escola")
     assert separar_origem_destino("36015-000") == ("36015-000", None)
@@ -381,7 +381,7 @@ def test_ler_horarios(texto, esperado):
 
 
 GEO = {
-    "Olegário Maciel 1930": [LugarEncontrado(OLEGARIO, "Av. Olegário Maciel, Paineiras")],
+    "Rio Branco 2000": [LugarEncontrado(OLEGARIO, "Av. Barão do Rio Branco, Centro")],
     "Rua Halfeld 500": [LugarEncontrado(HALFELD, "Rua Halfeld, Centro")],
     "Avenida Paulista": [LugarEncontrado(Coordenada(-23.55, -46.63), "Avenida Paulista")],
 }
@@ -429,9 +429,7 @@ def trajetos(dados):  # type: ignore[no-untyped-def]
 
 
 def test_cadastro_de_trajeto_tudo_de_uma_vez():
-    dados, c = conversar(
-        "/trajeto Olegário Maciel 1930 até Rua Halfeld 500", "✅ É aí", "✅ É aí", "🔁 Ida e volta", "7:30 e 18h", "Trabalho"
-    )
+    dados, c = conversar("/trajeto Rio Branco 2000 até Rua Halfeld 500", "✅ É aí", "✅ É aí", "🔁 Ida e volta", "7:30 e 18h", "Trabalho")
     [t] = trajetos(dados)
     assert (t.rotulo, t.ida_e_volta, t.hora_ida, t.hora_volta, t.distancia_km) == ("Trabalho", True, time(7, 30), time(18), 1.8)
     assert t.origem == OLEGARIO and t.destino == HALFELD
@@ -452,12 +450,12 @@ def test_cadastro_passo_a_passo_com_local_salvo_e_localizacao():
 
 
 def test_cadastro_etapas_intermediarias_e_correcoes():
-    dados, c = conversar("/trajeto Olegário Maciel 1930")
+    dados, c = conversar("/trajeto Rio Branco 2000")
     assert etapa(dados) == TRAJETO_CONFIRMA_ORIGEM
-    dados, c = conversar("/trajeto Olegário Maciel 1930", "?")
+    dados, c = conversar("/trajeto Rio Branco 2000", "?")
     assert etapa(dados) == TRAJETO_CONFIRMA_ORIGEM and c.textos()[-1] == txt.CONFIRMAR_DE_NOVO
     # "não é" volta a pedir a saída; chegada no mesmo lugar da saída é recusada
-    dados, c = conversar("/trajeto Olegário Maciel 1930", "❌ Não é", OLEGARIO, "Olegário Maciel 1930", "✅ É aí")
+    dados, c = conversar("/trajeto Rio Branco 2000", "❌ Não é", OLEGARIO, "Rio Branco 2000", "✅ É aí")
     assert etapa(dados) == TRAJETO_DESTINO and c.textos()[-1] == txt.PERTO_DEMAIS
     dados, c = conversar("/trajeto", OLEGARIO, "Rua Halfeld 500", "Avenida Paulista")
     assert etapa(dados) == TRAJETO_DESTINO and "fora da área" in c.textos()[-1]  # trocou de ideia na confirmação

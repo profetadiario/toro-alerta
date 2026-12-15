@@ -407,7 +407,9 @@ BOAS_VINDAS = (
     "Opa, {nome}! 👋 Aqui é o <b>Toró Alerta</b> 🌧️\n\n"
     "Eu fico de olho na chuva em Juiz de Fora e te aviso quando tiver risco de alagamento "
     "nos lugares que importam pra você: casa, trabalho, escola…\n\n"
-    "Bora cadastrar o primeiro? Me manda o lugar de um desses jeitos:\n" + JEITOS_DE_MANDAR
+    "Bora cadastrar o primeiro? Me manda o lugar de um desses jeitos:\n" + JEITOS_DE_MANDAR + "\n\n"
+    "<i>🔒 Guardo só os lugares que você cadastrar, cifrados, e só para mandar os avisos. "
+    "Detalhes em /privacidade.</i>"
 )
 PEDIR_LOCAL = "Bora! 📍 Qual lugar você quer que eu vigie? Me manda de um desses jeitos:\n" + JEITOS_DE_MANDAR
 BUSCANDO_DICA = (
@@ -468,7 +470,7 @@ AJUDA = (
     "/modo — avisos simples ou detalhados (com números)\n"
     "/parar — pausar avisos · /voltar — reativar\n\n"
     "<b>Trajetos</b> 🛣️\n"
-    "/trajeto — cadastrar um caminho que você faz (ex.: <code>/trajeto Olegário Maciel 1930 até Rua Halfeld 500</code>)\n"
+    "/trajeto — cadastrar um caminho que você faz (ex.: <code>/trajeto Rio Branco 2000 até Rua Halfeld 500</code>)\n"
     "/chuva — vai chover no trajeto? (ou pergunte: <i>vai chover no trabalho?</i>)\n"
     "/trajetos — ver seus trajetos · /remover_trajeto — apagar um\n\n"
     "Se um lugar seu fica numa área de risco de deslizamento mapeada pela Defesa Civil, também aviso quando "
@@ -477,6 +479,9 @@ AJUDA = (
     "quem mora perto da mesma encosta 🪨 · /encosta — ligar ou desligar os avisos da encosta\n\n"
     "<b>Níveis</b>: 🟡 atenção · 🟠 alerta · 🔴 perigo. "
     "Aviso quando o nível sobe, repito se o alerta durar 3 h e aviso quando normaliza.\n\n"
+    "<b>Seus dados</b> 🔒\n"
+    "/privacidade — o que eu guardo e por quê · /meus_dados — ver tudo que guardo de você · "
+    "/apagar_meus_dados — apagar tudo\n\n"
     "<i>Eu respondo em lotes, então pode levar alguns minutinhos ⏳</i>"
 )
 BOTAO_ENCOSTA_SIM = "✅ Quero"
@@ -589,12 +594,12 @@ LIMITE_TRAJETOS = "Você já tem 5 trajetos, que é o máximo 📋 Pra cadastrar
 JEITOS_DE_MANDAR_PONTO = (
     "• toque num dos seus lugares abaixo\n"
     "• 📍 <b>Localização</b> (clipe → Localização → escolha no mapa)\n"
-    "• 🏠 <b>Endereço</b> ou CEP, ex. <code>Av. Olegário Maciel, 1930</code>"
+    "• 🏠 <b>Endereço</b> ou CEP, ex. <code>Av. Barão do Rio Branco, 2000</code>"
 )
 PEDIR_ORIGEM = (
     "Bora cadastrar um trajeto 🛣️\n\n"
     "<b>De onde você sai?</b>\n" + JEITOS_DE_MANDAR_PONTO + "\n\n"
-    "<i>Dica: dá pra mandar tudo de uma vez, ex. <code>/trajeto Olegário Maciel 1930 até Rua Halfeld 500</code></i>"
+    "<i>Dica: dá pra mandar tudo de uma vez, ex. <code>/trajeto Rio Branco 2000 até Rua Halfeld 500</code></i>"
 )
 PEDIR_DESTINO = "Anotado a saída ✅\n\n<b>E pra onde você vai?</b>\n" + JEITOS_DE_MANDAR_PONTO
 PERTO_DEMAIS = "A chegada ficou praticamente no mesmo lugar da saída 🤔 Me manda outro ponto de chegada."
@@ -622,7 +627,7 @@ SUGESTOES_NOME_TRAJETO = ("💼 Trabalho", "🏫 Escola", "🏠 Casa da família
 NOME_TRAJETO_INVALIDO = "Preciso de um nome com 1 a 30 letras 🙂 Ex.: trabalho, escola, academia."
 SEM_TRAJETOS = (
     "Você ainda não tem trajeto cadastrado 🛣️\n"
-    "Manda /trajeto que eu te ajudo, ou tudo de uma vez: <code>/trajeto Olegário Maciel 1930 até Rua Halfeld 500</code>"
+    "Manda /trajeto que eu te ajudo, ou tudo de uma vez: <code>/trajeto Rio Branco 2000 até Rua Halfeld 500</code>"
 )
 ESCOLHER_TRAJETO = "Qual trajeto? Toque nele abaixo (ou mande o número):\n{lista}"
 TRAJETO_INVALIDO = "Não achei esse trajeto na sua lista 🤔 Toque num dos botões ou mande o número.\n{lista}"
@@ -744,6 +749,9 @@ COMANDOS: tuple[tuple[str, str], ...] = (
     ("parar", "Pausar os avisos"),
     ("voltar", "Reativar os avisos"),
     ("ajuda", "Como funciona"),
+    ("privacidade", "O que eu guardo de você e por quê"),
+    ("meus_dados", "Ver tudo que eu guardo de você"),
+    ("apagar_meus_dados", "Apagar todos os seus dados"),
 )
 DESCRICAO_BOT = (
     "🌧️ Toró Alerta — aviso de chuva forte e risco de alagamento nos lugares que você cadastrar em Juiz de Fora.\n\n"
@@ -751,3 +759,56 @@ DESCRICAO_BOT = (
     "Toque em Iniciar e mande a localização, o CEP ou o endereço de casa, do trabalho ou da escola."
 )
 DESCRICAO_CURTA_BOT = "Aviso de chuva forte e alagamento em Juiz de Fora (Cemaden + radar)."
+
+
+# ---------------- Privacidade (LGPD) ----------------
+
+PRIVACIDADE = (
+    "🔒 <b>Seus dados no Toró Alerta</b>\n\n"
+    "<b>O que eu guardo</b>\n"
+    "• o número da conversa do Telegram (sem ele não tenho como te mandar o aviso)\n"
+    "• os lugares e trajetos que você cadastrar: o ponto no mapa e o nome que você deu\n"
+    "• suas escolhas: modo dos avisos, avisos pausados, avisos da encosta\n"
+    "• o último aviso mandado para cada lugar (para não repetir)\n\n"
+    "<b>O que eu não guardo</b>: seu nome, telefone, o CEP ou endereço que você digitou "
+    "(viram só o ponto no mapa) e o histórico da conversa.\n\n"
+    "<b>Para quê</b>: só para avisar de chuva, alagamento e deslizamento nos seus lugares "
+    "(LGPD, art. 7º, I e VII: seu consentimento e a proteção da sua vida). Não vendo, não compartilho, "
+    "não uso para propaganda.\n\n"
+    "<b>Onde</b>: tudo fica cifrado (AES) num arquivo que só o bot abre. Para achar o endereço, "
+    "o texto que você manda passa pelo ViaCEP e pelo OpenStreetMap; para a previsão dos trajetos, "
+    "os pontos passam pelo Open-Meteo e pelo OSRM, sem nada que te identifique.\n\n"
+    "<b>Por quanto tempo</b>: enquanto você usar, até você apagar.\n\n"
+    "<b>Quem cuida</b>: o projeto Toró Alerta, voluntário e sem fins lucrativos "
+    "(github.com/profetadiario/toro-alerta).\n\n"
+    "<b>Seus direitos</b>\n"
+    "/meus_dados — ver tudo que eu guardo de você\n"
+    "/remover e /remover_trajeto — apagar um lugar ou trajeto\n"
+    "/apagar_meus_dados — apagar tudo, na hora"
+)
+BOTAO_APAGAR_TUDO = "🗑️ Apagar tudo"
+CONFIRMAR_APAGAR = (
+    "Isso apaga <b>tudo</b> que eu guardo de você: lugares, trajetos e preferências. Você para de receber avisos.\n\nTem certeza?"
+)
+APAGAR_CANCELADO = "Ok, não apaguei nada 👍"
+DADOS_APAGADOS = "Pronto, apaguei tudo 🗑️ Não guardo mais nada seu.\n\nSe quiser voltar um dia, é só mandar /start."
+
+
+def meus_dados(inscrito: Inscrito) -> str:
+    """Direito de acesso (LGPD art. 18, II): tudo que está guardado sobre a pessoa."""
+    linhas = [
+        "🔒 <b>Tudo que eu guardo de você</b>\n",
+        f"Conversa do Telegram: <code>{escapar(inscrito.destino)}</code>",
+        f"Avisos: {'ligados' if inscrito.ativo else 'pausados'} · modo {inscrito.modo.value}",
+        "",
+        "<b>Lugares</b>" if inscrito.locais else "<b>Lugares</b>: nenhum",
+    ]
+    for loc in inscrito.locais:
+        extra = " · avisos da encosta" if loc.aviso_encosta else ""
+        linhas.append(f"• {escapar(loc.rotulo)}: {loc.posicao.lat:.5f}, {loc.posicao.lon:.5f}{extra}")
+    linhas.append("<b>Trajetos</b>" if inscrito.trajetos else "<b>Trajetos</b>: nenhum")
+    for t in inscrito.trajetos:
+        a, b = t.rota[0], t.rota[-1]
+        linhas.append(f"• {escapar(t.rotulo)}: de {a.lat:.5f}, {a.lon:.5f} até {b.lat:.5f}, {b.lon:.5f} — {descricao_trajeto(t)}")
+    linhas += ["", "Para apagar tudo: /apagar_meus_dados"]
+    return "\n".join(linhas)
