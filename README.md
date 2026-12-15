@@ -136,7 +136,7 @@ cadastros antigos ficam ilegíveis e as pessoas precisam se cadastrar de novo.
 ### Ritmo do monitoramento (o "vigia")
 
 Rodar o monitor a cada 5 min o tempo todo gastaria ~8,6 mil min/mês de Actions,
-e o plano grátis em repositório privado dá 2 mil. Por isso o worker tem um cron
+quase tudo à toa no tempo seco. Por isso o worker tem um cron
 de 5 min (grátis no Cloudflare) que consulta só os pluviômetros da cidade e o
 último resumo enviado pelo Python, e acorda o monitor no ritmo que o tempo pede:
 
@@ -147,13 +147,20 @@ de 5 min (grátis no Cloudflare) que consulta só os pluviômetros da cidade e o
 | fontes sem resposta (modo seguro) | 30 min |
 | tempo seco | 3 h |
 
-Mensagens ao bot continuam acordando o monitor na hora. Se o mês passar de
-1.500 disparos, o ritmo mínimo vira 15 min; de 1.800, 30 min. Os números ficam
-em `worker/src/vigia.js`.
+Mensagens ao bot continuam acordando o monitor na hora. O repositório é
+público, então o Actions não tem limite de minutos. Se um dia ele voltar a ser
+privado (2 mil min/mês grátis), ponha `REPO_PRIVADO = "sim"` em
+`worker/wrangler.toml`: aí, passando de 1.500 disparos no mês, o ritmo mínimo
+vira 15 min, e de 1.800, 30 min (números em `worker/src/vigia.js`). Em dezembro
+de 2026, ainda privado, a cota acabou no dia 14 e o bot ficou parado.
 
-O repositório pode ser público: os cadastros (localizações e chat_id) ficam
-criptografados no branch `dados`, e os logs nunca mostram o token. Aí o Actions
-é ilimitado e o vigia continua funcionando do mesmo jeito.
+## Privacidade (LGPD)
+
+Detalhes em [PRIVACIDADE.md](PRIVACIDADE.md). Em resumo: os cadastros ficam
+cifrados no branch `dados`; o nome da pessoa não é gravado; os logs (públicos)
+passam por um filtro que apaga CEP, chat_id, coordenadas e endereços
+(`src/toro/privacidade.py`); e no bot qualquer pessoa pode ver
+(`/meus_dados`) e apagar (`/apagar_meus_dados`) tudo que está guardado sobre ela.
 
 ## Desenvolvimento
 

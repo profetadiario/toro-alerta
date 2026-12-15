@@ -66,6 +66,7 @@ _PEDINDO_PONTO = {
 DISTANCIA_MINIMA_KM = 0.2
 ESCOLHENDO_MODO = "escolhendo_modo"
 PERGUNTANDO_ENCOSTA = "perguntando_encosta"
+CONFIRMANDO_APAGAR = "confirmando_apagar"
 
 _SIM = {"sim", "s", "isso", "e ai", "e aí", "eh ai", "é aí", "isso mesmo", "certo", "exato", "ok", "👍"}
 _NAO = {"nao", "não", "n", "nao e", "não é", "errado", "nope"}
@@ -87,6 +88,15 @@ _SEM_HORARIO = re.compile(r"\b(sem|n[aã]o|varia|tanto faz|qualquer|agora)\b", r
 
 
 _BOTOES_MODO = (Botao(txt.BOTAO_SIMPLES), Botao(txt.BOTAO_DETALHADO))
+_BOTOES_APAGAR = (Botao(txt.BOTAO_APAGAR_TUDO), Botao(txt.BOTAO_CANCELAR))
+
+
+def apagar_inscrito(dados: Instantaneo, inscrito_id: str) -> None:
+    """Esquece a pessoa: cadastro, lugares, trajetos, conversa em andamento e estado dos avisos."""
+    dados.inscritos.pop(inscrito_id, None)
+    dados.conversas.pop(inscrito_id, None)
+    for chave in [k for k in dados.avisos if k.startswith(f"{inscrito_id}|")]:
+        del dados.avisos[chave]
 
 
 def _modo_por_texto(texto: str) -> ModoAviso | None:
@@ -220,6 +230,9 @@ class ProcessadorBot:
         chave = f"{self.canal.nome}:{msg.chat_id}"
         if chave not in dados.inscritos:
             dados.inscritos[chave] = Inscrito(chave, self.canal.nome, msg.chat_id, msg.nome)
+        else:
+            # o nome só serve para cumprimentar: vem de cada mensagem e não é gravado (LGPD)
+            dados.inscritos[chave] = replace(dados.inscritos[chave], nome=msg.nome)
         return dados.inscritos[chave]
 
     def _tratar(self, dados: Instantaneo, msg: MensagemRecebida) -> None:
@@ -267,6 +280,8 @@ class ProcessadorBot:
                 self._escolher_modo(dados, insc, conversa, texto)
             case "perguntando_encosta":
                 self._responder_encosta(dados, insc, conversa, texto)
+            case "confirmando_apagar":
+                self._confirmar_apagar(dados, insc, conversa, texto)
             case _:
                 self._texto_livre(insc, conversa, texto)
 
@@ -322,6 +337,13 @@ class ProcessadorBot:
                 self._relatar_queda(dados, insc)
             case "/ajuda" | "/help":
                 self._responder(insc.destino, txt.AJUDA)
+            case "/privacidade":
+                self._responder(insc.destino, txt.PRIVACIDADE)
+            case "/meus_dados":
+                self._responder(insc.destino, txt.meus_dados(insc))
+            case "/apagar_meus_dados" | "/apagar":
+                conversa.etapa = CONFIRMANDO_APAGAR
+                self._responder(insc.destino, txt.CONFIRMAR_APAGAR, _BOTOES_APAGAR)
             case _:
                 self._responder(insc.destino, txt.COMANDO_DESCONHECIDO.format(comando=escapar(cmd[:32])))
 
@@ -480,6 +502,16 @@ class ProcessadorBot:
         dados.inscritos[insc.id] = insc.com_modo(modo)
         conversa.limpar()
         self._responder(insc.destino, txt.MODO_SIMPLES if modo is ModoAviso.SIMPLES else txt.MODO_DETALHADO, remover=True)
+
+    # ---------------- direitos do titular (LGPD) ----------------
+    def _confirmar_apagar(self, dados: Instantaneo, insc: Inscrito, conversa: Conversa, texto: str) -> None:
+        if texto != txt.BOTAO_APAGAR_TUDO and _normalizar(texto) not in {"apagar", "apagar tudo", "sim"}:
+            conversa.limpar()
+            self._responder(insc.destino, txt.APAGAR_CANCELADO, remover=True)
+            return
+        apagar_inscrito(dados, insc.id)
+        log.info("cadastro apagado a pedido")
+        self._responder(insc.destino, txt.DADOS_APAGADOS, remover=True)
 
     # ---------------- remoção ----------------
     def _botoes_remocao(self, insc: Inscrito) -> tuple[Botao, ...]:

@@ -1,9 +1,9 @@
 /**
  * Vigia: decide QUANDO acordar o workflow `monitor` no GitHub Actions.
  *
- * Por quê: em repositório privado o Actions grátis dá 2 mil min/mês e cada
- * rodada conta no mínimo 1 min. Rodar a cada 5 min sempre (~8,6 mil min)
- * estoura. Então o cron daqui (grátis) roda a cada 5 min, faz uma checagem
+ * Por quê: cada rodada do Actions leva ~1 min de máquina. Rodar a cada 5 min
+ * sempre seria desperdício no tempo seco (e, com repositório privado, estoura
+ * os 2 mil min/mês grátis). Então o cron daqui (grátis) roda a cada 5 min, faz uma checagem
  * leve e só dispara o Actions no ritmo que a situação pede:
  *
  *   5 min   chuva forte agora, ou algum inscrito em ALERTA/PERIGO, ou o Python
@@ -15,7 +15,7 @@
  * A checagem leve usa os pluviômetros do Cemaden da cidade, cuja lista (ids)
  * vem do próprio Python a cada rodada, junto com o resumo da situação
  * (POST /vigia). Mensagens de gente falando com o bot continuam disparando na
- * hora, e contam no mesmo orçamento do mês.
+ * hora, e contam no mesmo orçamento do mês (que só freia em repositório privado).
  */
 
 export const ROTULO_VIGIA = "toro-alerta/vigia";
@@ -25,7 +25,11 @@ const SINAIS = new Set(["forte", "chuva", "seco"]);
 const MIN = 60_000;
 const HORA = 60 * MIN;
 
-/** Orçamento: quantos disparos no mês fazem o ritmo mínimo subir. */
+/**
+ * Orçamento: quantos disparos no mês fazem o ritmo mínimo subir. Só vale com o
+ * repositório PRIVADO (var REPO_PRIVADO = "sim" no wrangler.toml); em repositório
+ * público o Actions não tem limite de minutos e o vigia não freia.
+ */
 export const ORCAMENTO = [
   { disparos: 1800, minutosMinimos: 30 },
   { disparos: 1500, minutosMinimos: 15 },
@@ -71,7 +75,7 @@ export function chuvaRecente(serie, agora, janelaH = 2) {
  * relato: {sinal, nivel, em} do Python (ou null); chuvaMm: maior chuva recente
  * nos pluviômetros (null = nenhum respondeu); consultadas: quantos tentamos.
  */
-export function decidirCadencia({ relato, chuvaMm, consultadas, agora, disparosNoMes }) {
+export function decidirCadencia({ relato, chuvaMm, consultadas, agora, disparosNoMes, orcamento = ORCAMENTO }) {
   const fresco = relato && agora - Date.parse(relato.em) <= 6 * HORA;
   const nivel = fresco ? relato.nivel : 0;
   const sinal = fresco ? relato.sinal : null;
@@ -86,7 +90,7 @@ export function decidirCadencia({ relato, chuvaMm, consultadas, agora, disparosN
   } else {
     [minutos, motivo] = [180, "tempo seco"];
   }
-  for (const faixa of ORCAMENTO) {
+  for (const faixa of orcamento) {
     if (disparosNoMes >= faixa.disparos && minutos < faixa.minutosMinimos) {
       [minutos, motivo] = [faixa.minutosMinimos, `${motivo}; orçamento do mês apertado`];
       break;
@@ -156,7 +160,8 @@ export async function vigiar(env, agora, disparar, fetcher = fetch) {
 
   const contagem = (await lerEstado(db, "contagem")) || {};
   const disparosNoMes = contagem.mes === mesDe(agora) ? contagem.n : 0;
-  const { minutos, motivo } = decidirCadencia({ relato, chuvaMm, consultadas: ids.length, agora, disparosNoMes });
+  const orcamento = env.REPO_PRIVADO === "sim" ? ORCAMENTO : [];
+  const { minutos, motivo } = decidirCadencia({ relato, chuvaMm, consultadas: ids.length, agora, disparosNoMes, orcamento });
 
   const ultimo = await lerEstado(db, "ultimo_disparo");
   const passou = ultimo ? (agora - Date.parse(ultimo)) / MIN : Infinity;

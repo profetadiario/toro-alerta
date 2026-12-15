@@ -126,7 +126,7 @@ class GeocodificadorBrasil:
         except ValidationError as e:
             raise ErroGeocodificacao(f"resposta inesperada do ViaCEP: {e.errors()[:1]}") from None
         if _sem_acento(via.localidade) != _sem_acento(self.cidade):
-            log.info("CEP %s é de %s/%s, fora da cidade atendida", cep, via.localidade, via.uf)
+            log.info("CEP de %s/%s, fora da cidade atendida", via.localidade, via.uf)
             return []
         tentativas = [
             ", ".join(p for p in (via.logradouro, via.bairro, via.localidade, via.uf) if p),

@@ -105,7 +105,7 @@ def _para_dto(d: Instantaneo) -> InstantaneoDTO:
                 id=i.id,
                 canal=i.canal,
                 destino=i.destino,
-                nome=i.nome,
+                nome="",  # minimização (LGPD): o nome vem de cada mensagem, não é guardado
                 ativo=i.ativo,
                 modo=i.modo,
                 locais=[

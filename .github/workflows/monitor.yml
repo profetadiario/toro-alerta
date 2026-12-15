@@ -6,7 +6,10 @@ name: monitor
 # - na hora, quando alguém manda mensagem ao bot;
 # - pelo cron do worker (o "vigia", worker/src/vigia.js), num ritmo que segue o
 #   tempo: 5 min com chuva forte/alerta, 15 min com chuva fraca, 3 h no seco.
-# Assim o repositório privado cabe nos 2 mil min/mês grátis do Actions.
+# Assim não gastamos Actions à toa no tempo seco.
+#
+# Os logs deste workflow são públicos: o código passa tudo por um filtro de dados
+# pessoais (src/toro/privacidade.py). Não ponha `set -x` nem imprima o estado.
 #
 # O agendamento abaixo é só rede de segurança, 1x por dia, caso o worker caia.
 on:
