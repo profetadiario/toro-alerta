@@ -1,79 +1,50 @@
 {
- "gerado_em": "2026-12-15T22:45:48.802370+00:00",
- "radar_em": "2026-12-15T22:40:00+00:00",
- "falhas": [],
+ "gerado_em": "2026-12-15T22:50:38.081234+00:00",
+ "radar_em": "2026-12-15T22:50:00+00:00",
+ "falhas": [
+  "estacao 3577: https://mapservices.cemaden.gov.br falhou após 3 tentativas: HTTP Error 503: Service Unavailable",
+  "estacao 3572: https://mapservices.cemaden.gov.br falhou após 3 tentativas: HTTP Error 503: Service Unavailable",
+  "estacao 3573: https://mapservices.cemaden.gov.br falhou após 3 tentativas: HTTP Error 503: Service Unavailable",
+  "estacao 3574: https://mapservices.cemaden.gov.br falhou após 3 tentativas: HTTP Error 503: Service Unavailable",
+  "estacao 3576: https://mapservices.cemaden.gov.br falhou após 3 tentativas: HTTP Error 503: Service Unavailable",
+  "estacao 3575: https://mapservices.cemaden.gov.br falhou após 3 tentativas: HTTP Error 503: Service Unavailable"
+ ],
  "pluviometros": [
   {
    "id": 3572,
    "nome": "São Pedro",
    "lat": -21.777,
-   "lon": -43.408,
-   "ultimo_dado": "2026-12-15T22:00:00+00:00",
-   "mm_1h": 6.3,
-   "mm_3h": 6.3,
-   "mm_24h": 6.3,
-   "mm_72h": 10.5,
-   "mm_7d": 38.7
+   "lon": -43.408
   },
   {
    "id": 3573,
    "nome": "Chácaras Passos Del ReY",
    "lat": -21.797,
-   "lon": -43.415,
-   "ultimo_dado": "2026-12-15T22:00:00+00:00",
-   "mm_1h": 0.0,
-   "mm_3h": 0.0,
-   "mm_24h": 0.0,
-   "mm_72h": 0.0,
-   "mm_7d": 17.5
+   "lon": -43.415
   },
   {
    "id": 3574,
    "nome": "Floresta",
    "lat": -21.759,
-   "lon": -43.285,
-   "ultimo_dado": "2026-12-15T22:00:00+00:00",
-   "mm_1h": 0.0,
-   "mm_3h": 0.0,
-   "mm_24h": 0.0,
-   "mm_72h": 0.8,
-   "mm_7d": 30.4
+   "lon": -43.285
   },
   {
    "id": 3575,
    "nome": "Caiçaras",
    "lat": -21.76,
-   "lon": -43.392,
-   "ultimo_dado": "2026-12-15T22:00:00+00:00",
-   "mm_1h": 9.9,
-   "mm_3h": 9.9,
-   "mm_24h": 9.9,
-   "mm_72h": 12.8,
-   "mm_7d": 60.7
+   "lon": -43.392
   },
   {
    "id": 3576,
    "nome": "Aeroporto",
    "lat": -21.793,
-   "lon": -43.384,
-   "ultimo_dado": "2026-12-15T22:00:00+00:00",
-   "mm_1h": 12.0,
-   "mm_3h": 12.0,
-   "mm_24h": 12.0,
-   "mm_72h": 13.6,
-   "mm_7d": 15.0
+   "lon": -43.384
   },
   {
    "id": 3577,
    "nome": "Centro",
    "lat": -21.757,
-   "lon": -43.35,
-   "ultimo_dado": "2026-12-15T22:00:00+00:00",
-   "mm_1h": 0.0,
-   "mm_3h": 0.0,
-   "mm_24h": 0.0,
-   "mm_72h": 1.4,
-   "mm_7d": 47.7
+   "lon": -43.35
   },
   {
    "id": 3578,
