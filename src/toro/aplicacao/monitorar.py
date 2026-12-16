@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 from ..apresentacao import mensagens as txt
@@ -17,6 +18,7 @@ from ..dominio.limiares import Limiares
 from ..dominio.modelos import Avaliacao, Local, ModoAviso
 from ..dominio.politica import TipoAviso
 from ..portas import CanalMensagens, Instantaneo, MensagemSaida, chave_aviso
+from . import fontes
 from .coleta import Panorama, condicoes_no_ponto
 
 log = logging.getLogger(__name__)
@@ -58,10 +60,21 @@ def _registrar_queda_blocos(av: Avaliacao, tipo: TipoAviso, p: Panorama) -> None
     )
 
 
-def ciclo(p: Panorama, dados: Instantaneo, canais: dict[str, CanalMensagens], lim: Limiares) -> Relatorio:
+def ciclo(
+    p: Panorama,
+    dados: Instantaneo,
+    canais: dict[str, CanalMensagens],
+    lim: Limiares,
+    fora: dict[str, datetime] | None = None,
+    nota: str = "",
+) -> Relatorio:
+    """Avalia e avisa cada lugar.
+
+    `fora`: fontes fora do ar e desde quando (ver aplicacao/fontes.py); com fonte
+    importante caída há pouco, o nível não baixa (nada de "normalizou" falso).
+    `nota`: texto curto acrescentado aos avisos (ex.: "usando só o radar").
+    """
     rel = Relatorio()
-    # Sem nenhum pluviômetro respondendo, a avaliação fica cega: não baixa nível
-    # (nada de "normalizou" porque o Cemaden caiu), só sobe.
     sem_pluviometros = not any(lt.acumulados for lt in p.leituras)
     for inscrito in list(dados.inscritos.values()):
         if not inscrito.ativo:
@@ -77,14 +90,15 @@ def ciclo(p: Panorama, dados: Instantaneo, canais: dict[str, CanalMensagens], li
             chave = chave_aviso(inscrito.id, local.id)
             rel.avaliacoes.append((chave, av))
             anterior = dados.avisos.get(chave, politica.EstadoAviso())
-            if sem_pluviometros and av.nivel < anterior.nivel:
+            segurar = fontes.segurar_queda(fora, p.agora, local.perto_do_rio) if fora is not None else sem_pluviometros
+            if (segurar or sem_pluviometros) and av.nivel < anterior.nivel:
                 continue
             decisao = politica.decidir(anterior, av.nivel, p.agora, lim.repetir_alerta_apos_h)
             if decisao.avisar and decisao.tipo is not None:
                 if canal is None:
                     log.error("canal %s não configurado", inscrito.canal)
                     continue
-                ok = canal.enviar(MensagemSaida(inscrito.destino, txt.aviso(av, decisao.tipo, inscrito.modo)))
+                ok = canal.enviar(MensagemSaida(inscrito.destino, txt.aviso(av, decisao.tipo, inscrito.modo) + nota))
                 if not ok:
                     rel.falhas_envio += 1
                     continue  # não grava o estado: tenta de novo no próximo ciclo
@@ -95,10 +109,15 @@ def ciclo(p: Panorama, dados: Instantaneo, canais: dict[str, CanalMensagens], li
     return rel
 
 
-def resumo_publico(p: Panorama) -> dict[str, Any]:
-    """Situação da cidade, sem nenhum dado de inscritos."""
+def resumo_publico(p: Panorama, saude: dict[str, dict[str, Any]] | None = None, rio_medido_em: datetime | None = None) -> dict[str, Any]:
+    """Situação da cidade, sem nenhum dado de inscritos.
+
+    Também serve de memória do último dado bom de cada fonte (aplicacao/fontes.py).
+    """
     return {
         "gerado_em": p.agora.isoformat(),
+        "fontes": saude or {},
+        "rio_medido_em": rio_medido_em.isoformat() if rio_medido_em else None,
         "radar_em": p.radar.horario.isoformat() if p.radar and p.radar.horario else None,
         "falhas": list(p.falhas),
         "pluviometros": [
@@ -124,6 +143,7 @@ def resumo_publico(p: Panorama) -> dict[str, Any]:
         ],
         "rios": [
             {
+                "id": r.id,
                 "nome": r.nome,
                 "lat": r.posicao.lat,
                 "lon": r.posicao.lon,

@@ -154,6 +154,24 @@ privado (2 mil min/mês grátis), ponha `REPO_PRIVADO = "sim"` em
 vira 15 min, e de 1.800, 30 min (números em `worker/src/vigia.js`). Em dezembro
 de 2026, ainda privado, a cota acabou no dia 14 e o bot ficou parado.
 
+## Quando uma fonte de dados cai
+
+Cemaden, rio e radar caem de vez em quando (em 16/12/2026 o Cemaden recusou
+conexão no meio de um temporal). O que o bot faz (`src/toro/aplicacao/fontes.py`):
+
+- **último dado bom**: o `status.json` da rodada anterior guarda os acumulados de
+  cada pluviômetro e o nível do rio; se a fonte falha, a rodada usa esse dado
+  enquanto ele for recente (pluviômetro até 90 min, rio até 1h30);
+- **nível não baixa** por até 3 h enquanto pluviômetros ou radar (ou o rio, para
+  quem mora perto dele) estão fora: nada de "normalizou" falso;
+- **vigia não relaxa**: fonte caída nunca vira "tempo seco" (no máximo 15 a 30 min
+  entre rodadas);
+- **transparência**: avisos e `/status` ganham uma linha dizendo qual fonte está
+  fora; o admin (`TELEGRAM_ADMIN_ID`) recebe "fonte fora do ar" depois de 30 min e
+  "de volta" quando ela volta;
+- ViaCEP fora do ar: o CEP é procurado direto no OpenStreetMap; OSRM fora: rota em
+  linha reta; Open-Meteo fora: o bot diz que a previsão não respondeu.
+
 ## Privacidade (LGPD)
 
 Detalhes em [PRIVACIDADE.md](PRIVACIDADE.md). Em resumo: os cadastros ficam

@@ -1,0 +1,116 @@
+"""Fornecedor de dados fora do ar: último dado bom, saúde das fontes, sem "normalizou" falso."""
+
+from dataclasses import replace
+from datetime import timedelta
+
+from tests.conftest import AGORA
+from toro.aplicacao import fontes
+from toro.aplicacao.coleta import Panorama
+from toro.aplicacao.vigia import montar_relato
+from toro.apresentacao import mensagens as txt
+from toro.dominio.modelos import Acumulados, Coordenada, Estacao, EstacaoNivelRio, LeituraPluviometro
+
+CENTRO = Coordenada(-21.7612, -43.3496)
+EST = Estacao(3577, "Centro", CENTRO)
+RIO = EstacaoNivelRio(1, "Rio Paraibuna", Coordenada(-21.7444, -43.3632), 2.0, 1.66, 2.22, 2.77)
+
+
+def panorama(leituras=(), rios=(), radar=None):  # type: ignore[no-untyped-def]
+    return Panorama(AGORA, tuple(leituras), tuple(rios), radar, (), ())
+
+
+def status(idade_min=20, rio_idade_min=20):  # type: ignore[no-untyped-def]
+    return {
+        "pluviometros": [
+            {
+                "id": 3577,
+                "nome": "Centro",
+                "lat": CENTRO.lat,
+                "lon": CENTRO.lon,
+                "ultimo_dado": (AGORA - timedelta(minutes=idade_min)).isoformat(),
+                "mm_1h": 12.0,
+                "mm_3h": 20.0,
+                "mm_24h": 30.0,
+                "mm_72h": 40.0,
+                "mm_7d": 50.0,
+            }
+        ],
+        "rio_medido_em": (AGORA - timedelta(minutes=rio_idade_min)).isoformat(),
+        "rios": [{"id": 1, "nome": "Rio Paraibuna", "lat": -21.7444, "lon": -43.3632, "nivel_m": 2.0}],
+    }
+
+
+def test_estacao_que_falhou_usa_o_ultimo_dado_bom():
+    p, usados = fontes.reaproveitar(panorama([LeituraPluviometro(EST, None)], [RIO]), status())
+    assert p.leituras[0].acumulados is not None and p.leituras[0].acumulados.mm_1h == 12.0
+    assert usados == ("pluviômetro 3577",)
+
+
+def test_sem_lista_de_estacoes_refaz_do_status_e_rio_tambem():
+    p, usados = fontes.reaproveitar(panorama(), status())
+    assert [lt.estacao.id for lt in p.leituras] == [3577]
+    assert p.rios and p.rios[0].nivel_m == 2.0
+    assert "rio" in usados
+
+
+def test_rio_velho_demais_nao_e_reaproveitado():
+    p, _ = fontes.reaproveitar(panorama(), status(rio_idade_min=200))
+    assert p.rios == ()
+
+
+def test_dado_vivo_nao_e_trocado_e_sem_status_nada_muda():
+    ac = Acumulados(1, 1, 1, 1, 1, AGORA)
+    cru = panorama([LeituraPluviometro(EST, ac)], [RIO])
+    assert fontes.reaproveitar(cru, status()) == (cru, ())
+    assert fontes.reaproveitar(cru, None) == (cru, ())
+
+
+def test_status_estragado_nao_derruba():
+    ruim = {"pluviometros": [{"id": 3577, "ultimo_dado": "ontem", "mm_1h": "x"}], "rio_medido_em": "?", "rios": [{}]}
+    p, usados = fontes.reaproveitar(panorama([LeituraPluviometro(EST, None)]), ruim)
+    assert p.leituras[0].acumulados is None and usados == ()
+
+
+def test_saude_avisa_admin_so_depois_de_30_min_e_quando_volta():
+    fora = {fontes.PLUVIOMETROS}
+    s1, m1 = fontes.atualizar_saude(AGORA, fora, None)
+    assert m1 == [] and s1["pluviometros"]["fora_desde"] == AGORA.isoformat()
+    s2, m2 = fontes.atualizar_saude(AGORA + timedelta(minutes=35), fora, {"fontes": s1})
+    assert [(m.fonte, m.caiu) for m in m2] == [("pluviometros", True)]
+    s3, m3 = fontes.atualizar_saude(AGORA + timedelta(minutes=40), fora, {"fontes": s2})
+    assert m3 == []  # não repete
+    s4, m4 = fontes.atualizar_saude(AGORA + timedelta(minutes=45), set(), {"fontes": s3})
+    assert [(m.fonte, m.caiu) for m in m4] == [("pluviometros", False)] and s4["pluviometros"]["fora_desde"] is None
+    _, m5 = fontes.atualizar_saude(AGORA, set(), {"fontes": s1})  # caiu e voltou rápido: sem mensagem
+    assert m5 == []
+
+
+def test_segurar_queda_so_por_um_tempo_e_rio_so_perto_dele():
+    agora = AGORA
+    assert fontes.segurar_queda({"radar": agora - timedelta(hours=1)}, agora, perto_do_rio=False)
+    assert not fontes.segurar_queda({"radar": agora - timedelta(hours=4)}, agora, perto_do_rio=False)
+    assert not fontes.segurar_queda({"rio": agora}, agora, perto_do_rio=False)
+    assert fontes.segurar_queda({"rio": agora}, agora, perto_do_rio=True)
+
+
+def test_fontes_fora_agora():
+    ac = Acumulados(0, 0, 0, 0, 0, AGORA)
+    assert fontes.fontes_fora_agora(panorama()) == {"pluviometros", "rio", "radar"}
+    assert fontes.fontes_fora_agora(panorama([LeituraPluviometro(EST, ac)], [RIO])) == {"radar"}
+
+
+def test_nota_para_o_usuario():
+    assert txt.nota_fontes(set()) == ""
+    assert "pluviômetros do Cemaden está fora do ar" in txt.nota_fontes({"pluviometros"}, True)
+    assert "último dado" in txt.nota_fontes({"pluviometros"}, True)
+    assert "e o radar de chuva estão" in txt.nota_fontes({"pluviometros", "radar"})
+    assert "Fonte fora do ar" in txt.admin_fonte("radar de chuva", True, "16/12 09:15")
+    assert "de volta" in txt.admin_fonte("radar de chuva", False, "16/12 09:15")
+
+
+def test_vigia_nao_relaxa_com_fonte_caida(lim):
+    ac = Acumulados(0, 0, 0, 0, 0, AGORA)
+    p = panorama([LeituraPluviometro(EST, ac)])
+    assert montar_relato(p, 0, CENTRO, 10, lim)["sinal"] == "seco"
+    assert montar_relato(p, 0, CENTRO, 10, lim, frozenset({"pluviometros"}))["sinal"] == "chuva"
+    assert montar_relato(replace(p, leituras=()), 0, CENTRO, 10, lim)["sinal"] == "chuva"

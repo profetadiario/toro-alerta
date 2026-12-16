@@ -812,3 +812,28 @@ def meus_dados(inscrito: Inscrito) -> str:
         linhas.append(f"• {escapar(t.rotulo)}: de {a.lat:.5f}, {a.lon:.5f} até {b.lat:.5f}, {b.lon:.5f} — {descricao_trajeto(t)}")
     linhas += ["", "Para apagar tudo: /apagar_meus_dados"]
     return "\n".join(linhas)
+
+
+# ---------------- Fontes fora do ar ----------------
+
+_FONTE_NOME = {"pluviometros": "os pluviômetros do Cemaden", "rio": "o nível do rio", "radar": "o radar de chuva"}
+
+
+def nota_fontes(fora: set[str] | frozenset[str], reaproveitado: bool = False) -> str:
+    """Rodapé honesto quando o aviso foi feito com menos fontes que o normal."""
+    nomes = [_FONTE_NOME[f] for f in ("pluviometros", "radar", "rio") if f in fora]
+    if not nomes:
+        return ""
+    lista = nomes[0] if len(nomes) == 1 else ", ".join(nomes[:-1]) + " e " + nomes[-1]
+    verbo = "está" if len(nomes) == 1 else "estão"
+    resto = "uso o último dado que chegou e as outras fontes" if reaproveitado else "uso as outras fontes"
+    return f"\n\n<i>⚠️ Agora {lista} {verbo} fora do ar; {resto}. Na dúvida, siga a Defesa Civil (199).</i>"
+
+
+def admin_fonte(nome: str, caiu: bool, desde_local: str) -> str:
+    if caiu:
+        return (
+            f"⚠️ <b>Fonte fora do ar</b>: {nome}, desde {desde_local}.\n"
+            "Os avisos seguem com as outras fontes e com o último dado bom; o nível não baixa enquanto isso."
+        )
+    return f"✅ <b>Fonte de volta</b>: {nome} (fora desde {desde_local})."

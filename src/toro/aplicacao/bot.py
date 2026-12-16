@@ -179,6 +179,7 @@ class ProcessadorBot:
         rota_reserva: Callable[[Coordenada, Coordenada], RotaEncontrada] | None = None,
         areas_deslizamento: Sequence[AreaRisco] = (),
         margem_blocos_km: float = 0.1,
+        nota_fontes: Callable[[], str] | None = None,
     ) -> None:
         self.canal = canal
         self.area = area
@@ -191,6 +192,7 @@ class ProcessadorBot:
         self.rota_reserva = rota_reserva
         self.areas_deslizamento = tuple(areas_deslizamento)  # só as que geram aviso
         self.margem_blocos_km = margem_blocos_km
+        self.nota_fontes = nota_fontes  # "⚠️ Cemaden fora do ar…" no /status
 
     # ------------------------------------------------------------------
     def processar(self, dados: Instantaneo) -> int:
@@ -302,7 +304,8 @@ class ProcessadorBot:
                 self._responder(insc.destino, txt.lista_locais(insc))
             case "/status":
                 modo = _modo_por_texto(arg) or insc.modo
-                self._responder(insc.destino, txt.status(self.avaliar_locais(insc.locais), modo))
+                nota = self.nota_fontes() if self.nota_fontes and insc.locais else ""
+                self._responder(insc.destino, txt.status(self.avaliar_locais(insc.locais), modo) + nota)
             case "/modo":
                 if _modo_por_texto(arg):
                     self._escolher_modo(dados, insc, conversa, arg)
