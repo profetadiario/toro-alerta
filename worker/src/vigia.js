@@ -85,7 +85,7 @@ export function decidirCadencia({ relato, chuvaMm, consultadas, agora, disparosN
     [minutos, motivo] = [5, "chuva forte ou alerta ativo"];
   } else if (nivel === 1 || sinal === "chuva" || (chuvaMm ?? 0) > 0) {
     [minutos, motivo] = [15, "chuva fraca ou atenção"];
-  } else if (!fresco || (consultadas > 0 && chuvaMm === null)) {
+  } else if (!fresco || consultadas === 0 || chuvaMm === null) {
     [minutos, motivo] = [30, "sem informação confiável"];
   } else {
     [minutos, motivo] = [180, "tempo seco"];
