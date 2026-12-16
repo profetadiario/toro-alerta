@@ -1,5 +1,20 @@
 {
- "gerado_em": "2026-12-16T17:00:52.139063+00:00",
+ "gerado_em": "2026-12-16T17:05:44.076715+00:00",
+ "fontes": {
+  "pluviometros": {
+   "fora_desde": null,
+   "avisado": false
+  },
+  "rio": {
+   "fora_desde": null,
+   "avisado": false
+  },
+  "radar": {
+   "fora_desde": null,
+   "avisado": false
+  }
+ },
+ "rio_medido_em": "2026-12-16T17:05:44.076715+00:00",
  "radar_em": "2026-12-16T17:00:00+00:00",
  "falhas": [],
  "pluviometros": [
@@ -104,11 +119,11 @@
    "nome": "Monte Castelo",
    "lat": -21.74709,
    "lon": -43.38308,
-   "ultimo_dado": "2026-12-15T23:00:00+00:00",
+   "ultimo_dado": "2026-12-16T17:00:00+00:00",
    "mm_1h": 0.0,
-   "mm_3h": 0.6,
-   "mm_24h": 5.9,
-   "mm_72h": 10.3,
+   "mm_3h": 0.0,
+   "mm_24h": 0.8,
+   "mm_72h": 7.7,
    "mm_7d": 33.0
   },
   {
@@ -267,11 +282,11 @@
    "lat": -21.7444,
    "lon": -43.3632,
    "ultimo_dado": "2026-12-16T17:00:00+00:00",
-   "mm_1h": 5.0,
-   "mm_3h": 23.4,
-   "mm_24h": 31.6,
-   "mm_72h": 31.8,
-   "mm_7d": 70.4
+   "mm_1h": 5.6,
+   "mm_3h": 24.0,
+   "mm_24h": 32.2,
+   "mm_72h": 32.4,
+   "mm_7d": 71.0
   },
   {
    "id": 13599,
@@ -300,10 +315,11 @@
  ],
  "rios": [
   {
+   "id": 6625,
    "nome": "Rio Paraibuna",
    "lat": -21.7444,
    "lon": -43.3632,
-   "nivel_m": 2.64,
+   "nivel_m": 2.69,
    "cota_atencao_m": 1.66,
    "cota_alerta_m": 2.22,
    "cota_transbordamento_m": 2.77
