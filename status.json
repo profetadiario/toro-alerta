@@ -1,5 +1,5 @@
 {
- "gerado_em": "2026-12-16T12:00:40.559936+00:00",
+ "gerado_em": "2026-12-16T12:05:42.182478+00:00",
  "radar_em": "2026-12-16T12:00:00+00:00",
  "falhas": [],
  "pluviometros": [
@@ -303,7 +303,7 @@
    "nome": "Rio Paraibuna",
    "lat": -21.7444,
    "lon": -43.3632,
-   "nivel_m": 1.96,
+   "nivel_m": 1.95,
    "cota_atencao_m": 1.66,
    "cota_alerta_m": 2.22,
    "cota_transbordamento_m": 2.77
