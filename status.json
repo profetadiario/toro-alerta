@@ -1,9 +1,7 @@
 {
- "gerado_em": "2026-12-16T16:22:28.595585+00:00",
+ "gerado_em": "2026-12-16T16:25:40.741748+00:00",
  "radar_em": "2026-12-16T16:20:00+00:00",
- "falhas": [
-  "rio: Unterminated string starting at: line 1 column 74404 (char 74403)"
- ],
+ "falhas": [],
  "pluviometros": [
   {
    "id": 3572,
@@ -300,5 +298,15 @@
    "mm_7d": 57.0
   }
  ],
- "rios": []
+ "rios": [
+  {
+   "nome": "Rio Paraibuna",
+   "lat": -21.7444,
+   "lon": -43.3632,
+   "nivel_m": 2.64,
+   "cota_atencao_m": 1.66,
+   "cota_alerta_m": 2.22,
+   "cota_transbordamento_m": 2.77
+  }
+ ]
 }
