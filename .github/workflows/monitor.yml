@@ -55,6 +55,8 @@ jobs:
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           DADOS_CHAVE: ${{ secrets.DADOS_CHAVE }}
+          # recebe "fonte fora do ar / de volta" (Cemaden, rio, radar)
+          TELEGRAM_ADMIN_ID: ${{ secrets.TELEGRAM_ADMIN_ID }}
         run: toro rodar --dados .dados/estado.enc --status .dados/status.json
 
       - name: Salvar estado

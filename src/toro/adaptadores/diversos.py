@@ -35,6 +35,14 @@ class PublicadorArquivo:
     def __init__(self, caminho: Path) -> None:
         self.caminho = caminho
 
+    def ler(self) -> dict[str, Any] | None:
+        """O resumo da rodada anterior (memória do último dado bom); None se não houver."""
+        try:
+            dado = json.loads(self.caminho.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return dado if isinstance(dado, dict) else None
+
     def publicar(self, status: dict[str, Any]) -> None:
         self.caminho.parent.mkdir(parents=True, exist_ok=True)
         self.caminho.write_text(json.dumps(status, ensure_ascii=False, indent=1), encoding="utf-8")

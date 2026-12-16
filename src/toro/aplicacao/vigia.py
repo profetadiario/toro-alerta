@@ -48,9 +48,19 @@ def sinal_da_cidade(p: Panorama, centro: Coordenada, raio_cidade_km: float, lim:
     return "seco"
 
 
-def montar_relato(p: Panorama, nivel_max: int, centro: Coordenada, raio_cidade_km: float, lim: Limiares) -> dict[str, Any]:
+def montar_relato(
+    p: Panorama,
+    nivel_max: int,
+    centro: Coordenada,
+    raio_cidade_km: float,
+    lim: Limiares,
+    fontes_fora: frozenset[str] = frozenset(),
+) -> dict[str, Any]:
+    sinal = sinal_da_cidade(p, centro, raio_cidade_km, lim)
+    if sinal == "seco" and fontes_fora & {"pluviometros", "radar"}:
+        sinal = "chuva"  # fonte caída (mesmo com o último dado bom em uso): vigia de perto
     return {
-        "sinal": sinal_da_cidade(p, centro, raio_cidade_km, lim),
+        "sinal": sinal,
         "nivel": max(0, min(3, int(nivel_max))),
         "estacoes": sorted({lt.estacao.id for lt in p.leituras})[:40],
     }

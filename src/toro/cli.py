@@ -38,7 +38,7 @@ from .adaptadores.telegram import (
     publicar_painel,
     publicar_relato_vigia,
 )
-from .aplicacao import monitorar
+from .aplicacao import fontes, monitorar
 from .aplicacao.bot import AreaAtendida, ProcessadorBot
 from .aplicacao.coleta import Panorama, coletar
 from .aplicacao.painel import apelidador, montar_painel
@@ -48,7 +48,7 @@ from .apresentacao import mensagens as txt
 from .config import Configuracao, Segredos
 from .dominio.areas_risco import AreaRisco, Frente
 from .dominio.modelos import Avaliacao, Coordenada, Local
-from .portas import CanalMensagens
+from .portas import CanalMensagens, MensagemSaida
 from .privacidade import instalar_filtro
 
 log = logging.getLogger("toro")
@@ -93,6 +93,16 @@ def _canal_telegram(http: ClienteHttpUrllib, token: str) -> CanalTelegram:
     return canal
 
 
+def _avisar_admin(canal: CanalMensagens, mudancas: Sequence[fontes.Mudanca]) -> None:
+    """Fonte caiu (há mais de 30 min) ou voltou: uma mensagem ao admin, se houver TELEGRAM_ADMIN_ID."""
+    admin = os.environ.get("TELEGRAM_ADMIN_ID", "").strip()
+    if not admin:
+        return
+    for m in mudancas:
+        desde = m.desde.astimezone(FUSO).strftime("%d/%m %H:%M")
+        canal.enviar(MensagemSaida(admin, txt.admin_fonte(fontes.NOMES[m.fonte], m.caiu, desde)))
+
+
 def cmd_rodar(args: argparse.Namespace) -> int:
     cfg = Configuracao(RAIZ / "config")
     seg = Segredos()
@@ -105,7 +115,22 @@ def cmd_rodar(args: argparse.Namespace) -> int:
     repo = RepositorioCriptografado(RAIZ / args.dados, chave)
     canal: CanalMensagens = CanalConsole() if args.simular else _canal_telegram(http, token)
 
-    panorama = functools.cache(lambda: _panorama(cfg, http))
+    publicador = PublicadorArquivo(RAIZ / args.status)
+    status_anterior = publicador.ler()  # também é a memória do último dado bom de cada fonte
+
+    @functools.cache
+    def coleta() -> tuple[Panorama, frozenset[str], tuple[str, ...]]:
+        cru = _panorama(cfg, http)
+        fora_agora = frozenset(fontes.fontes_fora_agora(cru))
+        p, usados = fontes.reaproveitar(cru, status_anterior)
+        return p, fora_agora, usados
+
+    def panorama() -> Panorama:
+        return coleta()[0]
+
+    def nota_fontes() -> str:
+        _, fora_agora, usados = coleta()
+        return txt.nota_fontes(fora_agora - {fontes.RIO}, bool(usados))
 
     def avaliar_locais(locais: Sequence[Local]) -> list[Avaliacao]:
         p = panorama()
@@ -136,6 +161,7 @@ def cmd_rodar(args: argparse.Namespace) -> int:
                 a for a in _areas_risco(cfg) if a.frente is Frente.GEOLOGICA and a.grau >= cfg.limiares.deslizamento_grau_minimo
             ),
             margem_blocos_km=cfg.limiares.queda_blocos_margem_m / 1000,
+            nota_fontes=nota_fontes,
         )
         try:
             n = bot.processar(dados)
@@ -145,14 +171,17 @@ def cmd_rodar(args: argparse.Namespace) -> int:
             log.exception("bot indisponível neste ciclo; seguindo para o monitoramento")
         repo.salvar(dados)  # salva já: cadastro não pode se perder se o monitor falhar
 
-    rel = monitorar.ciclo(panorama(), dados, {canal.nome: canal}, cfg.limiares)
+    p, fora_agora, _ = coleta()
+    saude, mudancas = fontes.atualizar_saude(p.agora, set(fora_agora), status_anterior)
+    _avisar_admin(canal, mudancas)
+    rel = monitorar.ciclo(p, dados, {canal.nome: canal}, cfg.limiares, fontes.fora_desde(saude), nota_fontes())
     log.info("ciclo: %s", rel)
     repo.salvar(dados)
     if isinstance(canal, CanalTelegram) and canal.fila_url:
         # o cron do worker usa isto para decidir de quanto em quanto tempo nos acordar
         sinal = None
         try:
-            relato = montar_relato(panorama(), rel.nivel_max, cfg.cidade.centro, cfg.cidade.raio_atendido_km, cfg.limiares)
+            relato = montar_relato(p, rel.nivel_max, cfg.cidade.centro, cfg.cidade.raio_atendido_km, cfg.limiares, fora_agora)
             sinal = relato["sinal"]
             publicar_relato_vigia(http, token, canal.fila_url, relato)
             log.info("vigia: sinal=%s nivel=%d estacoes=%d", relato["sinal"], relato["nivel"], len(relato["estacoes"]))
@@ -173,7 +202,8 @@ def cmd_rodar(args: argparse.Namespace) -> int:
             publicar_painel(http, token, canal.fila_url, painel)
         except Exception as e:
             log.warning("não consegui atualizar o painel: %s", e)
-    PublicadorArquivo(RAIZ / args.status).publicar(monitorar.resumo_publico(panorama()))
+    rio_medido = p.agora if fontes.RIO not in fora_agora else fontes.data_iso((status_anterior or {}).get("rio_medido_em"))
+    publicador.publicar(monitorar.resumo_publico(p, saude, rio_medido))
     return 0 if rel.falhas_envio == 0 else 2
 
 

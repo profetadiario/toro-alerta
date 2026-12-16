@@ -1,0 +1,156 @@
+"""Quando um fornecedor de dados falha (Cemaden, rio, radar).
+
+Três defesas, nesta ordem:
+
+1. **Último dado bom**: o resumo público da rodada anterior (status.json) guarda os
+   acumulados de cada pluviômetro e o nível do rio. Se a fonte falha agora, a
+   rodada usa esse dado enquanto ele for recente (a mesma tolerância de dado velho
+   de sempre: passou dela, o dado é descartado como qualquer outro).
+2. **Saúde das fontes**: anota desde quando cada fonte está fora. Isso vai para o
+   status.json (sem dado pessoal), segura a queda de nível nos avisos (nada de
+   "normalizou" porque a fonte caiu) e avisa o admin.
+3. **Transparência**: avisos e /status dizem quando estão usando menos fontes.
+"""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
+from typing import Any
+
+from ..dominio.modelos import Acumulados, Coordenada, Estacao, EstacaoNivelRio, LeituraPluviometro
+from .coleta import Panorama
+
+log = logging.getLogger(__name__)
+
+PLUVIOMETROS = "pluviometros"
+RIO = "rio"
+RADAR = "radar"
+NOMES = {PLUVIOMETROS: "pluviômetros do Cemaden", RIO: "nível do Rio Paraibuna", RADAR: "radar de chuva"}
+
+RIO_VALIDO_POR = timedelta(minutes=90)  # o rio sobe devagar: 1h30 de dado velho ainda serve
+AVISAR_ADMIN_APOS = timedelta(minutes=30)  # falha curta (uma rodada) não vale mensagem
+SEGURAR_QUEDA_POR = timedelta(hours=3)  # depois disso, a queda de nível passa (senão fica preso no alerta)
+
+
+def data_iso(texto: Any) -> datetime | None:
+    try:
+        d = datetime.fromisoformat(str(texto))
+    except ValueError:
+        return None
+    return d if d.tzinfo else None
+
+
+def _acumulados(d: dict[str, Any]) -> Acumulados | None:
+    quando = data_iso(d.get("ultimo_dado"))
+    if quando is None:
+        return None
+    try:
+        return Acumulados(float(d["mm_1h"]), float(d["mm_3h"]), float(d["mm_24h"]), float(d["mm_72h"]), float(d["mm_7d"]), quando)
+    except Exception:  # campo faltando, tipo errado ou valor inválido: sem cache
+        return None
+
+
+def reaproveitar(p: Panorama, anterior: dict[str, Any] | None) -> tuple[Panorama, tuple[str, ...]]:
+    """Completa o que falhou nesta rodada com o último dado bom. Devolve o que foi reaproveitado."""
+    if not anterior:
+        return p, ()
+    usados: list[str] = []
+
+    antigos = {int(e["id"]): e for e in anterior.get("pluviometros", []) if isinstance(e, dict) and "id" in e}
+    if p.leituras:
+        leituras = []
+        for lt in p.leituras:
+            velho = antigos.get(lt.estacao.id)
+            if lt.acumulados is None and velho and (ac := _acumulados(velho)):
+                leituras.append(replace(lt, acumulados=ac))
+                usados.append(f"pluviômetro {lt.estacao.id}")
+            else:
+                leituras.append(lt)
+        novas = tuple(leituras)
+    else:  # nem a lista de estações veio: refaz a lista inteira do status
+        novas = tuple(
+            LeituraPluviometro(Estacao(i, str(e.get("nome", i)), Coordenada(float(e["lat"]), float(e["lon"]))), ac)
+            for i, e in antigos.items()
+            if (ac := _acumulados(e))
+        )
+        if novas:
+            usados.append(f"{len(novas)} pluviômetros")
+
+    rios = p.rios
+    medido = data_iso(anterior.get("rio_medido_em"))
+    if not rios and medido and p.agora - medido <= RIO_VALIDO_POR:
+        try:
+            rios = tuple(
+                EstacaoNivelRio(
+                    int(r.get("id", 0)),
+                    str(r["nome"]),
+                    Coordenada(float(r["lat"]), float(r["lon"])),
+                    r.get("nivel_m"),
+                    r.get("cota_atencao_m"),
+                    r.get("cota_alerta_m"),
+                    r.get("cota_transbordamento_m"),
+                )
+                for r in anterior.get("rios", [])
+            )
+            if rios:
+                usados.append("rio")
+        except (KeyError, TypeError, ValueError):
+            rios = ()
+
+    if usados:
+        log.warning("fonte fora do ar; usando o último dado bom: %s", ", ".join(usados[:5]) + ("…" if len(usados) > 5 else ""))
+    return replace(p, leituras=novas, rios=rios), tuple(usados)
+
+
+def fontes_fora_agora(p: Panorama) -> set[str]:
+    """Quais fontes não responderam NESTA rodada (antes de reaproveitar)."""
+    fora = set()
+    if not any(lt.acumulados for lt in p.leituras):
+        fora.add(PLUVIOMETROS)
+    if not p.rios:
+        fora.add(RIO)
+    if p.radar is None:
+        fora.add(RADAR)
+    return fora
+
+
+@dataclass(frozen=True)
+class Mudanca:
+    fonte: str
+    caiu: bool  # True = avisar que caiu; False = avisar que voltou
+    desde: datetime
+
+
+def atualizar_saude(agora: datetime, fora: set[str], anterior: dict[str, Any] | None) -> tuple[dict[str, dict[str, Any]], list[Mudanca]]:
+    """Novo estado de saúde (vai para o status.json) e o que avisar ao admin."""
+    velho = (anterior or {}).get("fontes") or {}
+    saude: dict[str, dict[str, Any]] = {}
+    mudancas: list[Mudanca] = []
+    for fonte in NOMES:
+        bruto = velho.get(fonte)
+        antes: dict[str, Any] = bruto if isinstance(bruto, dict) else {}
+        desde = data_iso(antes.get("fora_desde"))
+        avisado = bool(antes.get("avisado"))
+        if fonte in fora:
+            desde = desde or agora
+            if not avisado and agora - desde >= AVISAR_ADMIN_APOS:
+                mudancas.append(Mudanca(fonte, True, desde))
+                avisado = True
+            saude[fonte] = {"fora_desde": desde.isoformat(), "avisado": avisado}
+        else:
+            if avisado and desde:
+                mudancas.append(Mudanca(fonte, False, desde))
+            saude[fonte] = {"fora_desde": None, "avisado": False}
+    return saude, mudancas
+
+
+def fora_desde(saude: dict[str, dict[str, Any]]) -> dict[str, datetime]:
+    return {f: d for f, s in saude.items() if (d := data_iso(s.get("fora_desde")))}
+
+
+def segurar_queda(fora: dict[str, datetime], agora: datetime, perto_do_rio: bool) -> bool:
+    """Fonte importante caída há pouco: não baixar o nível (evita "normalizou" falso)."""
+    relevantes = (PLUVIOMETROS, RADAR, RIO) if perto_do_rio else (PLUVIOMETROS, RADAR)
+    return any(f in fora and agora - fora[f] <= SEGURAR_QUEDA_POR for f in relevantes)

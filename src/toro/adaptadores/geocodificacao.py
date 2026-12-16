@@ -118,7 +118,12 @@ class GeocodificadorBrasil:
 
     # --- CEP ---
     def _por_cep(self, cep: str) -> list[LugarEncontrado]:
-        bruto = self.http.obter_json(URL_VIACEP.format(cep=cep))
+        try:
+            bruto = self.http.obter_json(URL_VIACEP.format(cep=cep))
+        except Exception as e:
+            # ViaCEP fora do ar: tenta o CEP direto no OpenStreetMap antes de desistir
+            log.warning("ViaCEP indisponível (%s); tentando o CEP no Nominatim", e)
+            return self._nominatim(self._com_cidade(f"{cep[:5]}-{cep[5:]}"))
         if isinstance(bruto, dict) and bruto.get("erro") in (True, "true"):
             return []
         try:

@@ -178,3 +178,11 @@ def test_cep_geral_da_cidade_sem_rua_busca_pela_cidade():
 def test_resposta_estranha_do_viacep_vira_erro_claro():
     with pytest.raises(ErroGeocodificacao, match="ViaCEP"):
         geo(HttpFalso({"viacep": {"cep": "x"}})).buscar("36015-000")
+
+
+def test_viacep_fora_do_ar_tenta_o_cep_no_nominatim():
+    from toro.adaptadores.http import ErroHttp
+
+    http = HttpFalso({"viacep": ErroHttp("https://viacep.com.br -> HTTP 503"), "nominatim": fixture("nominatim_santo_antonio.json")})
+    achados = geo(http).buscar("36015-000")
+    assert achados and "nominatim" in http.chamadas[-1][1] and "36015-000" in str(http.chamadas[-1])
