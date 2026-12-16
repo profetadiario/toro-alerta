@@ -1,5 +1,5 @@
 {
-  "_comentario": "Pico de chuva em 1 h nos temporais com alagamento noticiado em JF. Ate 02/2026: estacao A518 do INMET; nov/2026: pluviometro do bairro ou Defesa Civil (imprensa). 22/11/2026 fica de fora: so ha 57,9 mm em 6 h. O limite de cada ponto de alagamento e a menor chuva de 1 h entre os temporais em que ele alagou. Ver tests/unit/test_regras.py (backtest).",
+  "_comentario": "Pico de chuva em 1 h nos temporais com alagamento noticiado em JF. Ate 02/2026: estacao A518 do INMET; nov/2026: pluviometro do bairro ou Defesa Civil (imprensa); 16/12/2026: Cemaden Ponte Preta. 22/11/2026 fica de fora: so ha 57,9 mm em 6 h. O limite de cada ponto de alagamento e a menor chuva de 1 h entre os temporais em que ele alagou. Ver tests/unit/test_regras.py (backtest).",
   "pico_1h_mm": {
     "2022-12-17": 39.6,
     "2025-01-05": 28.0,
@@ -14,6 +14,7 @@
     "2026-11-16": 27.8,
     "2026-11-20": 31.0,
     "2026-11-23": 58.0,
-    "2026-11-29": 70.0
+    "2026-11-29": 70.0,
+    "2026-12-16": 29.6
   }
 }
