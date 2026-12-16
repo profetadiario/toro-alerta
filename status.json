@@ -1,79 +1,50 @@
 {
- "gerado_em": "2026-12-16T15:00:47.186162+00:00",
+ "gerado_em": "2026-12-16T15:07:06.562721+00:00",
  "radar_em": "2026-12-16T15:00:00+00:00",
- "falhas": [],
+ "falhas": [
+  "estacao 3573: https://mapservices.cemaden.gov.br falhou após 3 tentativas: HTTP Error 503: Service Unavailable",
+  "estacao 3572: https://mapservices.cemaden.gov.br falhou após 3 tentativas: HTTP Error 503: Service Unavailable",
+  "estacao 3576: https://mapservices.cemaden.gov.br falhou após 3 tentativas: HTTP Error 503: Service Unavailable",
+  "estacao 3577: https://mapservices.cemaden.gov.br falhou após 3 tentativas: HTTP Error 503: Service Unavailable",
+  "estacao 3575: https://mapservices.cemaden.gov.br falhou após 3 tentativas: HTTP Error 503: Service Unavailable",
+  "estacao 3574: https://mapservices.cemaden.gov.br falhou após 3 tentativas: HTTP Error 503: Service Unavailable"
+ ],
  "pluviometros": [
   {
    "id": 3572,
    "nome": "São Pedro",
    "lat": -21.777,
-   "lon": -43.408,
-   "ultimo_dado": "2026-12-16T15:00:00+00:00",
-   "mm_1h": 3.8,
-   "mm_3h": 3.8,
-   "mm_24h": 13.8,
-   "mm_72h": 16.5,
-   "mm_7d": 43.7
+   "lon": -43.408
   },
   {
    "id": 3573,
    "nome": "Chácaras Passos Del ReY",
    "lat": -21.797,
-   "lon": -43.415,
-   "ultimo_dado": "2026-12-16T15:00:00+00:00",
-   "mm_1h": 0.0,
-   "mm_3h": 0.0,
-   "mm_24h": 0.0,
-   "mm_72h": 0.0,
-   "mm_7d": 17.3
+   "lon": -43.415
   },
   {
    "id": 3574,
    "nome": "Floresta",
    "lat": -21.759,
-   "lon": -43.285,
-   "ultimo_dado": "2026-12-16T15:00:00+00:00",
-   "mm_1h": 0.0,
-   "mm_3h": 0.0,
-   "mm_24h": 0.0,
-   "mm_72h": 0.0,
-   "mm_7d": 23.5
+   "lon": -43.285
   },
   {
    "id": 3575,
    "nome": "Caiçaras",
    "lat": -21.76,
-   "lon": -43.392,
-   "ultimo_dado": "2026-12-16T15:00:00+00:00",
-   "mm_1h": 3.5,
-   "mm_3h": 3.5,
-   "mm_24h": 24.2,
-   "mm_72h": 24.2,
-   "mm_7d": 59.3
+   "lon": -43.392
   },
   {
    "id": 3576,
    "nome": "Aeroporto",
    "lat": -21.793,
-   "lon": -43.384,
-   "ultimo_dado": "2026-12-16T15:00:00+00:00",
-   "mm_1h": 0.8,
-   "mm_3h": 0.8,
-   "mm_24h": 15.8,
-   "mm_72h": 15.8,
-   "mm_7d": 18.5
+   "lon": -43.384
   },
   {
    "id": 3577,
    "nome": "Centro",
    "lat": -21.757,
-   "lon": -43.35,
-   "ultimo_dado": "2026-12-16T15:00:00+00:00",
-   "mm_1h": 7.4,
-   "mm_3h": 7.4,
-   "mm_24h": 8.6,
-   "mm_72h": 8.6,
-   "mm_7d": 38.9
+   "lon": -43.35
   },
   {
    "id": 3578,
@@ -93,11 +64,11 @@
    "lat": -21.78947,
    "lon": -43.35419,
    "ultimo_dado": "2026-12-16T15:00:00+00:00",
-   "mm_1h": 1.6,
-   "mm_3h": 1.6,
-   "mm_24h": 11.2,
-   "mm_72h": 11.2,
-   "mm_7d": 32.9
+   "mm_1h": 1.8,
+   "mm_3h": 1.8,
+   "mm_24h": 11.4,
+   "mm_72h": 11.4,
+   "mm_7d": 33.1
   },
   {
    "id": 3596,
@@ -117,11 +88,11 @@
    "lat": -21.8,
    "lon": -43.357,
    "ultimo_dado": "2026-12-16T15:00:00+00:00",
-   "mm_1h": 1.4,
-   "mm_3h": 1.4,
-   "mm_24h": 18.3,
-   "mm_72h": 18.3,
-   "mm_7d": 35.2
+   "mm_1h": 1.6,
+   "mm_3h": 1.6,
+   "mm_24h": 18.5,
+   "mm_72h": 18.5,
+   "mm_7d": 35.4
   },
   {
    "id": 3598,
@@ -183,11 +154,11 @@
    "lat": -21.694,
    "lon": -43.353,
    "ultimo_dado": "2026-12-16T15:00:00+00:00",
-   "mm_1h": 6.9,
-   "mm_3h": 6.9,
-   "mm_24h": 14.2,
-   "mm_72h": 14.2,
-   "mm_7d": 47.5
+   "mm_1h": 13.9,
+   "mm_3h": 13.9,
+   "mm_24h": 21.2,
+   "mm_72h": 21.2,
+   "mm_7d": 54.5
   },
   {
    "id": 3604,
@@ -243,11 +214,11 @@
    "lat": -21.684,
    "lon": -43.404,
    "ultimo_dado": "2026-12-16T15:00:00+00:00",
-   "mm_1h": 9.4,
-   "mm_3h": 9.4,
-   "mm_24h": 22.7,
-   "mm_72h": 22.7,
-   "mm_7d": 40.2
+   "mm_1h": 11.3,
+   "mm_3h": 11.3,
+   "mm_24h": 24.7,
+   "mm_72h": 24.7,
+   "mm_7d": 42.1
   },
   {
    "id": 6455,
@@ -267,11 +238,11 @@
    "lat": -21.7444,
    "lon": -43.3632,
    "ultimo_dado": "2026-12-16T15:00:00+00:00",
-   "mm_1h": 6.8,
-   "mm_3h": 6.8,
-   "mm_24h": 15.0,
-   "mm_72h": 15.2,
-   "mm_7d": 53.8
+   "mm_1h": 9.0,
+   "mm_3h": 9.0,
+   "mm_24h": 17.2,
+   "mm_72h": 17.4,
+   "mm_7d": 56.0
   },
   {
    "id": 13599,
@@ -303,7 +274,7 @@
    "nome": "Rio Paraibuna",
    "lat": -21.7444,
    "lon": -43.3632,
-   "nivel_m": 2.26,
+   "nivel_m": 2.35,
    "cota_atencao_m": 1.66,
    "cota_alerta_m": 2.22,
    "cota_transbordamento_m": 2.77
