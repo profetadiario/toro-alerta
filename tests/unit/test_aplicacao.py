@@ -182,3 +182,18 @@ def test_status_sem_locais_e_sem_pluviometro():
     av = Avaliacao(Local("c", "Casa", PRACA_SAO_MATEUS, False), N.NORMAL, (), condicoes())
     assert "Sem pluviômetro" in txt.status([av])
     assert "sem pluviômetro" in txt.status([av], ModoAviso.DETALHADO)
+
+
+def test_cemaden_fora_do_ar_nao_manda_normalizou(lim):
+    """16/12/2026: o Cemaden caiu no meio da chuva e saiu "normalizou" para quem estava em alerta."""
+    from dataclasses import replace
+
+    from toro.dominio.politica import EstadoAviso
+
+    dados = dados_com(TRABALHO)
+    dados.avisos["telegram:42|trabalho"] = EstadoAviso(N.ALERTA, AGORA - timedelta(minutes=10))
+    cego = replace(panorama(), leituras=(), rios=())
+    c = CanalFalso()
+    rel = monitorar.ciclo(cego, dados, {"telegram": c}, lim)
+    assert rel.avisos_enviados == 0 and not c.textos()
+    assert dados.avisos["telegram:42|trabalho"].nivel is N.ALERTA

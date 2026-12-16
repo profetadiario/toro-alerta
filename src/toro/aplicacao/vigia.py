@@ -42,6 +42,9 @@ def sinal_da_cidade(p: Panorama, centro: Coordenada, raio_cidade_km: float, lim:
         return "forte"
     if maior_1h > 0 or (dbz is not None and dbz >= lim.radar_dbz_moderada):
         return "chuva"
+    if not recentes:
+        # Cemaden fora do ar não é tempo seco: sem pluviômetro, vigia a cada 15 min
+        return "chuva"
     return "seco"
 
 

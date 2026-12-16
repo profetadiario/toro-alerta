@@ -51,7 +51,8 @@ def pan(*leituras, radar=None, rios=()):  # type: ignore[no-untyped-def]
         ([leitura(1, 0.4)], None, (), "chuva"),
         ([leitura(1, 0.0)], 35, (), "chuva"),
         ([leitura(1, 6.0)], None, (), "forte"),
-        ([leitura(1, 30.0, idade_min=300)], None, (), "seco"),  # dado velho não conta
+        ([leitura(1, 30.0, idade_min=300)], None, (), "chuva"),  # só dado velho: cego, vigia de perto
+        ([], 20, (), "chuva"),  # Cemaden fora do ar não é tempo seco (16/12/2026)
         ([leitura(1, 0.0)], 45, (), "forte"),
         ([leitura(1, 0.0)], None, (rio(1.8),), "forte"),  # acima da cota de atenção
         ([leitura(1, 0.0)], None, (rio(0.5),), "seco"),

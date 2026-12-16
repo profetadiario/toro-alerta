@@ -1,4 +1,4 @@
-import { ROTULO_VIGIA, anotarDisparo, gravarEstado, garantirTabela, validarRelato, vigiar } from "./vigia.js";
+import { ROTULO_VIGIA, anotarDisparo, gravarEstado, garantirTabela, lerEstado, validarRelato, vigiar } from "./vigia.js";
 import { dadosCompletos, dadosPublicos, entregarDados, pedePainel, receberPainel, responderPedidoPainel } from "./painel.js";
 import { paginaPainel, scriptPainel } from "./pagina.js";
 import { PEDIR_LINK, avisoHtml, cookieSessao, sessaoValida, usarLink } from "./acesso-web.js";
@@ -159,6 +159,11 @@ async function receberRelato(request, env) {
   }
   if (!relato) return json({ ok: false, description: "relato inválido" }, 400);
   await garantirTabela(env.DB);
+  if (relato.estacoes.length === 0) {
+    // Cemaden fora do ar no Python: guarda a lista anterior para o vigia seguir olhando a chuva
+    const anterior = await lerEstado(env.DB, "relato");
+    if (anterior && Array.isArray(anterior.estacoes)) relato.estacoes = anterior.estacoes;
+  }
   await gravarEstado(env.DB, "relato", { ...relato, em: new Date().toISOString() });
   return json({ ok: true });
 }

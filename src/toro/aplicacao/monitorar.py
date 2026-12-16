@@ -60,6 +60,9 @@ def _registrar_queda_blocos(av: Avaliacao, tipo: TipoAviso, p: Panorama) -> None
 
 def ciclo(p: Panorama, dados: Instantaneo, canais: dict[str, CanalMensagens], lim: Limiares) -> Relatorio:
     rel = Relatorio()
+    # Sem nenhum pluviômetro respondendo, a avaliação fica cega: não baixa nível
+    # (nada de "normalizou" porque o Cemaden caiu), só sobe.
+    sem_pluviometros = not any(lt.acumulados for lt in p.leituras)
     for inscrito in list(dados.inscritos.values()):
         if not inscrito.ativo:
             continue
@@ -74,6 +77,8 @@ def ciclo(p: Panorama, dados: Instantaneo, canais: dict[str, CanalMensagens], li
             chave = chave_aviso(inscrito.id, local.id)
             rel.avaliacoes.append((chave, av))
             anterior = dados.avisos.get(chave, politica.EstadoAviso())
+            if sem_pluviometros and av.nivel < anterior.nivel:
+                continue
             decisao = politica.decidir(anterior, av.nivel, p.agora, lim.repetir_alerta_apos_h)
             if decisao.avisar and decisao.tipo is not None:
                 if canal is None:
