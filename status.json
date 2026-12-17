@@ -1,5 +1,5 @@
 {
- "gerado_em": "2026-12-17T12:42:06.916431+00:00",
+ "gerado_em": "2026-12-17T12:45:40.170395+00:00",
  "fontes": {
   "pluviometros": {
    "fora_desde": null,
@@ -14,34 +14,9 @@
    "avisado": false
   }
  },
- "rio_medido_em": "2026-12-17T12:42:06.916431+00:00",
+ "rio_medido_em": "2026-12-17T12:45:40.170395+00:00",
  "radar_em": "2026-12-17T12:40:00+00:00",
- "falhas": [
-  "estacao 3576: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 104] Connection reset by peer>",
-  "estacao 3577: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 104] Connection reset by peer>",
-  "estacao 3574: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 104] Connection reset by peer>",
-  "estacao 3572: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 104] Connection reset by peer>",
-  "estacao 3575: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 104] Connection reset by peer>",
-  "estacao 3573: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 104] Connection reset by peer>",
-  "estacao 3578: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3579: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3597: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3596: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3598: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3599: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3600: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3601: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3603: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3605: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3604: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3602: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3606: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3656: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 6455: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 3775: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 13599: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
-  "estacao 6625: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>"
- ],
+ "falhas": [],
  "pluviometros": [
   {
    "id": 3572,
