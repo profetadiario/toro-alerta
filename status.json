@@ -1,12 +1,12 @@
 {
- "gerado_em": "2026-12-17T03:35:57.494412+00:00",
+ "gerado_em": "2026-12-17T03:40:46.475509+00:00",
  "fontes": {
   "pluviometros": {
-   "fora_desde": "2026-12-17T03:35:57.494412+00:00",
+   "fora_desde": null,
    "avisado": false
   },
   "rio": {
-   "fora_desde": "2026-12-17T03:35:57.494412+00:00",
+   "fora_desde": null,
    "avisado": false
   },
   "radar": {
@@ -14,12 +14,9 @@
    "avisado": false
   }
  },
- "rio_medido_em": "2026-12-17T03:30:37.705270+00:00",
- "radar_em": "2026-12-17T03:30:00+00:00",
- "falhas": [
-  "pluviometros: https://resources.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno -3] Temporary failure in name resolution>",
-  "rio: https://resources.cemaden.gov.br falhou após 3 tentativas: <urlopen error timed out>"
- ],
+ "rio_medido_em": "2026-12-17T03:40:46.475509+00:00",
+ "radar_em": "2026-12-17T03:40:00+00:00",
+ "falhas": [],
  "pluviometros": [
   {
    "id": 3572,
@@ -152,6 +149,12 @@
    "mm_24h": 45.2,
    "mm_72h": 61.1,
    "mm_7d": 105.1
+  },
+  {
+   "id": 3599,
+   "nome": "Filgueiras",
+   "lat": -21.667,
+   "lon": -43.306
   },
   {
    "id": 3600,
