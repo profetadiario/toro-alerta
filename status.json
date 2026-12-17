@@ -1,8 +1,8 @@
 {
- "gerado_em": "2026-12-17T11:40:44.816515+00:00",
+ "gerado_em": "2026-12-17T11:45:43.139481+00:00",
  "fontes": {
   "pluviometros": {
-   "fora_desde": "2026-12-17T11:40:44.816515+00:00",
+   "fora_desde": null,
    "avisado": false
   },
   "rio": {
@@ -14,11 +14,9 @@
    "avisado": false
   }
  },
- "rio_medido_em": "2026-12-17T11:40:44.816515+00:00",
+ "rio_medido_em": "2026-12-17T11:45:43.139481+00:00",
  "radar_em": "2026-12-17T11:40:00+00:00",
- "falhas": [
-  "pluviometros: IncompleteRead(2093486 bytes read, 145698 more expected)"
- ],
+ "falhas": [],
  "pluviometros": [
   {
    "id": 3572,
@@ -151,6 +149,12 @@
    "mm_24h": 45.0,
    "mm_72h": 61.7,
    "mm_7d": 84.2
+  },
+  {
+   "id": 3599,
+   "nome": "Filgueiras",
+   "lat": -21.667,
+   "lon": -43.306
   },
   {
    "id": 3600,
