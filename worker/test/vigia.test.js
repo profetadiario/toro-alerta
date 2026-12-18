@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import worker, { derivarSegredo } from "../src/index.js";
-import { ROTULO_VIGIA, chuvaRecente, decidirCadencia, julgarSaude, textoAvisoSaude, validarRelato, vigiar } from "../src/vigia.js";
+import { ROTULO_VIGIA, chuvaRecente, decidirCadencia, julgarSaude, marcarPendente, textoAvisoSaude, validarRelato, vigiar } from "../src/vigia.js";
 import { D1Falso } from "./d1-falso.js";
 
 const TOKEN = "123456789:AAH-token-de-teste-123";
@@ -154,41 +154,47 @@ test("virada do mês zera a contagem", async () => {
 
 const iso = (t) => new Date(t).toISOString();
 
-test("saúde: relato depois do disparo zera as falhas", () => {
-  const r = julgarSaude({ saude: { falhas: 1, julgado: null, avisado: false }, ultimoDisparo: iso(AGORA - 10 * MIN), relatoEm: iso(AGORA - 9 * MIN), agora: AGORA });
+test("saúde: relato depois do disparo pendente zera as falhas", () => {
+  const r = julgarSaude({ saude: { falhas: 1, pendente: iso(AGORA - 10 * MIN), avisado: false }, relatoEm: iso(AGORA - 9 * MIN), agora: AGORA });
   assert.equal(r.saude.falhas, 0);
+  assert.equal(r.saude.pendente, null);
   assert.equal(r.aviso, null);
 });
 
-test("saúde: espera o relato antes de julgar e conta cada disparo uma vez só", () => {
-  const base = { ultimoDisparo: iso(AGORA - 10 * MIN), relatoEm: iso(AGORA - 60 * MIN), agora: AGORA };
-  assert.equal(julgarSaude({ ...base, saude: null }).saude.falhas, 0); // ainda dentro dos 20 min
-  const perdida = julgarSaude({ ...base, agora: AGORA + 15 * MIN, saude: null });
+test("saúde: espera 20 min pelo relato e conta cada espera uma vez só", () => {
+  const base = { saude: { falhas: 0, pendente: iso(AGORA - 10 * MIN), avisado: false }, relatoEm: iso(AGORA - 60 * MIN) };
+  assert.equal(julgarSaude({ ...base, agora: AGORA }).saude.falhas, 0); // ainda dentro dos 20 min
+  const perdida = julgarSaude({ ...base, agora: AGORA + 15 * MIN });
   assert.equal(perdida.saude.falhas, 1);
+  assert.equal(perdida.saude.pendente, null);
   assert.equal(perdida.aviso, null); // uma só é soluço
-  const deNovo = julgarSaude({ ...base, agora: AGORA + 20 * MIN, saude: perdida.saude });
+  const deNovo = julgarSaude({ ...base, saude: perdida.saude, agora: AGORA + 20 * MIN });
   assert.equal(deNovo.saude.falhas, 1);
   assert.equal(deNovo.mudou, false);
 });
 
-test("saúde: duas rodadas perdidas avisam o admin uma vez, e a volta também", () => {
-  let s = { falhas: 1, julgado: iso(AGORA - 60 * MIN), avisado: false };
-  const parou = julgarSaude({ saude: s, ultimoDisparo: iso(AGORA - 30 * MIN), relatoEm: iso(AGORA - 70 * MIN), agora: AGORA });
+test("saúde: duas esperas perdidas avisam o admin uma vez, e a volta também", () => {
+  const parou = julgarSaude({ saude: { falhas: 1, pendente: iso(AGORA - 30 * MIN), avisado: false }, relatoEm: iso(AGORA - 70 * MIN), agora: AGORA });
   assert.equal(parou.aviso, "parou");
   assert.equal(parou.saude.falhas, 2);
-  s = parou.saude;
-  const segue = julgarSaude({ saude: s, ultimoDisparo: iso(AGORA), relatoEm: iso(AGORA - 70 * MIN), agora: AGORA + 25 * MIN });
+  const segue = julgarSaude({ saude: marcarPendente(parou.saude, AGORA), relatoEm: iso(AGORA - 70 * MIN), agora: AGORA + 25 * MIN });
   assert.equal(segue.aviso, null);
   assert.equal(segue.saude.falhas, 3);
-  const voltou = julgarSaude({ saude: segue.saude, ultimoDisparo: iso(AGORA + 30 * MIN), relatoEm: iso(AGORA + 31 * MIN), agora: AGORA + 35 * MIN });
+  const voltou = julgarSaude({ saude: marcarPendente(segue.saude, AGORA + 30 * MIN), relatoEm: iso(AGORA + 31 * MIN), agora: AGORA + 35 * MIN });
   assert.equal(voltou.aviso, "voltou");
   assert.equal(voltou.saude.avisado, false);
 });
 
 test("saúde: GitHub recusando o disparo também conta", () => {
-  const r = julgarSaude({ saude: { falhas: 1, julgado: iso(AGORA - 60 * MIN), avisado: false }, ultimoDisparo: iso(AGORA - 60 * MIN), relatoEm: iso(AGORA - 90 * MIN), agora: AGORA, disparoRecusado: true });
+  const r = julgarSaude({ saude: { falhas: 1, pendente: null, avisado: false }, relatoEm: iso(AGORA - 90 * MIN), agora: AGORA, disparoRecusado: true });
   assert.equal(r.saude.falhas, 2);
   assert.equal(r.aviso, "parou");
+});
+
+test("saúde: marcarPendente não move uma espera já aberta", () => {
+  const s = marcarPendente({ falhas: 0, pendente: iso(AGORA - 10 * MIN), avisado: false }, AGORA);
+  assert.equal(s.pendente, iso(AGORA - 10 * MIN));
+  assert.equal(marcarPendente(null, AGORA).pendente, iso(AGORA));
 });
 
 test("texto do aviso ao admin", () => {
@@ -205,7 +211,7 @@ test("vigia: GitHub parado avisa o admin e encurta o ritmo no seco", async () =>
   const env = ambiente({
     relato: relato({ em: iso(AGORA - 120 * MIN) }),
     ultimo_disparo: iso(AGORA - 40 * MIN),
-    saude_monitor: { falhas: 1, julgado: iso(AGORA - 100 * MIN), avisado: false },
+    saude_monitor: { falhas: 1, pendente: iso(AGORA - 40 * MIN), avisado: false },
   });
   const avisos = [];
   const r = await vigiar(env, AGORA, async () => true, fetcher, async (t) => avisos.push(t));
@@ -214,6 +220,7 @@ test("vigia: GitHub parado avisa o admin e encurta o ritmo no seco", async () =>
   assert.equal(r.falhasSeguidas, 2);
   assert.equal(avisos.length, 1);
   assert.match(avisos[0], /parou de rodar/);
+  assert.equal(JSON.parse(env.DB.vigia.get("saude_monitor")).pendente, iso(AGORA)); // nova espera aberta
 
   // próxima rodada do cron: não repete o aviso
   await vigiar(env, AGORA + 5 * MIN, async () => true, fetcher, async (t) => avisos.push(t));
@@ -224,6 +231,19 @@ test("vigia: GitHub parado avisa o admin e encurta o ritmo no seco", async () =>
   await vigiar(env, AGORA + 10 * MIN, async () => true, fetcher, async (t) => avisos.push(t));
   assert.equal(avisos.length, 2);
   assert.match(avisos[1], /voltou/);
+});
+
+test("vigia: com chuva (disparo a cada 5 min) o monitor parado também é percebido", async () => {
+  const { fetcher } = cemaden({ 1: 8, 2: 0 }); // chuva forte: ritmo de 5 min
+  const env = ambiente({ relato: relato({ em: iso(AGORA - 1 * MIN) }), ultimo_disparo: iso(AGORA - 5 * MIN) });
+  const avisos = [];
+  let t = AGORA;
+  // a partir daqui o Python não responde mais
+  for (let i = 0; i < 12; i++, t += 5 * MIN) {
+    await vigiar(env, t, async () => true, fetcher, async (x) => avisos.push(x));
+  }
+  assert.equal(avisos.length, 1);
+  assert.match(avisos[0], /parou de rodar/);
 });
 
 test("vigia: tudo normal não avisa ninguém", async () => {

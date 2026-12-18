@@ -112,32 +112,36 @@ export const FALHAS_PARA_AVISAR = 2;
 
 /**
  * Julga se o monitor está vivo. Toda rodada que dá certo manda o relato ao
- * worker (POST /vigia); então, se acordamos o GitHub e nenhum relato chegou
- * depois disso em ESPERA_RELATO_MIN, aquela rodada se perdeu (Actions sem
- * cota, token vencido, GitHub fora do ar, erro no Python...). Disparo que o
- * GitHub recusa também conta.
+ * worker (POST /vigia). O primeiro disparo ainda sem resposta fica anotado em
+ * `pendente`; se nenhum relato chega depois dele em ESPERA_RELATO_MIN, aquela
+ * rodada se perdeu (Actions sem cota, token vencido, GitHub fora do ar, erro
+ * no Python...). Disparo que o GitHub recusa também conta.
  *
- * saude: {julgado, falhas, avisado} guardado no D1. Devolve a saúde nova e,
+ * Por que o primeiro e não o último: com chuva o vigia dispara a cada 5 min, e
+ * o último disparo nunca chegaria a ter 20 min de idade.
+ *
+ * saude: {pendente, falhas, avisado} guardado no D1. Devolve a saúde nova e,
  * se for o caso, o aviso para o admin ("parou" ou "voltou").
  */
-export function julgarSaude({ saude, ultimoDisparo, relatoEm, agora, disparoRecusado = false }) {
-  const s = { julgado: null, falhas: 0, avisado: false, ...(saude || {}) };
-  let mudou = false;
-  if (disparoRecusado) {
-    s.falhas += 1;
-    mudou = true;
-  }
-  const tDisparo = ultimoDisparo ? Date.parse(ultimoDisparo) : NaN;
+export function julgarSaude({ saude, relatoEm, agora, disparoRecusado = false }) {
+  const s = { pendente: null, falhas: 0, avisado: false, ...(saude || {}) };
+  delete s.julgado; // formato antigo
+  const antes = JSON.stringify(s);
+  if (disparoRecusado) s.falhas += 1;
+  const tPendente = s.pendente ? Date.parse(s.pendente) : NaN;
   const tRelato = relatoEm ? Date.parse(relatoEm) : NaN;
-  if (Number.isFinite(tRelato) && Number.isFinite(tDisparo) && tRelato >= tDisparo) {
-    // o Python respondeu ao último disparo: está vivo
-    if (s.falhas > 0 || s.julgado !== ultimoDisparo) mudou = true;
+  if (Number.isFinite(tPendente)) {
+    if (Number.isFinite(tRelato) && tRelato >= tPendente) {
+      // o Python respondeu: está vivo
+      s.falhas = 0;
+      s.pendente = null;
+    } else if (agora - tPendente >= ESPERA_RELATO_MIN * MIN) {
+      s.falhas += 1;
+      s.pendente = null; // o próximo disparo abre outra espera
+    }
+  } else if (s.falhas > 0 && !disparoRecusado && Number.isFinite(tRelato) && agora - tRelato < ESPERA_RELATO_MIN * MIN) {
+    // sem disparo pendente, mas chegou relato novo (ex.: rodada acordada por mensagem)
     s.falhas = 0;
-    s.julgado = ultimoDisparo;
-  } else if (Number.isFinite(tDisparo) && s.julgado !== ultimoDisparo && agora - tDisparo >= ESPERA_RELATO_MIN * MIN) {
-    s.falhas += 1;
-    s.julgado = ultimoDisparo;
-    mudou = true;
   }
   let aviso = null;
   if (s.falhas >= FALHAS_PARA_AVISAR && !s.avisado) {
@@ -147,7 +151,14 @@ export function julgarSaude({ saude, ultimoDisparo, relatoEm, agora, disparoRecu
     s.avisado = false;
     aviso = "voltou";
   }
-  return { saude: s, aviso, mudou: mudou || aviso !== null };
+  return { saude: s, aviso, mudou: JSON.stringify(s) !== antes };
+}
+
+/** Abre a espera pelo relato, se ainda não houver uma aberta. */
+export function marcarPendente(saude, agora) {
+  const s = { pendente: null, falhas: 0, avisado: false, ...(saude || {}) };
+  if (!s.pendente) s.pendente = new Date(agora).toISOString();
+  return s;
 }
 
 const HORA_BR = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -193,8 +204,9 @@ export async function gravarEstado(db, chave, valor) {
 }
 
 /** Anota um disparo feito (para o ritmo e para o orçamento do mês). */
-export async function anotarDisparo(db, agora) {
+export async function anotarDisparo(db, agora, { marcarEspera = true } = {}) {
   await garantirTabela(db);
+  if (marcarEspera) await gravarEstado(db, "saude_monitor", marcarPendente(await lerEstado(db, "saude_monitor"), agora));
   const mes = mesDe(agora);
   const contagem = (await lerEstado(db, "contagem")) || {};
   const n = contagem.mes === mes ? contagem.n + 1 : 1;
@@ -231,7 +243,7 @@ export async function vigiar(env, agora, disparar, fetcher = fetch, avisar = nul
 
   const ultimo = await lerEstado(db, "ultimo_disparo");
   const saudeAntes = await lerEstado(db, "saude_monitor");
-  const previa = julgarSaude({ saude: saudeAntes, ultimoDisparo: ultimo, relatoEm: relato && relato.em, agora });
+  const previa = julgarSaude({ saude: saudeAntes, relatoEm: relato && relato.em, agora });
   if (previa.saude.falhas > 0 && minutos > 30) {
     // a última rodada se perdeu: tenta de novo logo, em vez de esperar 3 h
     [minutos, motivo] = [30, `${motivo}; rodada anterior sem resposta`];
@@ -241,16 +253,12 @@ export async function vigiar(env, agora, disparar, fetcher = fetch, avisar = nul
   // folga de 2 min: o cron não cai exatamente no mesmo segundo
   const tentou = passou >= minutos - 2;
   const disparou = tentou ? await disparar() : false;
-  if (disparou) await anotarDisparo(db, agora);
+  if (disparou) await anotarDisparo(db, agora, { marcarEspera: false });
 
-  const { saude, aviso, mudou } = julgarSaude({
-    saude: saudeAntes,
-    ultimoDisparo: ultimo,
-    relatoEm: relato && relato.em,
-    agora,
-    disparoRecusado: tentou && !disparou,
-  });
-  if (mudou) await gravarEstado(db, "saude_monitor", saude);
+  const julgado = julgarSaude({ saude: saudeAntes, relatoEm: relato && relato.em, agora, disparoRecusado: tentou && !disparou });
+  const { aviso } = julgado;
+  const saude = disparou ? marcarPendente(julgado.saude, agora) : julgado.saude;
+  if (julgado.mudou || disparou) await gravarEstado(db, "saude_monitor", saude);
   if (aviso && avisar) {
     try {
       await avisar(textoAvisoSaude(aviso, { falhas: saude.falhas, relatoEm: relato && relato.em, repo: env.GH_REPO }));
