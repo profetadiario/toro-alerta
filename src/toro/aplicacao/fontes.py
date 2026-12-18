@@ -154,3 +154,58 @@ def segurar_queda(fora: dict[str, datetime], agora: datetime, perto_do_rio: bool
     """Fonte importante caída há pouco: não baixar o nível (evita "normalizou" falso)."""
     relevantes = (PLUVIOMETROS, RADAR, RIO) if perto_do_rio else (PLUVIOMETROS, RADAR)
     return any(f in fora and agora - fora[f] <= SEGURAR_QUEDA_POR for f in relevantes)
+
+
+# ---------------- tendência do rio ----------------
+#
+# O Cemaden manda só o nível de agora. Para saber se o rio está subindo, o
+# status.json guarda as leituras das últimas horas ("rio_historico") e a
+# subida é medida contra a leitura mais perto de 1 h atrás (entre 40 min e 3 h).
+
+HISTORICO_RIO_POR = timedelta(hours=3)
+SUBIDA_JANELA_MIN = timedelta(minutes=40)
+SUBIDA_ALVO = timedelta(hours=1)
+
+
+def _historico_anterior(anterior: dict[str, Any] | None) -> dict[str, list[tuple[datetime, float]]]:
+    saida: dict[str, list[tuple[datetime, float]]] = {}
+    bruto = (anterior or {}).get("rio_historico")
+    if not isinstance(bruto, dict):
+        return saida
+    for chave, pontos in bruto.items():
+        if not isinstance(pontos, list):
+            continue
+        lista = []
+        for ponto in pontos:
+            try:
+                quando, nivel = data_iso(ponto[0]), float(ponto[1])
+            except (TypeError, ValueError, IndexError):
+                continue
+            if quando is not None:
+                lista.append((quando, nivel))
+        saida[str(chave)] = lista
+    return saida
+
+
+def tendencia_rio(p: Panorama, anterior: dict[str, Any] | None, leitura_nova: bool) -> tuple[Panorama, dict[str, list[list[Any]]]]:
+    """Põe a subida por hora em cada estação do rio e devolve o histórico para o status.json.
+
+    `leitura_nova`: o nível veio do Cemaden nesta rodada (não é último dado bom
+    reaproveitado). Leitura reaproveitada não entra no histórico nem ganha tendência.
+    """
+    historico = _historico_anterior(anterior)
+    rios = []
+    for r in p.rios:
+        chave = str(r.id)
+        pontos = [(q, n) for q, n in historico.get(chave, []) if timedelta(0) <= p.agora - q <= HISTORICO_RIO_POR]
+        subida = None
+        if leitura_nova and r.nivel_m is not None:
+            candidatos = [(q, n) for q, n in pontos if SUBIDA_JANELA_MIN <= p.agora - q <= HISTORICO_RIO_POR]
+            if candidatos:
+                q, n = min(candidatos, key=lambda c: abs((p.agora - c[0]) - SUBIDA_ALVO))
+                subida = (r.nivel_m - n) / ((p.agora - q).total_seconds() / 3600)
+            pontos.append((p.agora, r.nivel_m))
+        historico[chave] = pontos
+        rios.append(replace(r, subida_m_h=subida))
+    para_status = {k: [[q.isoformat(), n] for q, n in v] for k, v in historico.items() if v}
+    return replace(p, rios=tuple(rios)), para_status

@@ -70,7 +70,12 @@ perguntado**: não manda aviso sozinho antes do horário do trajeto.
 | Solo (72 h) | ≥ 70 mm | | |
 | Radar | moderada (≥ 35 dBZ) a ≤ 5 km, ou a ≤ 10 km vindo na direção do local; forte a ≤ 5 km com pluviômetro < 2 mm/h | núcleo forte (≥ 45 dBZ) a ≤ 10 km; forte a ≤ 5 km com chuva começando no pluviômetro (ou sem pluviômetro) | forte a ≤ 5 km **e** pluviômetro ≥ 25 mm/h (15 com solo encharcado) |
 | Deslizamento, só para locais em área de risco R3/R4 da Defesa Civil | 3 dias ≥ 50 mm | 3 dias ≥ 80 mm ou 24 h ≥ 60 mm | 3 dias ≥ 120 mm ou 24 h ≥ 90 mm |
-| Rio, só para locais a ≤ 500 m dele | 7 dias ≥ 100 mm | 7 dias ≥ 150 mm · nível ≥ cota de atenção | 7 dias ≥ 190 mm · nível ≥ cota de alerta |
+| Rio, só para locais a ≤ 500 m dele | 7 dias ≥ 100 mm · nível ≥ cota de alerta (parado) · nível ≥ cota de atenção subindo ≥ 10 cm/h | 7 dias ≥ 150 mm · nível ≥ cota de alerta subindo ≥ 10 cm/h, ou na metade de cima até a de transbordamento | 7 dias ≥ 190 mm · nível ≥ cota de transbordamento |
+
+O nível do Paraibuna vem do Cemaden (cotas de atenção 1,66 m, alerta 2,22 m e
+transbordamento 2,77 m). Em dez/2026 o rio passou dias entre 2,0 e 2,4 m sem
+chuva e sem alagar, então nível alto sozinho é só atenção: o que pesa é o rio
+**subindo** (comparado com a leitura de ~1 h antes, guardada no `status.json`).
 
 Os limiares de deslizamento são valores iniciais, no padrão de chuva acumulada dos
 planos de contingência, e ainda precisam ser calibrados com as ocorrências de JF.

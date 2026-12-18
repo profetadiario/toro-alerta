@@ -1,5 +1,6 @@
 """Relato para o vigia (cron do worker): resumo da cidade, sem dados pessoais."""
 
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
@@ -54,7 +55,10 @@ def pan(*leituras, radar=None, rios=()):  # type: ignore[no-untyped-def]
         ([leitura(1, 30.0, idade_min=300)], None, (), "chuva"),  # só dado velho: cego, vigia de perto
         ([], 20, (), "chuva"),  # Cemaden fora do ar não é tempo seco (16/12/2026)
         ([leitura(1, 0.0)], 45, (), "forte"),
-        ([leitura(1, 0.0)], None, (rio(1.8),), "forte"),  # acima da cota de atenção
+        ([leitura(1, 0.0)], None, (rio(1.8),), "seco"),  # acima da cota de atenção, sem subir
+        ([leitura(1, 0.0)], None, (replace(rio(1.8), subida_m_h=0.2),), "forte"),  # subindo rápido
+        ([leitura(1, 0.0)], None, (rio(2.3),), "chuva"),  # acima da cota de alerta, parado: 15 min
+        ([leitura(1, 0.0)], None, (rio(2.8),), "forte"),  # transbordamento
         ([leitura(1, 0.0)], None, (rio(0.5),), "seco"),
     ],
 )

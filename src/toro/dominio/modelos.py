@@ -98,6 +98,9 @@ class EstacaoNivelRio:
     cota_atencao_m: float | None
     cota_alerta_m: float | None
     cota_transbordamento_m: float | None
+    # quanto o nível mudou por hora (m/h, positivo = subindo), pela última ~1 h de
+    # leituras; None quando não há histórico suficiente
+    subida_m_h: float | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -88,17 +88,33 @@ def _regras_radar(cond: CondicoesLocais, lim: Limiares) -> list[Motivo]:
     return []
 
 
-def _regras_nivel_rio(local: Local, cond: CondicoesLocais) -> list[Motivo]:
+def _regras_nivel_rio(local: Local, cond: CondicoesLocais, lim: Limiares) -> list[Motivo]:
+    """Nível do Paraibuna: cota e tendência.
+
+    O rio fica dias acima da cota de alerta do Cemaden sem alagar nada; o perigo
+    vem quando ele está alto E subindo rápido, ou já na cota de transbordamento.
+    - transbordamento: PERIGO
+    - acima da cota de alerta e subindo >= rio_subida_alerta_m_h, ou já na
+      metade de cima entre a cota de alerta e a de transbordamento: ALERTA
+    - acima da cota de alerta (parado ou descendo, longe de transbordar): ATENÇÃO
+    - acima da cota de atenção e subindo rápido: ATENÇÃO
+    """
     rio = cond.rio
     if not local.perto_do_rio or rio is None or rio.nivel_m is None:
         return []
     n = rio.nivel_m
+    subindo = rio.subida_m_h is not None and rio.subida_m_h >= lim.rio_subida_alerta_m_h
+    v: dict[str, float | str] = {"nivel_m": n}
+    if rio.subida_m_h is not None:
+        v["subida_m_h"] = round(rio.subida_m_h, 2)
     if rio.cota_transbordamento_m is not None and n >= rio.cota_transbordamento_m:
-        return [Motivo(C.RIO_TRANSBORDAMENTO, N.PERIGO, {"nivel_m": n, "cota_m": rio.cota_transbordamento_m})]
+        return [Motivo(C.RIO_TRANSBORDAMENTO, N.PERIGO, {**v, "cota_m": rio.cota_transbordamento_m})]
     if rio.cota_alerta_m is not None and n >= rio.cota_alerta_m:
-        return [Motivo(C.RIO_ALERTA, N.PERIGO, {"nivel_m": n, "cota_m": rio.cota_alerta_m})]
-    if rio.cota_atencao_m is not None and n >= rio.cota_atencao_m:
-        return [Motivo(C.RIO_ATENCAO, N.ALERTA, {"nivel_m": n, "cota_m": rio.cota_atencao_m})]
+        perto_de_transbordar = rio.cota_transbordamento_m is not None and n >= (rio.cota_alerta_m + rio.cota_transbordamento_m) / 2
+        nivel = N.ALERTA if subindo or perto_de_transbordar else N.ATENCAO
+        return [Motivo(C.RIO_ALERTA, nivel, {**v, "cota_m": rio.cota_alerta_m})]
+    if subindo and rio.cota_atencao_m is not None and n >= rio.cota_atencao_m:
+        return [Motivo(C.RIO_ATENCAO, N.ATENCAO, {**v, "cota_m": rio.cota_atencao_m})]
     return []
 
 
@@ -188,7 +204,7 @@ def _pontos_que_costumam_alagar(cond: CondicoesLocais, lim: Limiares, motivos: l
     que têm limite conhecido e a última hora já chegou perto dele (fração
     configurável); os sem dado de chuva só entram em PERIGO.
     """
-    rio_cheio = any(m.codigo in _RIO_CHEIO for m in motivos)
+    rio_cheio = any(m.codigo in _RIO_CHEIO and m.nivel >= N.ALERTA for m in motivos)
     mm_1h = cond.chuva.mm_1h if cond.chuva is not None else 0.0
     pelo_rio = [p for p in cond.pontos_proximos if rio_cheio and p.pelo_rio]
     pela_chuva = [
@@ -215,7 +231,10 @@ def _pontos_que_costumam_alagar(cond: CondicoesLocais, lim: Limiares, motivos: l
 
 def avaliar(local: Local, cond: CondicoesLocais, lim: Limiares) -> Avaliacao:
     motivos = (
-        _regras_chuva(local, cond, lim) + _regras_radar(cond, lim) + _regras_nivel_rio(local, cond) + _regras_deslizamento(local, cond, lim)
+        _regras_chuva(local, cond, lim)
+        + _regras_radar(cond, lim)
+        + _regras_nivel_rio(local, cond, lim)
+        + _regras_deslizamento(local, cond, lim)
     )
     nivel = max((m.nivel for m in motivos), default=N.NORMAL)
     motivos += _margem(cond, lim, nivel)

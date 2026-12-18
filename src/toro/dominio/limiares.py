@@ -37,6 +37,11 @@ class Limiares:
     # fração do limite dele (menor chuva com que já alagou)
     pontos_alagamento_fracao: float = 0.7
     rio_distancia_max_km: float = 0.5
+    # Nível do Paraibuna (Cemaden): acima da cota de alerta o rio passa dias sem
+    # chuva (dez/2026: 2,0-2,4 m com cota de alerta 2,22 m), então nível alto
+    # sozinho é só ATENÇÃO; ALERTA pede o rio subindo pelo menos isto por hora
+    # (ou já perto de transbordar), e PERIGO, a cota de transbordamento.
+    rio_subida_alerta_m_h: float = 0.10
     dados_velhos_min: int = 90
     repetir_alerta_apos_h: float = 3
     # Deslizamento: só para locais dentro de área de risco geológico mapeada

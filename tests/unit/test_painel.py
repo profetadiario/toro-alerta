@@ -27,7 +27,7 @@ def dados() -> Instantaneo:
 
 
 def painel(lim):  # type: ignore[no-untyped-def]
-    p = panorama()  # rio acima da cota de alerta -> perigo para quem mora perto
+    p = panorama()  # rio acima da cota de transbordamento -> perigo para quem mora perto
     d = dados()
     rel = monitorar.ciclo(p, d, {"telegram": CanalFalso()}, lim)
     return rel, montar_painel(p, d, rel, lim, CENTRO, 30, apelidador("segredo"), "forte")

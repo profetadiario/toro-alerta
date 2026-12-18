@@ -143,12 +143,41 @@ def test_chuva_moderada_vindo_na_direcao_e_atencao(lim):
 
 
 @pytest.mark.parametrize(
-    ("nivel", "esperado", "codigo"),
-    [(2.80, N.PERIGO, C.RIO_TRANSBORDAMENTO), (2.22, N.PERIGO, C.RIO_ALERTA), (1.70, N.ALERTA, C.RIO_ATENCAO)],
+    ("nivel", "subida", "esperado", "codigo"),
+    [
+        (2.80, None, N.PERIGO, C.RIO_TRANSBORDAMENTO),
+        (2.80, -0.05, N.PERIGO, C.RIO_TRANSBORDAMENTO),
+        # acima da cota de alerta: só é ALERTA subindo rápido
+        (2.30, 0.34, N.ALERTA, C.RIO_ALERTA),
+        (2.30, 0.10, N.ALERTA, C.RIO_ALERTA),
+        (2.30, 0.05, N.ATENCAO, C.RIO_ALERTA),
+        (2.30, -0.06, N.ATENCAO, C.RIO_ALERTA),
+        # perto de transbordar (metade de cima entre 2,22 e 2,77) segue ALERTA mesmo parado
+        (2.74, 0.05, N.ALERTA, C.RIO_ALERTA),
+        (2.60, -0.07, N.ALERTA, C.RIO_ALERTA),
+        (2.49, 0.0, N.ATENCAO, C.RIO_ALERTA),
+        (2.22, None, N.ATENCAO, C.RIO_ALERTA),
+        # acima da cota de atenção: só conta subindo rápido
+        (1.90, 0.20, N.ATENCAO, C.RIO_ATENCAO),
+    ],
 )
-def test_cotas_do_rio(lim, nivel, esperado, codigo):
-    av = avaliar(local(perto_do_rio=True), condicoes(rio=rio(nivel)), lim)
+def test_cotas_do_rio_com_tendencia(lim, nivel, subida, esperado, codigo):
+    av = avaliar(local(perto_do_rio=True), condicoes(rio=replace(rio(nivel), subida_m_h=subida)), lim)
     assert av.nivel is esperado and codigo in codigos(av)
+
+
+def test_rio_parado_acima_da_cota_de_atencao_nao_avisa(lim):
+    # dez/2026: o Paraibuna passou dias assim, sem chuva e sem alagar nada
+    assert avaliar(local(perto_do_rio=True), condicoes(rio=replace(rio(2.0), subida_m_h=0.0)), lim).nivel is N.NORMAL
+    assert avaliar(local(perto_do_rio=True), condicoes(rio=rio(1.9)), lim).nivel is N.NORMAL
+
+
+def test_rio_alto_e_parado_nao_cita_pontos_que_alagam_pelo_rio(lim):
+    pelo_rio = PontoAlagamento("r", "Pelo rio", "Centro", BEIRA_RIO, (), limite_1h_mm=31, pelo_rio=True)
+    parado = avaliar(local(perto_do_rio=True), condicoes(rio=replace(rio(2.3), subida_m_h=0.0), pontos=(pelo_rio,)), lim)
+    assert C.PONTOS_PROXIMOS not in codigos(parado)
+    subindo = avaliar(local(perto_do_rio=True), condicoes(rio=replace(rio(2.3), subida_m_h=0.3), pontos=(pelo_rio,)), lim)
+    assert C.PONTOS_PROXIMOS in codigos(subindo)
 
 
 def test_nivel_do_rio_ignorado_longe_do_rio_ou_sem_leitura(lim):
