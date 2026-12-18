@@ -1,5 +1,5 @@
 {
- "gerado_em": "2026-12-18T06:10:47.249019+00:00",
+ "gerado_em": "2026-12-18T06:16:05.320213+00:00",
  "fontes": {
   "pluviometros": {
    "fora_desde": null,
@@ -14,7 +14,7 @@
    "avisado": false
   }
  },
- "rio_medido_em": "2026-12-18T06:10:47.249019+00:00",
+ "rio_medido_em": "2026-12-18T06:16:05.320213+00:00",
  "radar_em": "2026-12-18T06:10:00+00:00",
  "falhas": [],
  "pluviometros": [
@@ -23,8 +23,8 @@
    "nome": "São Pedro",
    "lat": -21.777,
    "lon": -43.408,
-   "ultimo_dado": "2026-12-18T05:00:00+00:00",
-   "mm_1h": 0.2,
+   "ultimo_dado": "2026-12-18T06:00:00+00:00",
+   "mm_1h": 0.0,
    "mm_3h": 0.2,
    "mm_24h": 10.8,
    "mm_72h": 37.9,
@@ -319,7 +319,7 @@
    "nome": "Rio Paraibuna",
    "lat": -21.7444,
    "lon": -43.3632,
-   "nivel_m": 2.37,
+   "nivel_m": 2.35,
    "cota_atencao_m": 1.66,
    "cota_alerta_m": 2.22,
    "cota_transbordamento_m": 2.77
