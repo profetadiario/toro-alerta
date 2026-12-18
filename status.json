@@ -1,5 +1,5 @@
 {
- "gerado_em": "2026-12-18T21:00:59.190138+00:00",
+ "gerado_em": "2026-12-18T21:06:02.013817+00:00",
  "fontes": {
   "pluviometros": {
    "fora_desde": null,
@@ -14,7 +14,7 @@
    "avisado": false
   }
  },
- "rio_medido_em": "2026-12-18T21:00:59.190138+00:00",
+ "rio_medido_em": "2026-12-18T21:06:02.013817+00:00",
  "radar_em": "2026-12-18T21:00:00+00:00",
  "falhas": [],
  "pluviometros": [
@@ -234,11 +234,11 @@
    "lat": -21.77,
    "lon": -43.364,
    "ultimo_dado": "2026-12-18T21:00:00+00:00",
-   "mm_1h": 3.7,
-   "mm_3h": 3.7,
-   "mm_24h": 5.7,
-   "mm_72h": 43.4,
-   "mm_7d": 51.8
+   "mm_1h": 3.9,
+   "mm_3h": 3.9,
+   "mm_24h": 5.9,
+   "mm_72h": 43.6,
+   "mm_7d": 52.0
   },
   {
    "id": 3656,
@@ -319,7 +319,7 @@
    "nome": "Rio Paraibuna",
    "lat": -21.7444,
    "lon": -43.3632,
-   "nivel_m": 2.27,
+   "nivel_m": 2.24,
    "cota_atencao_m": 1.66,
    "cota_alerta_m": 2.22,
    "cota_transbordamento_m": 2.77
