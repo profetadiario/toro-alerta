@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import worker, { derivarSegredo } from "../src/index.js";
-import { ROTULO_VIGIA, chuvaRecente, decidirCadencia, validarRelato, vigiar } from "../src/vigia.js";
+import { ROTULO_VIGIA, chuvaRecente, decidirCadencia, julgarSaude, textoAvisoSaude, validarRelato, vigiar } from "../src/vigia.js";
 import { D1Falso } from "./d1-falso.js";
 
 const TOKEN = "123456789:AAH-token-de-teste-123";
@@ -148,6 +148,92 @@ test("virada do mês zera a contagem", async () => {
   const r = await vigiar(env, AGORA, async () => true, async () => assert.fail());
   assert.equal(r.disparosNoMes, 0);
   assert.deepEqual(JSON.parse(env.DB.vigia.get("contagem")), { mes: "2026-12", n: 1 });
+});
+
+// ---------------- saúde do monitor ----------------
+
+const iso = (t) => new Date(t).toISOString();
+
+test("saúde: relato depois do disparo zera as falhas", () => {
+  const r = julgarSaude({ saude: { falhas: 1, julgado: null, avisado: false }, ultimoDisparo: iso(AGORA - 10 * MIN), relatoEm: iso(AGORA - 9 * MIN), agora: AGORA });
+  assert.equal(r.saude.falhas, 0);
+  assert.equal(r.aviso, null);
+});
+
+test("saúde: espera o relato antes de julgar e conta cada disparo uma vez só", () => {
+  const base = { ultimoDisparo: iso(AGORA - 10 * MIN), relatoEm: iso(AGORA - 60 * MIN), agora: AGORA };
+  assert.equal(julgarSaude({ ...base, saude: null }).saude.falhas, 0); // ainda dentro dos 20 min
+  const perdida = julgarSaude({ ...base, agora: AGORA + 15 * MIN, saude: null });
+  assert.equal(perdida.saude.falhas, 1);
+  assert.equal(perdida.aviso, null); // uma só é soluço
+  const deNovo = julgarSaude({ ...base, agora: AGORA + 20 * MIN, saude: perdida.saude });
+  assert.equal(deNovo.saude.falhas, 1);
+  assert.equal(deNovo.mudou, false);
+});
+
+test("saúde: duas rodadas perdidas avisam o admin uma vez, e a volta também", () => {
+  let s = { falhas: 1, julgado: iso(AGORA - 60 * MIN), avisado: false };
+  const parou = julgarSaude({ saude: s, ultimoDisparo: iso(AGORA - 30 * MIN), relatoEm: iso(AGORA - 70 * MIN), agora: AGORA });
+  assert.equal(parou.aviso, "parou");
+  assert.equal(parou.saude.falhas, 2);
+  s = parou.saude;
+  const segue = julgarSaude({ saude: s, ultimoDisparo: iso(AGORA), relatoEm: iso(AGORA - 70 * MIN), agora: AGORA + 25 * MIN });
+  assert.equal(segue.aviso, null);
+  assert.equal(segue.saude.falhas, 3);
+  const voltou = julgarSaude({ saude: segue.saude, ultimoDisparo: iso(AGORA + 30 * MIN), relatoEm: iso(AGORA + 31 * MIN), agora: AGORA + 35 * MIN });
+  assert.equal(voltou.aviso, "voltou");
+  assert.equal(voltou.saude.avisado, false);
+});
+
+test("saúde: GitHub recusando o disparo também conta", () => {
+  const r = julgarSaude({ saude: { falhas: 1, julgado: iso(AGORA - 60 * MIN), avisado: false }, ultimoDisparo: iso(AGORA - 60 * MIN), relatoEm: iso(AGORA - 90 * MIN), agora: AGORA, disparoRecusado: true });
+  assert.equal(r.saude.falhas, 2);
+  assert.equal(r.aviso, "parou");
+});
+
+test("texto do aviso ao admin", () => {
+  const t = textoAvisoSaude("parou", { falhas: 2, relatoEm: "2026-12-06T15:20:00Z", repo: "dono/repo" });
+  assert.match(t, /parou de rodar/);
+  assert.match(t, /06\/12.*12:20/); // horário de Brasília
+  assert.match(t, /github\.com\/dono\/repo\/actions/);
+  assert.match(textoAvisoSaude("voltou", {}), /voltou a rodar/);
+});
+
+test("vigia: GitHub parado avisa o admin e encurta o ritmo no seco", async () => {
+  const { fetcher } = cemaden({ 1: 0, 2: 0 });
+  // disparou há 40 min e o Python não respondeu; já havia uma rodada perdida antes
+  const env = ambiente({
+    relato: relato({ em: iso(AGORA - 120 * MIN) }),
+    ultimo_disparo: iso(AGORA - 40 * MIN),
+    saude_monitor: { falhas: 1, julgado: iso(AGORA - 100 * MIN), avisado: false },
+  });
+  const avisos = [];
+  const r = await vigiar(env, AGORA, async () => true, fetcher, async (t) => avisos.push(t));
+  assert.equal(r.minutos, 30); // seco seria 180, mas a rodada anterior se perdeu
+  assert.equal(r.disparou, true);
+  assert.equal(r.falhasSeguidas, 2);
+  assert.equal(avisos.length, 1);
+  assert.match(avisos[0], /parou de rodar/);
+
+  // próxima rodada do cron: não repete o aviso
+  await vigiar(env, AGORA + 5 * MIN, async () => true, fetcher, async (t) => avisos.push(t));
+  assert.equal(avisos.length, 1);
+
+  // o Python volta e manda relato: avisa que voltou
+  env.DB.vigia.set("relato", JSON.stringify(relato({ em: iso(AGORA + 2 * MIN) })));
+  await vigiar(env, AGORA + 10 * MIN, async () => true, fetcher, async (t) => avisos.push(t));
+  assert.equal(avisos.length, 2);
+  assert.match(avisos[1], /voltou/);
+});
+
+test("vigia: tudo normal não avisa ninguém", async () => {
+  const { fetcher } = cemaden({ 1: 0, 2: 0 });
+  const env = ambiente({ relato: relato(), ultimo_disparo: iso(AGORA - 11 * MIN) });
+  const avisos = [];
+  const r = await vigiar(env, AGORA, async () => true, fetcher, async (t) => avisos.push(t));
+  assert.equal(r.falhasSeguidas, 0);
+  assert.equal(r.minutos, 180);
+  assert.deepEqual(avisos, []);
 });
 
 // ---------------- POST /vigia ----------------

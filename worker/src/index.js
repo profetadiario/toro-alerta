@@ -1,5 +1,5 @@
 import { ROTULO_VIGIA, anotarDisparo, gravarEstado, garantirTabela, lerEstado, validarRelato, vigiar } from "./vigia.js";
-import { dadosCompletos, dadosPublicos, entregarDados, pedePainel, receberPainel, responderPedidoPainel } from "./painel.js";
+import { avisarAdmins, dadosCompletos, dadosPublicos, entregarDados, pedePainel, receberPainel, responderPedidoPainel } from "./painel.js";
 import { paginaPainel, scriptPainel } from "./pagina.js";
 import { PEDIR_LINK, avisoHtml, cookieSessao, sessaoValida, usarLink } from "./acesso-web.js";
 
@@ -230,7 +230,7 @@ export default {
 
   async scheduled(event, env, ctx) {
     ctx.waitUntil(
-      vigiar(env, event.scheduledTime || Date.now(), () => acordarBot(env)).catch((e) => {
+      vigiar(env, event.scheduledTime || Date.now(), () => acordarBot(env), fetch, (texto) => avisarAdmins(env, texto)).catch((e) => {
         console.error("erro no vigia", String(e));
       }),
     );
