@@ -17,6 +17,7 @@
   "pontos_alagamento_raio_km": 1.0,
   "pontos_alagamento_fracao": 0.7,
   "rio_distancia_max_km": 0.5,
+  "rio_subida_alerta_m_h": 0.1,
   "dados_velhos_min": 90,
   "repetir_alerta_apos_h": 3,
   "_deslizamento": "Valores iniciais (chuva acumulada em 72 h e 24 h, como nos planos de contingencia); so valem para locais em area de risco geologico R3/R4 da Defesa Civil. Calibrar com ocorrencias de JF.",

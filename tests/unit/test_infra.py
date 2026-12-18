@@ -2,6 +2,7 @@ import io
 import json
 import shutil
 import urllib.error
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from cryptography.fernet import Fernet
@@ -164,6 +165,9 @@ def test_falha_no_telegram_nao_impede_alertas(tmp_path, monkeypatch):
     monkeypatch.setenv("TELEGRAM_TOKEN", "123456789:AAH-token-de-teste-123")
     i = Inscrito("telegram:42", "telegram", "42", "Ana", (Local("t", "Trabalho", BEIRA_RIO, True),))
     repo_mod.RepositorioCriptografado(tmp_path / "dados" / "estado.enc", chave).salvar(Instantaneo(inscritos={i.id: i}))
+    # uma hora atrás o rio estava 40 cm mais baixo: agora está subindo rápido
+    uma_hora = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
+    (tmp_path / "dados" / "status.json").write_text(json.dumps({"rio_historico": {"6625": [[uma_hora, 1.8]]}}))
     falso = http_cemaden(
         **{
             "getUpdates": RuntimeError("telegram fora do ar"),
@@ -175,7 +179,7 @@ def test_falha_no_telegram_nao_impede_alertas(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "ClienteHttpUrllib", lambda: falso)
     assert cli.main(["rodar"]) == 0
     enviados = [c for c in falso.chamadas if c[0] == "POST" and "sendMessage" in c[1]]
-    assert len(enviados) == 1 and "Trabalho" in enviados[0][2]["text"]  # rio acima da cota -> alerta enviado
+    assert len(enviados) == 1 and "Trabalho" in enviados[0][2]["text"]  # rio subindo rápido -> aviso enviado
 
 
 def test_chave_derivada_do_token_e_estavel_e_valida():
