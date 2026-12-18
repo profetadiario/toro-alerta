@@ -16,6 +16,10 @@
  * vem do próprio Python a cada rodada, junto com o resumo da situação
  * (POST /vigia). Mensagens de gente falando com o bot continuam disparando na
  * hora, e contam no mesmo orçamento do mês (que só freia em repositório privado).
+ *
+ * O vigia também é o "dead-man switch": se o GitHub é acordado e o Python não
+ * manda relato em 20 min, duas vezes seguidas, o admin (TELEGRAM_ADMIN_ID)
+ * recebe um Telegram dizendo que o monitor parou, e outro quando ele volta.
  */
 
 export const ROTULO_VIGIA = "toro-alerta/vigia";
@@ -99,6 +103,68 @@ export function decidirCadencia({ relato, chuvaMm, consultadas, agora, disparosN
   return { minutos, motivo };
 }
 
+// ---------------- saúde do monitor ("dead-man switch") ----------------
+
+/** Depois de um disparo, quanto esperar o relato do Python antes de dar a rodada por perdida. */
+export const ESPERA_RELATO_MIN = 20;
+/** Quantas rodadas perdidas seguidas até avisar o admin (uma só costuma ser soluço do GitHub). */
+export const FALHAS_PARA_AVISAR = 2;
+
+/**
+ * Julga se o monitor está vivo. Toda rodada que dá certo manda o relato ao
+ * worker (POST /vigia); então, se acordamos o GitHub e nenhum relato chegou
+ * depois disso em ESPERA_RELATO_MIN, aquela rodada se perdeu (Actions sem
+ * cota, token vencido, GitHub fora do ar, erro no Python...). Disparo que o
+ * GitHub recusa também conta.
+ *
+ * saude: {julgado, falhas, avisado} guardado no D1. Devolve a saúde nova e,
+ * se for o caso, o aviso para o admin ("parou" ou "voltou").
+ */
+export function julgarSaude({ saude, ultimoDisparo, relatoEm, agora, disparoRecusado = false }) {
+  const s = { julgado: null, falhas: 0, avisado: false, ...(saude || {}) };
+  let mudou = false;
+  if (disparoRecusado) {
+    s.falhas += 1;
+    mudou = true;
+  }
+  const tDisparo = ultimoDisparo ? Date.parse(ultimoDisparo) : NaN;
+  const tRelato = relatoEm ? Date.parse(relatoEm) : NaN;
+  if (Number.isFinite(tRelato) && Number.isFinite(tDisparo) && tRelato >= tDisparo) {
+    // o Python respondeu ao último disparo: está vivo
+    if (s.falhas > 0 || s.julgado !== ultimoDisparo) mudou = true;
+    s.falhas = 0;
+    s.julgado = ultimoDisparo;
+  } else if (Number.isFinite(tDisparo) && s.julgado !== ultimoDisparo && agora - tDisparo >= ESPERA_RELATO_MIN * MIN) {
+    s.falhas += 1;
+    s.julgado = ultimoDisparo;
+    mudou = true;
+  }
+  let aviso = null;
+  if (s.falhas >= FALHAS_PARA_AVISAR && !s.avisado) {
+    s.avisado = true;
+    aviso = "parou";
+  } else if (s.falhas === 0 && s.avisado) {
+    s.avisado = false;
+    aviso = "voltou";
+  }
+  return { saude: s, aviso, mudou: mudou || aviso !== null };
+}
+
+const HORA_BR = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+/** Texto do aviso ao admin (HTML do Telegram). */
+export function textoAvisoSaude(aviso, { falhas, relatoEm, repo }) {
+  if (aviso === "voltou") return "✅ <b>Toró</b>: o monitor voltou a rodar. Os avisos automáticos estão de novo no ar.";
+  const ultimo = relatoEm && Number.isFinite(Date.parse(relatoEm)) ? HORA_BR.format(new Date(relatoEm)) : "desconhecida";
+  const link = repo ? `\nVeja os erros em https://github.com/${repo}/actions/workflows/monitor.yml` : "";
+  return (
+    "⚠️ <b>Toró</b>: o monitor parou de rodar. " +
+    `${falhas} tentativas seguidas sem resposta; última rodada boa: ${ultimo}.\n` +
+    "Enquanto isso, ninguém recebe aviso de chuva." +
+    link
+  );
+}
+
 export function mesDe(agora) {
   return new Date(agora).toISOString().slice(0, 7);
 }
@@ -142,7 +208,7 @@ export async function anotarDisparo(db, agora) {
  * Uma rodada do cron. `disparar()` acorda o GitHub e devolve true se deu certo.
  * Devolve o que decidiu (útil para log e teste).
  */
-export async function vigiar(env, agora, disparar, fetcher = fetch) {
+export async function vigiar(env, agora, disparar, fetcher = fetch, avisar = null) {
   const db = env.DB;
   await garantirTabela(db);
   const relato = await lerEstado(db, "relato");
@@ -161,15 +227,39 @@ export async function vigiar(env, agora, disparar, fetcher = fetch) {
   const contagem = (await lerEstado(db, "contagem")) || {};
   const disparosNoMes = contagem.mes === mesDe(agora) ? contagem.n : 0;
   const orcamento = env.REPO_PRIVADO === "sim" ? ORCAMENTO : [];
-  const { minutos, motivo } = decidirCadencia({ relato, chuvaMm, consultadas: ids.length, agora, disparosNoMes, orcamento });
+  let { minutos, motivo } = decidirCadencia({ relato, chuvaMm, consultadas: ids.length, agora, disparosNoMes, orcamento });
 
   const ultimo = await lerEstado(db, "ultimo_disparo");
+  const saudeAntes = await lerEstado(db, "saude_monitor");
+  const previa = julgarSaude({ saude: saudeAntes, ultimoDisparo: ultimo, relatoEm: relato && relato.em, agora });
+  if (previa.saude.falhas > 0 && minutos > 30) {
+    // a última rodada se perdeu: tenta de novo logo, em vez de esperar 3 h
+    [minutos, motivo] = [30, `${motivo}; rodada anterior sem resposta`];
+  }
+
   const passou = ultimo ? (agora - Date.parse(ultimo)) / MIN : Infinity;
   // folga de 2 min: o cron não cai exatamente no mesmo segundo
-  const disparou = passou >= minutos - 2 ? await disparar() : false;
+  const tentou = passou >= minutos - 2;
+  const disparou = tentou ? await disparar() : false;
   if (disparou) await anotarDisparo(db, agora);
 
-  const resumo = { minutos, motivo, chuvaMm, estacoes: ids.length, responderam: valores.length, disparou, disparosNoMes };
+  const { saude, aviso, mudou } = julgarSaude({
+    saude: saudeAntes,
+    ultimoDisparo: ultimo,
+    relatoEm: relato && relato.em,
+    agora,
+    disparoRecusado: tentou && !disparou,
+  });
+  if (mudou) await gravarEstado(db, "saude_monitor", saude);
+  if (aviso && avisar) {
+    try {
+      await avisar(textoAvisoSaude(aviso, { falhas: saude.falhas, relatoEm: relato && relato.em, repo: env.GH_REPO }));
+    } catch (e) {
+      console.warn("não consegui avisar o admin", String(e));
+    }
+  }
+
+  const resumo = { minutos, motivo, chuvaMm, estacoes: ids.length, responderam: valores.length, disparou, disparosNoMes, falhasSeguidas: saude.falhas };
   console.log("vigia", JSON.stringify(resumo));
   try {
     await gravarEstado(db, "ultima_vigia", { ...resumo, em: new Date(agora).toISOString() }); // para o painel
