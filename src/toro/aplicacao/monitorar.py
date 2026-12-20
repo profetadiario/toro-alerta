@@ -134,10 +134,12 @@ def resumo_publico(p: Panorama, saude: dict[str, dict[str, Any]] | None = None, 
                         "mm_24h": lt.acumulados.mm_24h,
                         "mm_72h": lt.acumulados.mm_72h,
                         "mm_7d": lt.acumulados.mm_7d,
+                        **({"serie_incompleta": True} if lt.acumulados.serie_incompleta else {}),
                     }
                     if lt.acumulados
                     else {}
                 ),
+                **({"total_24h_ao_vivo": [[t.isoformat(), mm] for t, mm in lt.historico_24h]} if lt.historico_24h else {}),
             }
             for lt in p.leituras
         ],

@@ -46,6 +46,8 @@ class PluviometroDTO(_Base):
     codibge: int
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)
+    # chuva das últimas 24 h, atualizada a cada ~10 min (a série horária só tem hora fechada)
+    acumulado: float | None = Field(default=None, ge=0, le=1000)
 
 
 class HidrologicaDTO(_Base):
@@ -109,22 +111,39 @@ def _estacoes_do_envelope(bruto: Any) -> tuple[EnvelopeDTO, list[dict[str, Any]]
     return env, env.estacao
 
 
+def data_atualizado(texto: str | None) -> datetime | None:
+    """ "2026-12-20 13:42:43 UTC" -> datetime UTC (None se vier noutro formato)."""
+    try:
+        return datetime.strptime(str(texto), "%Y-%m-%d %H:%M:%S UTC").replace(tzinfo=UTC)
+    except ValueError:
+        return None
+
+
 class PluviometrosCemaden:
     def __init__(self, http: ClienteHttp, cidade_ibge: int, horas: int = 168) -> None:
         self.http = http
         self.cidade_ibge = cidade_ibge
         self.horas = horas
+        self._ao_vivo: dict[int, tuple[datetime, float]] = {}
 
     def listar(self) -> list[Estacao]:
         bruto = desembrulhar_jsonp(self.http.obter_bytes(URL_PLUVIOMETROS).decode("utf-8"))
-        _, itens = _estacoes_do_envelope(bruto)
+        env, itens = _estacoes_do_envelope(bruto)
+        quando = data_atualizado(env.atualizado)
         saida = []
+        self._ao_vivo = {}
         for item in itens:
             if item.get("codibge") != self.cidade_ibge:
                 continue
             dto = PluviometroDTO.model_validate(item)
             saida.append(Estacao(dto.idestacao, dto.nomeestacao.strip(), Coordenada(dto.latitude, dto.longitude)))
+            if quando is not None and dto.acumulado is not None:
+                self._ao_vivo[dto.idestacao] = (quando, dto.acumulado)
         return saida
+
+    def ao_vivo(self) -> dict[int, tuple[datetime, float]]:
+        """Total das últimas 24 h por estação, da última chamada a `listar`: {id: (atualizado, mm)}."""
+        return dict(self._ao_vivo)
 
     def serie_horaria(self, id_estacao: int) -> list[tuple[datetime, float]]:
         bruto = self.http.obter_json(URL_HORARIO.format(id=id_estacao, n=self.horas - 1))
