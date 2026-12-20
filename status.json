@@ -1,5 +1,5 @@
 {
- "gerado_em": "2026-12-20T06:00:50.011457+00:00",
+ "gerado_em": "2026-12-20T06:05:44.754823+00:00",
  "fontes": {
   "pluviometros": {
    "fora_desde": null,
@@ -14,7 +14,7 @@
    "avisado": false
   }
  },
- "rio_medido_em": "2026-12-20T06:00:50.011457+00:00",
+ "rio_medido_em": "2026-12-20T06:05:44.754823+00:00",
  "radar_em": "2026-12-20T06:00:00+00:00",
  "falhas": [],
  "pluviometros": [
@@ -23,7 +23,7 @@
    "nome": "São Pedro",
    "lat": -21.777,
    "lon": -43.408,
-   "ultimo_dado": "2026-12-20T05:00:00+00:00",
+   "ultimo_dado": "2026-12-20T06:00:00+00:00",
    "mm_1h": 0.0,
    "mm_3h": 0.2,
    "mm_24h": 22.8,
@@ -209,7 +209,7 @@
    "nome": "Graminha",
    "lat": -21.79,
    "lon": -43.332,
-   "ultimo_dado": "2026-12-20T05:00:00+00:00",
+   "ultimo_dado": "2026-12-20T06:00:00+00:00",
    "mm_1h": 0.0,
    "mm_3h": 0.0,
    "mm_24h": 21.9,
@@ -269,7 +269,7 @@
    "nome": "Nossa Senhora de Lourdes",
    "lat": -21.76991,
    "lon": -43.32747,
-   "ultimo_dado": "2026-12-20T05:00:00+00:00",
+   "ultimo_dado": "2026-12-20T06:00:00+00:00",
    "mm_1h": 0.0,
    "mm_3h": 0.0,
    "mm_24h": 21.9,
@@ -319,7 +319,7 @@
    "nome": "Rio Paraibuna",
    "lat": -21.7444,
    "lon": -43.3632,
-   "nivel_m": 2.13,
+   "nivel_m": 2.11,
    "cota_atencao_m": 1.66,
    "cota_alerta_m": 2.22,
    "cota_transbordamento_m": 2.77
