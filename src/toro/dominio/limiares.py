@@ -39,6 +39,10 @@ class Limiares:
     rio_distancia_max_km: float = 0.5
     dados_velhos_min: int = 90
     repetir_alerta_apos_h: float = 3
+    # "a chuva passou" só depois de o nível ficar normal por este tempo. O Cemaden
+    # só publica a hora fechada (atraso de até ~1 h) e o radar perde núcleo forte;
+    # em 19/12/2026 saiu "normalizou" 10 min antes de 41 mm/h aparecerem.
+    normalizou_apos_min: float = 60
     # Deslizamento: só para locais dentro de área de risco geológico mapeada
     # pela Defesa Civil com grau >= deslizamento_grau_minimo (3 = R3 alto).
     # Valores iniciais, no padrão de chuva acumulada de planos de contingência
