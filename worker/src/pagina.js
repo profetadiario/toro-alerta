@@ -105,6 +105,9 @@ const HTML = `<!doctype html>
   .faixa { display: grid; grid-template-columns: 84px repeat(48, 1fr); gap: 1px; align-items: center; font-size: 11px; margin-bottom: 3px; }
   .faixa i { height: 14px; border-radius: 2px; background: var(--c); }
   .faixa i.s-null { background: var(--tg-theme-secondary-bg-color, #eee); }
+  details.anteriores { margin-top: 22px; }
+  details.anteriores summary { cursor: pointer; padding: 10px 12px; border-radius: 12px; font-weight: 600;
+    background: var(--tg-theme-secondary-bg-color, #f2f2f5); margin-bottom: 8px; }
   .prev b { display: block; width: 100%; background: #2481cc; border-radius: 3px 3px 0 0; min-height: 1px; }
 </style>
 </head>
@@ -453,7 +456,7 @@ const APP = `(function () {
         if (ultimo.texto) htmlTelegram(ultimo.texto, bolha);
         else bolha.textContent = "(texto não guardado: aviso anterior a esta versão do painel)";
         raiz.appendChild(bolha);
-        if (hist_n(d) > 1) raiz.appendChild(el("div", "dica", "Os outros avisos estão mais abaixo."));
+        if (hist_n(d) > 1) raiz.appendChild(el("div", "dica", "Os anteriores ficam em \u201cAvisos anteriores\u201d, mais abaixo."));
       }
     }
 
@@ -480,12 +483,16 @@ const APP = `(function () {
       return;
     }
 
-    secao(raiz, "Últimos avisos enviados");
-    var hist = d.historico || [];
-    if (!hist.length) raiz.appendChild(el("div", "dica", "Nenhum aviso desde que o painel foi ligado."));
-    var ul = el("ul");
-    hist.slice(0, 30).forEach(function (a) { ul.appendChild(itemLocal(a, hora(a.em) + " · " + (TIPOS[a.tipo] || a.tipo))); });
-    raiz.appendChild(ul);
+    // o último aviso já está no topo; os anteriores ficam numa seção fechada
+    var anteriores = (d.historico || []).slice(1, 30);
+    if (anteriores.length) {
+      var det = el("details", "anteriores");
+      det.appendChild(el("summary", "", "Avisos anteriores (" + anteriores.length + ")"));
+      var ul = el("ul");
+      anteriores.forEach(function (a) { ul.appendChild(itemLocal(a, hora(a.em) + " · " + (TIPOS[a.tipo] || a.tipo))); });
+      det.appendChild(ul);
+      raiz.appendChild(det);
+    }
 
     saudeDetalhada(raiz, d);
 
