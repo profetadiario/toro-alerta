@@ -14,6 +14,7 @@ import functools
 import logging
 import os
 import sys
+import time
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -39,7 +40,7 @@ from .adaptadores.telegram import (
     publicar_painel,
     publicar_relato_vigia,
 )
-from .aplicacao import fontes, monitorar
+from .aplicacao import fontes, monitorar, vigia_do_vigia
 from .aplicacao.bot import AreaAtendida, ProcessadorBot
 from .aplicacao.coleta import Panorama, coletar
 from .aplicacao.painel import apelidador, montar_painel
@@ -106,6 +107,7 @@ def _avisar_admin(canal: CanalMensagens, mudancas: Sequence[fontes.Mudanca]) -> 
 
 
 def cmd_rodar(args: argparse.Namespace) -> int:
+    inicio = time.monotonic()
     cfg = Configuracao(RAIZ / "config")
     seg = Segredos()
     token = seg.telegram_token.get_secret_value()
@@ -140,6 +142,7 @@ def cmd_rodar(args: argparse.Namespace) -> int:
         return [monitorar.avaliar_local(p, loc, cfg.limiares) for loc in locais]
 
     dados = repo.carregar()
+    bot_com_erro = False
 
     if not args.sem_bot and not args.simular:
         bot = ProcessadorBot(
@@ -172,10 +175,11 @@ def cmd_rodar(args: argparse.Namespace) -> int:
         except Exception:
             # falha no cadastro não pode impedir os alertas de quem já está inscrito
             log.exception("bot indisponível neste ciclo; seguindo para o monitoramento")
+            bot_com_erro = True
         repo.salvar(dados)  # salva já: cadastro não pode se perder se o monitor falhar
 
     p, fora_agora, _, historico_rio = coleta()
-    saude, mudancas = fontes.atualizar_saude(p.agora, set(fora_agora), status_anterior)
+    saude, mudancas = fontes.atualizar_saude(p.agora, set(fora_agora), status_anterior, p.rios)
     _avisar_admin(canal, mudancas)
     rel = monitorar.ciclo(p, dados, {canal.nome: canal}, cfg.limiares, fontes.fora_desde(saude), nota_fontes())
     log.info("ciclo: %s", rel)
@@ -201,6 +205,8 @@ def cmd_rodar(args: argparse.Namespace) -> int:
                 cfg.cidade.raio_atendido_km,
                 apelidador(derivar_segredo(token, ROTULO_APELIDO)),
                 sinal,
+                saude,
+                {"duracao_s": round(time.monotonic() - inicio, 1), "bot_com_erro": bot_com_erro},
             )
             publicar_painel(http, token, canal.fila_url, painel)
         except Exception as e:
@@ -245,6 +251,42 @@ def cmd_registrar_webhook(args: argparse.Namespace) -> int:
     url = CanalTelegram(ClienteHttpUrllib(), token).registrar_webhook(args.url)
     log.info("webhook registrado em %s", url)
     return 0
+
+
+def cmd_checar_worker(_: argparse.Namespace) -> int:
+    """Vigia do vigia: o worker do Cloudflare e o cron dele estão de pé? Avisa o admin se não."""
+    token = _token_ou_erro()
+    if not token:
+        return 1
+    http = ClienteHttpUrllib(tentativas=3)
+    canal = CanalTelegram(http, token)
+    info = canal.info_webhook()
+    base = base_da_fila(str(info.get("url") or ""))
+    if not base:
+        log.info("bot sem o webhook do worker (lendo por polling): nada a checar")
+        return 0
+    saude: dict[str, Any] | None = None
+    erro: str | None = None
+    try:
+        bruto = http.obter_json(f"{base}/saude")
+        saude = bruto if isinstance(bruto, dict) else None
+        erro = None if saude else "resposta estranha"
+    except Exception as e:
+        if "HTTP 404" in str(e):  # worker ainda sem esta rota (deploy atrasado): não é queda
+            log.warning("worker sem /saude ainda; checo só o Telegram")
+            erro = None
+        else:
+            erro = str(e)[:120]
+    achados = vigia_do_vigia.problemas(datetime.now(UTC), saude, erro, info)
+    if not achados:
+        log.info("worker ok: vigia em %s, rodada em %s", (saude or {}).get("vigia_em"), (saude or {}).get("rodada_em"))
+        return 0
+    for p in achados:
+        log.error("worker: %s", p)
+    admin = os.environ.get("TELEGRAM_ADMIN_ID", "").strip()
+    for destino in [a for a in admin.replace(";", ",").split(",") if a.strip()]:
+        canal.enviar(MensagemSaida(destino.strip(), txt.admin_worker(achados)))
+    return 1  # o workflow falha: o GitHub também manda e-mail ao dono do repositório
 
 
 def cmd_remover_webhook(_: argparse.Namespace) -> int:
@@ -317,6 +359,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     r.add_argument("--dados", default="dados/estado.enc", help="arquivo de dados criptografado")
     r.add_argument("--status", default="dados/status.json", help="resumo público da cidade (JSON)")
     r.set_defaults(func=cmd_rodar)
+
+    cw = sub.add_parser("checar-worker", help="vigia do vigia: confere o worker do Cloudflare e avisa o admin")
+    cw.set_defaults(func=cmd_checar_worker)
 
     s = sub.add_parser("situacao", help="avalia um ponto agora")
     s.add_argument("--lat", type=float, required=True)

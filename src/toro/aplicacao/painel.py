@@ -28,6 +28,7 @@ from ..dominio.limiares import Limiares
 from ..dominio.modelos import Avaliacao, Coordenada, ModoAviso
 from ..dominio.politica import TipoAviso
 from ..portas import Instantaneo
+from . import fontes
 from .coleta import Panorama
 from .monitorar import Relatorio
 
@@ -135,6 +136,35 @@ def _cidade(p: Panorama, centro: Coordenada, raio_km: float, lim: Limiares, sina
     }
 
 
+def _fontes(p: Panorama, saude: dict[str, dict[str, Any]], lim: Limiares) -> dict[str, Any]:
+    """Uma linha por fornecedor de dados, para o semáforo do painel (só horários e contagens)."""
+    frescas = [lt for lt in p.leituras if lt.acumulados and lt.recente(p.agora, lim.dados_velhos_min)]
+    ultimo_pluvio = max((lt.acumulados.ultimo_dado for lt in frescas if lt.acumulados), default=None)
+    parado = fontes.rio_parado_ha(saude, p.agora)
+
+    def base(nome: str) -> dict[str, Any]:
+        s = saude.get(nome) or {}
+        return {"fora_desde": s.get("fora_desde"), "ultimo_ok": s.get("ultimo_ok")}
+
+    return {
+        fontes.PLUVIOMETROS: {
+            **base(fontes.PLUVIOMETROS),
+            "dado_em": ultimo_pluvio.isoformat() if ultimo_pluvio else None,
+            "respondendo": len(frescas),
+            "total": len(p.leituras),
+        },
+        fontes.RIO: {
+            **base(fontes.RIO),
+            "igual_desde": (saude.get(fontes.RIO) or {}).get("igual_desde"),
+            "parado_h": round(parado.total_seconds() / 3600, 1) if parado else None,
+        },
+        fontes.RADAR: {
+            **base(fontes.RADAR),
+            "dado_em": p.radar.horario.isoformat() if p.radar is not None and p.radar.horario else None,
+        },
+    }
+
+
 def montar_painel(
     p: Panorama,
     dados: Instantaneo,
@@ -144,7 +174,10 @@ def montar_painel(
     raio_cidade_km: float,
     apelido: Callable[[str], str],
     sinal: str | None = None,
+    saude: dict[str, dict[str, Any]] | None = None,
+    rodada: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    """`saude`: saúde das fontes (aplicacao/fontes.py); `rodada`: duração e erros da rodada."""
     inscritos = list(dados.inscritos.values())
     ativos = [i for i in inscritos if i.ativo]
     locais = sorted((_local(apelido(ch), av) for ch, av in rel.avaliacoes), key=lambda d: (-d["nivel"], d["apelido"]))
@@ -167,6 +200,8 @@ def montar_painel(
             "em_conversa": sum(1 for c in dados.conversas.values() if c.etapa != "ociosa"),
         },
         "cidade": _cidade(p, centro, raio_cidade_km, lim, sinal),
+        "fontes": _fontes(p, saude or {}, lim),
+        "rodada": {k: v for k, v in (rodada or {}).items() if k in ("duracao_s", "bot_com_erro")},
         "locais": locais[:MAX_LOCAIS],
         "avisos": [
             {

@@ -150,8 +150,28 @@ class Mudanca:
     desde: datetime
 
 
-def atualizar_saude(agora: datetime, fora: set[str], anterior: dict[str, Any] | None) -> tuple[dict[str, dict[str, Any]], list[Mudanca]]:
-    """Novo estado de saúde (vai para o status.json) e o que avisar ao admin."""
+RIO_PARADO_APOS = timedelta(hours=6)  # leitura idêntica por tanto tempo: sensor pode ter travado
+
+
+def _leitura_rio(rios: tuple[EstacaoNivelRio, ...]) -> list[float | None]:
+    return [r.nivel_m for r in rios]
+
+
+def atualizar_saude(
+    agora: datetime,
+    fora: set[str],
+    anterior: dict[str, Any] | None,
+    rios: tuple[EstacaoNivelRio, ...] = (),
+) -> tuple[dict[str, dict[str, Any]], list[Mudanca]]:
+    """Novo estado de saúde (vai para o status.json) e o que avisar ao admin.
+
+    Por fonte: `fora_desde` (None se respondeu), `avisado` (admin já sabe) e
+    `ultimo_ok` (última rodada em que respondeu). No rio, também `leitura` e
+    `igual_desde`: desde quando o nível vem exatamente igual. O Cemaden não diz
+    a hora da leitura do rio, então uma leitura que não muda por horas é o único
+    sinal de sensor travado (só aparece no painel; não mexe nos avisos).
+    `rios`: o que o rio respondeu NESTA rodada (antes de reaproveitar).
+    """
     velho = (anterior or {}).get("fontes") or {}
     saude: dict[str, dict[str, Any]] = {}
     mudancas: list[Mudanca] = []
@@ -160,6 +180,7 @@ def atualizar_saude(agora: datetime, fora: set[str], anterior: dict[str, Any] | 
         antes: dict[str, Any] = bruto if isinstance(bruto, dict) else {}
         desde = data_iso(antes.get("fora_desde"))
         avisado = bool(antes.get("avisado"))
+        ultimo_ok = data_iso(antes.get("ultimo_ok"))
         if fonte in fora:
             desde = desde or agora
             if not avisado and agora - desde >= AVISAR_ADMIN_APOS:
@@ -170,7 +191,29 @@ def atualizar_saude(agora: datetime, fora: set[str], anterior: dict[str, Any] | 
             if avisado and desde:
                 mudancas.append(Mudanca(fonte, False, desde))
             saude[fonte] = {"fora_desde": None, "avisado": False}
+            ultimo_ok = agora
+        saude[fonte]["ultimo_ok"] = ultimo_ok.isoformat() if ultimo_ok else None
+    saude[RIO].update(_rio_parado(agora, rios if RIO not in fora else (), velho.get(RIO)))
     return saude, mudancas
+
+
+def _rio_parado(agora: datetime, rios: tuple[EstacaoNivelRio, ...], antes: Any) -> dict[str, Any]:
+    antes = antes if isinstance(antes, dict) else {}
+    if not rios:  # sem leitura nova: guarda o que já sabia
+        return {"leitura": antes.get("leitura"), "igual_desde": antes.get("igual_desde")}
+    leitura = _leitura_rio(rios)
+    desde = data_iso(antes.get("igual_desde"))
+    if leitura != antes.get("leitura") or desde is None:
+        desde = agora
+    return {"leitura": leitura, "igual_desde": desde.isoformat()}
+
+
+def rio_parado_ha(saude: dict[str, dict[str, Any]], agora: datetime) -> timedelta | None:
+    """Há quanto tempo o rio repete a mesma leitura, se já passou de RIO_PARADO_APOS."""
+    desde = data_iso((saude.get(RIO) or {}).get("igual_desde"))
+    if desde is None or agora - desde < RIO_PARADO_APOS:
+        return None
+    return agora - desde
 
 
 def fora_desde(saude: dict[str, dict[str, Any]]) -> dict[str, datetime]:

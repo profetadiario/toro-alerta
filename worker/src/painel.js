@@ -15,6 +15,7 @@
 
 import { gravarEstado, garantirTabela, lerEstado } from "./vigia.js";
 import { VALIDADE_LINK_S, criarLink } from "./acesso-web.js";
+import { amostraDaRodada, avaliarSaude, juntarNaJanela, saudePublica } from "./saude.js";
 
 export const ROTULO_PAINEL = "toro-alerta/painel";
 export const MAX_HISTORICO = 100;
@@ -142,6 +143,12 @@ export async function receberPainel(request, env, derivarSegredo, iguais, json) 
   await gravarEstado(env.DB, "historico_avisos", juntarHistorico(historico, painel.avisos));
   const { avisos: _, ...resto } = painel;
   await gravarEstado(env.DB, "painel", resto);
+  try {
+    const amostras = (await lerEstado(env.DB, "amostras_48h")) || [];
+    await gravarEstado(env.DB, "amostras_48h", juntarNaJanela(amostras, amostraDaRodada(painel), Date.now()));
+  } catch (e) {
+    console.warn("não anotei a rodada no histórico de saúde", String(e));
+  }
   return json({ ok: true });
 }
 
@@ -162,18 +169,29 @@ export async function entregarDados(request, env, json) {
 export async function dadosCompletos(env) {
   await garantirTabela(env.DB);
   const ler = (k) => lerEstado(env.DB, k);
-  const [painel, historico, relato, ultimoDisparo, contagem, ultimaVigia] = await Promise.all(
-    ["painel", "historico_avisos", "relato", "ultimo_disparo", "contagem", "ultima_vigia"].map(ler),
+  const [painel, historico, relato, ultimoDisparo, contagem, ultimaVigia, saudeMonitor, amostras, disparos] = await Promise.all(
+    ["painel", "historico_avisos", "relato", "ultimo_disparo", "contagem", "ultima_vigia", "saude_monitor", "amostras_48h", "disparos_48h"].map(ler),
   );
   const fila = await env.DB.prepare("SELECT COUNT(*) AS n FROM atualizacoes").first();
+  const agora = Date.now();
+  const vigia = { relato: relato && { sinal: relato.sinal, nivel: relato.nivel, em: relato.em }, ultimo_disparo: ultimoDisparo, contagem, ultima: ultimaVigia };
+  const n = fila ? fila.n : null;
   return {
     ok: true,
-    agora: new Date().toISOString(),
+    agora: new Date(agora).toISOString(),
     painel,
     historico: historico || [],
-    vigia: { relato: relato && { sinal: relato.sinal, nivel: relato.nivel, em: relato.em }, ultimo_disparo: ultimoDisparo, contagem, ultima: ultimaVigia },
-    fila: fila ? fila.n : null,
+    vigia,
+    fila: n,
+    saude_monitor: saudeMonitor,
+    saude: avaliarSaude({ painel, vigia, saude_monitor: saudeMonitor, fila: n, amostras: amostras || [], disparos: disparos || [] }, agora),
   };
+}
+
+/** Saúde pública (GET /saude): só horários e estados, sem inscritos nem locais. */
+export async function dadosSaude(env) {
+  const d = await dadosCompletos(env);
+  return saudePublica({ painel: d.painel, vigia: d.vigia, saude_monitor: d.saude_monitor, fila: d.fila, amostras: [], disparos: [] }, Date.parse(d.agora));
 }
 
 /** Campos da cidade que podem ser públicos: só fontes abertas (Cemaden, radar, rio). */

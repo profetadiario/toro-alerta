@@ -90,3 +90,19 @@ def test_publicar_painel_usa_segredo_derivado():
 def test_publicar_painel_recusado_vira_erro():
     with pytest.raises(ErroTelegram):
         publicar_painel(HttpFalso({"/painel": {"ok": False}}), TOKEN, "https://w.dev", {})
+
+
+def test_painel_traz_saude_das_fontes_e_da_rodada(lim):
+    from toro.aplicacao import fontes
+
+    p = panorama()
+    d = dados()
+    rel = monitorar.ciclo(p, d, {"telegram": CanalFalso()}, lim)
+    saude, _ = fontes.atualizar_saude(p.agora, {fontes.RADAR}, None, p.rios)
+    pn = montar_painel(p, d, rel, lim, CENTRO, 30, apelidador("s"), None, saude, {"duracao_s": 41.2, "bot_com_erro": False, "lixo": 1})
+    assert set(pn["fontes"]) == {"pluviometros", "rio", "radar"}
+    assert pn["fontes"]["radar"]["fora_desde"] == p.agora.isoformat() and pn["fontes"]["radar"]["ultimo_ok"] is None
+    assert pn["fontes"]["rio"]["parado_h"] is None and pn["fontes"]["rio"]["igual_desde"]
+    assert pn["fontes"]["pluviometros"]["total"] == len(p.leituras)
+    assert pn["rodada"] == {"duracao_s": 41.2, "bot_com_erro": False}
+    json.dumps(pn)

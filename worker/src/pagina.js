@@ -95,6 +95,16 @@ const HTML = `<!doctype html>
   .prev { display: flex; gap: 4px; align-items: flex-end; height: 90px; margin-top: 4px; }
   .prev div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%;
     font-size: 10px; color: var(--tg-theme-hint-color, #777); }
+  .s-ok { --c: #2e9e5b; } .s-atencao { --c: #d9a400; } .s-falha { --c: #d93025; } .s-null { --c: transparent; }
+  .semaforo { display: block; margin-top: 10px; padding: 10px 12px; border-radius: 12px; color: inherit; text-decoration: none;
+    background: var(--tg-theme-secondary-bg-color, #f2f2f5); border-left: 6px solid var(--c); }
+  .semaforo b { font-size: 16px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: 12px; }
+  .bola { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c); margin-right: 4px; vertical-align: -1px; }
+  li.s-atencao, li.s-falha { border-left: 4px solid var(--c); }
+  .faixa { display: grid; grid-template-columns: 84px repeat(48, 1fr); gap: 1px; align-items: center; font-size: 11px; margin-bottom: 3px; }
+  .faixa i { height: 14px; border-radius: 2px; background: var(--c); }
+  .faixa i.s-null { background: var(--tg-theme-secondary-bg-color, #eee); }
   .prev b { display: block; width: 100%; background: #2481cc; border-radius: 3px 3px 0 0; min-height: 1px; }
 </style>
 </head>
@@ -341,6 +351,80 @@ const APP = `(function () {
     return li;
   }
 
+  var ESTADOS = { ok: "ok", atencao: "com problema", falha: "fora" };
+  var CURTOS = { monitor: "Rodadas", vigia: "Vigia", pluviometros: "Pluviômetros", rio: "Rio", radar: "Radar", telegram: "Telegram" };
+
+  function semaforo(raiz, s) {
+    var a = el("a", "semaforo s-" + s.geral);
+    a.href = "#saude";
+    a.appendChild(el("b", "", (s.geral === "ok" ? "🟢 " : s.geral === "atencao" ? "🟡 " : "🔴 ") + s.frase));
+    var chips = el("div", "chips");
+    s.itens.forEach(function (i) {
+      var sp = el("span", "s-" + i.estado);
+      sp.appendChild(el("span", "bola"));
+      sp.appendChild(document.createTextNode(CURTOS[i.id] || i.nome));
+      chips.appendChild(sp);
+    });
+    a.appendChild(chips);
+    raiz.appendChild(a);
+  }
+
+  function pct(v) { return vazio(v) ? "–" : num(v, v % 1 ? 1 : 0) + "%"; }
+
+  function saudeDetalhada(raiz, d) {
+    var h = el("h2", "", "Saúde do bot e das fontes");
+    h.id = "saude";
+    raiz.appendChild(h);
+    var s = d.saude;
+    if (!s) { raiz.appendChild(el("div", "dica", "Sem dados de saúde ainda.")); return; }
+    var ul = el("ul");
+    s.itens.forEach(function (i) {
+      var li = el("li", "s-" + i.estado);
+      var topo = el("div", "topo");
+      topo.appendChild(el("span", "", i.nome));
+      var st = el("span", "selo s-" + i.estado, ESTADOS[i.estado] || i.estado);
+      topo.appendChild(st);
+      li.appendChild(topo);
+      li.appendChild(el("div", "mot", i.detalhe));
+      var partes = [];
+      if (i.fora_desde) partes.push("fora " + ha(i.fora_desde, d.agora) + " (desde " + hora(i.fora_desde) + ")");
+      if (i.rotulo) partes.push(i.rotulo + ": " + ha(i.desde, d.agora));
+      if (i.extra) partes.push(i.extra);
+      if (partes.length) li.appendChild(el("div", "num", partes.join(" · ")));
+      ul.appendChild(li);
+    });
+    raiz.appendChild(ul);
+
+    var disp = s.disponibilidade || {};
+    var g = el("div", "grade");
+    g.appendChild(cartao("Rodadas em 48 h", disp.rodadas || 0, (disp.perdidas || 0) + " perdidas · " + pct(disp.monitor) + " no ar", disp.perdidas ? 1 : 0));
+    ["pluviometros", "rio", "radar"].forEach(function (f) {
+      var v = (disp.fontes || {})[f];
+      g.appendChild(cartao(CURTOS[f], pct(v), "das rodadas com dado", vazio(v) ? undefined : v < 90 ? 3 : v < 99 ? 1 : 0));
+    });
+    var v = d.vigia || {};
+    g.appendChild(cartao("Disparos no mês", v.contagem ? v.contagem.n : "–", "último " + ha(v.ultimo_disparo, d.agora)));
+    raiz.appendChild(g);
+    var c = (d.painel && d.painel.cidade) || {};
+    if (c.falhas) raiz.appendChild(el("div", "dica", "Falhas na coleta da última rodada: " + (c.falhas_exemplos || []).join(", ")));
+
+    var fx = s.faixas;
+    if (fx && fx.linhas) {
+      raiz.appendChild(el("div", "dica", "Últimas 48 h, uma casa por hora (mais recente à direita). Cinza: nenhuma rodada naquela hora (normal no tempo seco)."));
+      [["monitor", "Rodadas"], ["pluviometros", "Pluviôm."], ["rio", "Rio"], ["radar", "Radar"]].forEach(function (par) {
+        var linha = el("div", "faixa");
+        linha.appendChild(el("span", "", par[1]));
+        var ini = Date.parse(fx.inicio);
+        (fx.linhas[par[0]] || []).forEach(function (e, k) {
+          var cel = el("i", "s-" + e);
+          cel.title = hora(new Date(ini + k * 3600000).toISOString()) + ": " + (e ? ESTADOS[e] : "sem rodada");
+          linha.appendChild(cel);
+        });
+        raiz.appendChild(linha);
+      });
+    }
+  }
+
   function hist_n(d) { return (d.historico || []).length; }
 
   function desenhar(d) {
@@ -350,6 +434,8 @@ const APP = `(function () {
     if (!p) { raiz.appendChild(el("div", "erro", "Ainda não chegou nenhuma rodada do bot. Volte depois do próximo ciclo.")); return; }
     $("quando").textContent = (d.publico ? "Dados de " : "Última rodada do bot ") + ha(p.gerado_em, d.agora) + " (" + hora(p.gerado_em) + ")";
     var c = p.cidade || {};
+
+    if (!d.publico && d.saude) semaforo(raiz, d.saude);
 
     if (!d.publico) {
       secao(raiz, "Último aviso enviado");
@@ -401,18 +487,7 @@ const APP = `(function () {
     hist.slice(0, 30).forEach(function (a) { ul.appendChild(itemLocal(a, hora(a.em) + " · " + (TIPOS[a.tipo] || a.tipo))); });
     raiz.appendChild(ul);
 
-    secao(raiz, "Saúde do bot");
-    g = el("div", "grade");
-    var v = d.vigia || {};
-    var ult = v.ultima || {};
-    g.appendChild(cartao("Ritmo da vigia", ult.minutos ? "a cada " + ult.minutos + " min" : "–", ult.motivo || ""));
-    g.appendChild(cartao("Último disparo", ha(v.ultimo_disparo, d.agora), v.contagem ? v.contagem.n + " disparos no mês" : ""));
-    g.appendChild(cartao("Pluviômetros", (c.pluviometros_respondendo || 0) + "/" + (c.pluviometros_total || 0), "com dado recente"));
-    g.appendChild(cartao("Radar", ha(c.radar_em, d.agora), c.radar_em ? "quadro de " + hora(c.radar_em, true) : "indisponível"));
-    g.appendChild(cartao("Falhas na coleta", c.falhas || 0, (c.falhas_exemplos || []).join(", "), c.falhas ? 1 : 0));
-    g.appendChild(cartao("Envios com erro", p.ciclo.falhas_envio || 0, "na última rodada", p.ciclo.falhas_envio ? 2 : 0));
-    if (d.fila) g.appendChild(cartao("Mensagens na fila", d.fila, "esperando o bot", 1));
-    raiz.appendChild(g);
+    saudeDetalhada(raiz, d);
 
     secao(raiz, "Quem usa");
     g = el("div", "grade");
