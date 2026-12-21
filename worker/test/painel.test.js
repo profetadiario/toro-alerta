@@ -287,3 +287,15 @@ test("sair apaga o cookie", async () => {
   const r = await chamar(new Request("https://w.dev/web/sair"));
   assert.match(r.headers.get("set-cookie"), /Max-Age=0/);
 });
+
+test("rodada vira histórico de saúde e o painel traz o semáforo", async () => {
+  const agora = new Date().toISOString();
+  const r = await chamar(enviarPainel(painel({ gerado_em: agora, fontes: { radar: { fora_desde: agora, ultimo_ok: null } } })));
+  assert.equal(r.status, 200);
+  const amostras = JSON.parse(env.DB.vigia.get("amostras_48h"));
+  assert.deepEqual(amostras[0].fora, ["radar"]);
+  const d = await (await chamar(pedirDados(await initDataAgora(777)))).json();
+  assert.ok(d.saude && d.saude.itens.length >= 5);
+  assert.equal(d.saude.itens.find((i) => i.id === "radar").estado, "falha");
+  assert.equal(d.saude.disponibilidade.rodadas, 1);
+});

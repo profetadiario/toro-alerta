@@ -22,6 +22,8 @@
  * recebe um Telegram dizendo que o monitor parou, e outro quando ele volta.
  */
 
+import { juntarNaJanela } from "./saude.js";
+
 export const ROTULO_VIGIA = "toro-alerta/vigia";
 export const MAX_ESTACOES = 40;
 export const URL_HORARIO = "https://mapservices.cemaden.gov.br/MapaInterativoWS/resources/horario";
@@ -200,6 +202,9 @@ export async function anotarDisparo(db, agora) {
   const n = contagem.mes === mes ? contagem.n + 1 : 1;
   await gravarEstado(db, "contagem", { mes, n });
   await gravarEstado(db, "ultimo_disparo", new Date(agora).toISOString());
+  // histórico de 48 h para o painel (disparo sem rodada = rodada perdida)
+  const disparos = (await lerEstado(db, "disparos_48h")) || [];
+  await gravarEstado(db, "disparos_48h", juntarNaJanela(disparos, new Date(agora).toISOString(), agora, (x) => x));
 }
 
 // ---------------- rodada do cron ----------------

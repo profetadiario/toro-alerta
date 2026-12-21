@@ -114,3 +114,34 @@ def test_vigia_nao_relaxa_com_fonte_caida(lim):
     assert montar_relato(p, 0, CENTRO, 10, lim)["sinal"] == "seco"
     assert montar_relato(p, 0, CENTRO, 10, lim, frozenset({"pluviometros"}))["sinal"] == "chuva"
     assert montar_relato(replace(p, leituras=()), 0, CENTRO, 10, lim)["sinal"] == "chuva"
+
+
+def test_saude_guarda_ultima_resposta_boa_de_cada_fonte():
+    s1, _ = fontes.atualizar_saude(AGORA, set(), None)
+    assert all(s1[f]["ultimo_ok"] == AGORA.isoformat() for f in fontes.NOMES)
+    depois = AGORA + timedelta(minutes=10)
+    s2, _ = fontes.atualizar_saude(depois, {fontes.RADAR}, {"fontes": s1})
+    assert s2["radar"]["ultimo_ok"] == AGORA.isoformat()  # fora: mantém a última boa
+    assert s2["pluviometros"]["ultimo_ok"] == depois.isoformat()
+    s3, _ = fontes.atualizar_saude(AGORA, {fontes.RADAR}, None)
+    assert s3["radar"]["ultimo_ok"] is None  # nunca respondeu
+
+
+def test_rio_com_leitura_identica_por_horas_parece_travado():
+    s, _ = fontes.atualizar_saude(AGORA, set(), None, (RIO,))
+    assert s["rio"]["igual_desde"] == AGORA.isoformat() and fontes.rio_parado_ha(s, AGORA) is None
+    t = AGORA
+    for _ in range(8):  # mesma leitura de hora em hora
+        t += timedelta(hours=1)
+        s, _ = fontes.atualizar_saude(t, set(), {"fontes": s}, (RIO,))
+    assert s["rio"]["igual_desde"] == AGORA.isoformat()
+    assert fontes.rio_parado_ha(s, t) == timedelta(hours=8)
+    # rio fora do ar: não conta como leitura nova nem zera
+    s_fora, _ = fontes.atualizar_saude(t, {fontes.RIO}, {"fontes": s}, ())
+    assert s_fora["rio"]["igual_desde"] == AGORA.isoformat()
+    # mudou 1 cm: volta a contar
+    s, _ = fontes.atualizar_saude(t, set(), {"fontes": s}, (replace(RIO, nivel_m=2.01),))
+    assert s["rio"]["igual_desde"] == t.isoformat() and fontes.rio_parado_ha(s, t) is None
+    # status velho sem os campos novos não derruba
+    s, _ = fontes.atualizar_saude(t, set(), {"fontes": {"rio": "lixo", "radar": {"ultimo_ok": "x"}}}, (RIO,))
+    assert s["radar"]["ultimo_ok"] == t.isoformat()

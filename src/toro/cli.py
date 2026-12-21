@@ -14,6 +14,7 @@ import functools
 import logging
 import os
 import sys
+import time
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -106,6 +107,7 @@ def _avisar_admin(canal: CanalMensagens, mudancas: Sequence[fontes.Mudanca]) -> 
 
 
 def cmd_rodar(args: argparse.Namespace) -> int:
+    inicio = time.monotonic()
     cfg = Configuracao(RAIZ / "config")
     seg = Segredos()
     token = seg.telegram_token.get_secret_value()
@@ -139,6 +141,7 @@ def cmd_rodar(args: argparse.Namespace) -> int:
         return [monitorar.avaliar_local(p, loc, cfg.limiares) for loc in locais]
 
     dados = repo.carregar()
+    bot_com_erro = False
 
     if not args.sem_bot and not args.simular:
         bot = ProcessadorBot(
@@ -171,10 +174,11 @@ def cmd_rodar(args: argparse.Namespace) -> int:
         except Exception:
             # falha no cadastro não pode impedir os alertas de quem já está inscrito
             log.exception("bot indisponível neste ciclo; seguindo para o monitoramento")
+            bot_com_erro = True
         repo.salvar(dados)  # salva já: cadastro não pode se perder se o monitor falhar
 
     p, fora_agora, _ = coleta()
-    saude, mudancas = fontes.atualizar_saude(p.agora, set(fora_agora), status_anterior)
+    saude, mudancas = fontes.atualizar_saude(p.agora, set(fora_agora), status_anterior, p.rios)
     _avisar_admin(canal, mudancas)
     rel = monitorar.ciclo(p, dados, {canal.nome: canal}, cfg.limiares, fontes.fora_desde(saude), nota_fontes())
     log.info("ciclo: %s", rel)
@@ -200,6 +204,8 @@ def cmd_rodar(args: argparse.Namespace) -> int:
                 cfg.cidade.raio_atendido_km,
                 apelidador(derivar_segredo(token, ROTULO_APELIDO)),
                 sinal,
+                saude,
+                {"duracao_s": round(time.monotonic() - inicio, 1), "bot_com_erro": bot_com_erro},
             )
             publicar_painel(http, token, canal.fila_url, painel)
         except Exception as e:
