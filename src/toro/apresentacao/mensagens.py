@@ -837,3 +837,13 @@ def admin_fonte(nome: str, caiu: bool, desde_local: str) -> str:
             "Os avisos seguem com as outras fontes e com o último dado bom; o nível não baixa enquanto isso."
         )
     return f"✅ <b>Fonte de volta</b>: {nome} (fora desde {desde_local})."
+
+
+def admin_worker(problemas: list[str]) -> str:
+    """Aviso do vigia-do-vigia: o worker do Cloudflare não está bem."""
+    itens = "\n".join(f"• {escapar(p)}" for p in problemas)
+    return (
+        "⚠️ <b>Toró</b>: problema no worker do Cloudflare.\n"
+        f"{itens}\n"
+        "Enquanto isso, o monitor só roda 1x por dia e mensagens ao bot podem ficar sem resposta."
+    )

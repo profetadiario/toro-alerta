@@ -190,3 +190,21 @@ export function avaliarSaude(d, agora) {
     faixas: faixas(d.amostras, d.disparos, agora),
   };
 }
+
+/**
+ * GET /saude: só horários, sem dado de ninguém. Quem lê: o workflow
+ * `vigia-do-vigia` do GitHub (e qualquer monitor de uptime externo).
+ */
+export function saudePublica(d, agora) {
+  const s = avaliarSaude(d, agora);
+  const estado = (id) => (s.itens.find((i) => i.id === id) || {}).estado || null;
+  return {
+    ok: true,
+    agora: new Date(agora).toISOString(),
+    geral: s.geral,
+    vigia_em: (d.vigia && d.vigia.ultima && d.vigia.ultima.em) || null,
+    rodada_em: (d.painel && d.painel.gerado_em) || null,
+    monitor: estado("monitor"),
+    vigia: estado("vigia"),
+  };
+}

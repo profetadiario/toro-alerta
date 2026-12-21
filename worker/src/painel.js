@@ -15,7 +15,7 @@
 
 import { gravarEstado, garantirTabela, lerEstado } from "./vigia.js";
 import { VALIDADE_LINK_S, criarLink } from "./acesso-web.js";
-import { amostraDaRodada, avaliarSaude, juntarNaJanela } from "./saude.js";
+import { amostraDaRodada, avaliarSaude, juntarNaJanela, saudePublica } from "./saude.js";
 
 export const ROTULO_PAINEL = "toro-alerta/painel";
 export const MAX_HISTORICO = 100;
@@ -183,8 +183,15 @@ export async function dadosCompletos(env) {
     historico: historico || [],
     vigia,
     fila: n,
+    saude_monitor: saudeMonitor,
     saude: avaliarSaude({ painel, vigia, saude_monitor: saudeMonitor, fila: n, amostras: amostras || [], disparos: disparos || [] }, agora),
   };
+}
+
+/** Saúde pública (GET /saude): só horários e estados, sem inscritos nem locais. */
+export async function dadosSaude(env) {
+  const d = await dadosCompletos(env);
+  return saudePublica({ painel: d.painel, vigia: d.vigia, saude_monitor: d.saude_monitor, fila: d.fila, amostras: [], disparos: [] }, Date.parse(d.agora));
 }
 
 /** Campos da cidade que podem ser públicos: só fontes abertas (Cemaden, radar, rio). */

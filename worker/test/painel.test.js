@@ -299,3 +299,15 @@ test("rodada vira histórico de saúde e o painel traz o semáforo", async () =>
   assert.equal(d.saude.itens.find((i) => i.id === "radar").estado, "falha");
   assert.equal(d.saude.disponibilidade.rodadas, 1);
 });
+
+test("/saude é pública e só traz horários e estados", async () => {
+  const agora = new Date().toISOString();
+  await chamar(enviarPainel(painel({ gerado_em: agora })));
+  const r = await chamar(new Request("https://w.dev/saude"));
+  assert.equal(r.status, 200);
+  const d = await r.json();
+  assert.equal(d.rodada_em, agora);
+  assert.equal(d.vigia_em, null);
+  assert.equal(d.vigia, "falha"); // cron nunca rodou neste D1
+  assert.deepEqual(Object.keys(d).sort(), ["agora", "geral", "monitor", "ok", "rodada_em", "vigia", "vigia_em"]);
+});

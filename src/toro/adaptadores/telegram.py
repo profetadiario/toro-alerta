@@ -212,12 +212,16 @@ class CanalTelegram:
 
     # ---------------- Webhook ----------------
 
-    def url_webhook(self) -> str:
-        """URL de webhook registrada no Telegram ('' se o bot usa polling)."""
+    def info_webhook(self) -> dict[str, Any]:
+        """getWebhookInfo do Telegram: url, mensagens pendentes e último erro de entrega."""
         resp = RespostaDTO.model_validate(self.http.obter_json(self._url("getWebhookInfo")))
         if not resp.ok or not isinstance(resp.result, dict):
             raise ErroTelegram(f"getWebhookInfo falhou: {resp.description}")
-        url = resp.result.get("url", "")
+        return resp.result
+
+    def url_webhook(self) -> str:
+        """URL de webhook registrada no Telegram ('' se o bot usa polling)."""
+        url = self.info_webhook().get("url", "")
         return url if isinstance(url, str) else ""
 
     def registrar_webhook(self, base_worker: str) -> str:

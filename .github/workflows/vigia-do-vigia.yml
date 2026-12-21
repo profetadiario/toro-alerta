@@ -1,0 +1,32 @@
+name: vigia-do-vigia
+
+# O worker do Cloudflare vigia o monitor (e avisa se ele parar). Este workflow
+# vigia o worker: de 2 em 2 horas lê o GET /saude dele e o getWebhookInfo do
+# Telegram. Se o cron do worker parou, o worker não responde ou o Telegram não
+# consegue entregar mensagens, o admin (TELEGRAM_ADMIN_ID) recebe um Telegram
+# e este workflow falha (o GitHub também manda e-mail ao dono do repositório).
+# Ver src/toro/aplicacao/vigia_do_vigia.py. Não mexe no estado do bot.
+on:
+  schedule:
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install .
+      - name: Checar o worker
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_ADMIN_ID: ${{ secrets.TELEGRAM_ADMIN_ID }}
+        run: toro checar-worker

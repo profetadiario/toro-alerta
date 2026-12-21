@@ -40,7 +40,7 @@ from .adaptadores.telegram import (
     publicar_painel,
     publicar_relato_vigia,
 )
-from .aplicacao import fontes, monitorar
+from .aplicacao import fontes, monitorar, vigia_do_vigia
 from .aplicacao.bot import AreaAtendida, ProcessadorBot
 from .aplicacao.coleta import Panorama, coletar
 from .aplicacao.painel import apelidador, montar_painel
@@ -252,6 +252,42 @@ def cmd_registrar_webhook(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_checar_worker(_: argparse.Namespace) -> int:
+    """Vigia do vigia: o worker do Cloudflare e o cron dele estão de pé? Avisa o admin se não."""
+    token = _token_ou_erro()
+    if not token:
+        return 1
+    http = ClienteHttpUrllib(tentativas=3)
+    canal = CanalTelegram(http, token)
+    info = canal.info_webhook()
+    base = base_da_fila(str(info.get("url") or ""))
+    if not base:
+        log.info("bot sem o webhook do worker (lendo por polling): nada a checar")
+        return 0
+    saude: dict[str, Any] | None = None
+    erro: str | None = None
+    try:
+        bruto = http.obter_json(f"{base}/saude")
+        saude = bruto if isinstance(bruto, dict) else None
+        erro = None if saude else "resposta estranha"
+    except Exception as e:
+        if "HTTP 404" in str(e):  # worker ainda sem esta rota (deploy atrasado): não é queda
+            log.warning("worker sem /saude ainda; checo só o Telegram")
+            erro = None
+        else:
+            erro = str(e)[:120]
+    achados = vigia_do_vigia.problemas(datetime.now(UTC), saude, erro, info)
+    if not achados:
+        log.info("worker ok: vigia em %s, rodada em %s", (saude or {}).get("vigia_em"), (saude or {}).get("rodada_em"))
+        return 0
+    for p in achados:
+        log.error("worker: %s", p)
+    admin = os.environ.get("TELEGRAM_ADMIN_ID", "").strip()
+    for destino in [a for a in admin.replace(";", ",").split(",") if a.strip()]:
+        canal.enviar(MensagemSaida(destino.strip(), txt.admin_worker(achados)))
+    return 1  # o workflow falha: o GitHub também manda e-mail ao dono do repositório
+
+
 def cmd_remover_webhook(_: argparse.Namespace) -> int:
     token = _token_ou_erro()
     if not token:
@@ -322,6 +358,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     r.add_argument("--dados", default="dados/estado.enc", help="arquivo de dados criptografado")
     r.add_argument("--status", default="dados/status.json", help="resumo público da cidade (JSON)")
     r.set_defaults(func=cmd_rodar)
+
+    cw = sub.add_parser("checar-worker", help="vigia do vigia: confere o worker do Cloudflare e avisa o admin")
+    cw.set_defaults(func=cmd_checar_worker)
 
     s = sub.add_parser("situacao", help="avalia um ponto agora")
     s.add_argument("--lat", type=float, required=True)

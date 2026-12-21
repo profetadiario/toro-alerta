@@ -1,5 +1,5 @@
 import { ROTULO_VIGIA, anotarDisparo, gravarEstado, garantirTabela, lerEstado, validarRelato, vigiar } from "./vigia.js";
-import { avisarAdmins, dadosCompletos, dadosPublicos, entregarDados, pedePainel, receberPainel, responderPedidoPainel } from "./painel.js";
+import { avisarAdmins, dadosCompletos, dadosPublicos, dadosSaude, entregarDados, pedePainel, receberPainel, responderPedidoPainel } from "./painel.js";
 import { paginaPainel, scriptPainel } from "./pagina.js";
 import { PEDIR_LINK, avisoHtml, cookieSessao, sessaoValida, usarLink } from "./acesso-web.js";
 
@@ -220,6 +220,7 @@ export default {
       // sala de situação pública: só dados abertos (mapa, radar, pluviômetros, rio)
       if (request.method === "GET" && pathname === "/sala") return paginaPainel("publico");
       if (request.method === "GET" && pathname === "/sala/dados") return json(await dadosPublicos(env));
+      if (request.method === "GET" && pathname === "/saude") return json(await dadosSaude(env));
       if (request.method === "GET" && pathname === "/") return new Response("Toró Alerta: webhook no ar 🌧️");
       return json({ ok: false }, 404);
     } catch (e) {
