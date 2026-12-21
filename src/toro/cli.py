@@ -121,17 +121,18 @@ def cmd_rodar(args: argparse.Namespace) -> int:
     status_anterior = publicador.ler()  # também é a memória do último dado bom de cada fonte
 
     @functools.cache
-    def coleta() -> tuple[Panorama, frozenset[str], tuple[str, ...]]:
+    def coleta() -> tuple[Panorama, frozenset[str], tuple[str, ...], dict[str, Any]]:
         cru = _panorama(cfg, http, status_anterior)
         fora_agora = frozenset(fontes.fontes_fora_agora(cru))
         p, usados = fontes.reaproveitar(cru, status_anterior)
-        return p, fora_agora, usados
+        p, historico_rio = fontes.tendencia_rio(p, status_anterior, leitura_nova=fontes.RIO not in fora_agora)
+        return p, fora_agora, usados, historico_rio
 
     def panorama() -> Panorama:
         return coleta()[0]
 
     def nota_fontes() -> str:
-        _, fora_agora, usados = coleta()
+        _, fora_agora, usados, _ = coleta()
         return txt.nota_fontes(fora_agora - {fontes.RIO}, bool(usados))
 
     def avaliar_locais(locais: Sequence[Local]) -> list[Avaliacao]:
@@ -173,7 +174,7 @@ def cmd_rodar(args: argparse.Namespace) -> int:
             log.exception("bot indisponível neste ciclo; seguindo para o monitoramento")
         repo.salvar(dados)  # salva já: cadastro não pode se perder se o monitor falhar
 
-    p, fora_agora, _ = coleta()
+    p, fora_agora, _, historico_rio = coleta()
     saude, mudancas = fontes.atualizar_saude(p.agora, set(fora_agora), status_anterior)
     _avisar_admin(canal, mudancas)
     rel = monitorar.ciclo(p, dados, {canal.nome: canal}, cfg.limiares, fontes.fora_desde(saude), nota_fontes())
@@ -205,7 +206,7 @@ def cmd_rodar(args: argparse.Namespace) -> int:
         except Exception as e:
             log.warning("não consegui atualizar o painel: %s", e)
     rio_medido = p.agora if fontes.RIO not in fora_agora else fontes.data_iso((status_anterior or {}).get("rio_medido_em"))
-    publicador.publicar(monitorar.resumo_publico(p, saude, rio_medido))
+    publicador.publicar(monitorar.resumo_publico(p, saude, rio_medido, historico_rio))
     return 0 if rel.falhas_envio == 0 else 2
 
 

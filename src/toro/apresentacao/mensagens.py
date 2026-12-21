@@ -58,11 +58,20 @@ def texto_motivo(m: Motivo) -> str:
         case C.RADAR_MODERADO_CHEGANDO:
             return "chuva moderada " + _chegando(v)
         case C.RIO_TRANSBORDAMENTO:
-            return f"Paraibuna em {metros(float(v['nivel_m']))} m, acima da cota de transbordamento ({metros(float(v['cota_m']))} m)"
+            return (
+                f"Paraibuna em {metros(float(v['nivel_m']))} m, acima da cota de transbordamento ({metros(float(v['cota_m']))} m)"
+                + _tendencia_rio(v)
+            )
         case C.RIO_ALERTA:
-            return f"Paraibuna em {metros(float(v['nivel_m']))} m, acima da cota de alerta ({metros(float(v['cota_m']))} m)"
+            return (
+                f"Paraibuna em {metros(float(v['nivel_m']))} m, acima da cota de alerta ({metros(float(v['cota_m']))} m)"
+                + _tendencia_rio(v)
+            )
         case C.RIO_ATENCAO:
-            return f"Paraibuna em {metros(float(v['nivel_m']))} m, acima da cota de atenção ({metros(float(v['cota_m']))} m)"
+            return (
+                f"Paraibuna em {metros(float(v['nivel_m']))} m, acima da cota de atenção ({metros(float(v['cota_m']))} m)"
+                + _tendencia_rio(v)
+            )
         case C.MARGEM_PARA_ALAGAR:
             return (
                 f"já choveram {mm(float(v['mm_72h']))} mm em 3 dias; {mm(float(v['limite_1h']))} mm em 1 hora "
@@ -110,6 +119,16 @@ _ALAGAMENTO_MEDIDO = {
     C.RIO_TRANSBORDAMENTO,
     C.RIO_ALERTA,
 }
+
+
+def _tendencia_rio(v: dict[str, float | str]) -> str:
+    """', subindo 34 cm por hora' / ', parado' / ''. Menos de 3 cm/h conta como parado."""
+    if "subida_m_h" not in v:
+        return ""
+    cm = round(float(v["subida_m_h"]) * 100)
+    if abs(cm) < 3:
+        return ", parado"
+    return f", {'subindo' if cm > 0 else 'descendo'} {abs(cm)} cm por hora"
 
 
 def _onde(v: dict[str, float | str]) -> str:
@@ -210,7 +229,10 @@ def _titulo_simples(av: Avaliacao) -> str:
     if av.nivel >= N.PERIGO:
         return "RISCO DE ALAGAMENTO: rio Paraibuna cheio" if principal.codigo in _RIO else "RISCO DE ALAGAMENTO AGORA"
     if principal.codigo in _RIO:
-        return "rio Paraibuna enchendo" if av.nivel >= N.ALERTA else "rio Paraibuna subindo"
+        if av.nivel >= N.ALERTA:
+            parado = principal.codigo is C.RIO_ALERTA and float(principal.valores.get("subida_m_h", 1) or 0) < 0.03
+            return "rio Paraibuna perto de transbordar" if parado else "rio Paraibuna enchendo"
+        return "rio Paraibuna alto" if principal.codigo is C.RIO_ALERTA else "rio Paraibuna subindo"
     if av.nivel >= N.ALERTA:
         return "chuva forte, pode alagar"
     if chovendo:

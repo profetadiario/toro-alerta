@@ -36,11 +36,21 @@ def sinal_da_cidade(p: Panorama, centro: Coordenada, raio_cidade_km: float, lim:
         except Exception as e:
             log.warning("radar da cidade indisponível para o vigia: %s", e)
 
-    rio_atencao = any(r.nivel_m is not None and r.cota_atencao_m is not None and r.nivel_m >= r.cota_atencao_m for r in p.rios)
+    def acima(nivel: float | None, cota: float | None) -> bool:
+        return nivel is not None and cota is not None and nivel >= cota
 
-    if maior_1h >= CHUVA_FORTE_1H_MM or (dbz is not None and dbz >= lim.radar_dbz_forte) or rio_atencao:
+    # rio parado acima da cota passa dias assim: vigia a cada 15 min ("chuva");
+    # subindo rápido ou na cota de transbordamento, a cada 5 min ("forte")
+    rio_forte = any(
+        acima(r.nivel_m, r.cota_transbordamento_m)
+        or (acima(r.nivel_m, r.cota_atencao_m) and r.subida_m_h is not None and r.subida_m_h >= lim.rio_subida_alerta_m_h)
+        for r in p.rios
+    )
+    rio_alto = any(acima(r.nivel_m, r.cota_alerta_m) for r in p.rios)
+
+    if maior_1h >= CHUVA_FORTE_1H_MM or (dbz is not None and dbz >= lim.radar_dbz_forte) or rio_forte:
         return "forte"
-    if maior_1h > 0 or (dbz is not None and dbz >= lim.radar_dbz_moderada):
+    if maior_1h > 0 or (dbz is not None and dbz >= lim.radar_dbz_moderada) or rio_alto:
         return "chuva"
     if not recentes:
         # Cemaden fora do ar não é tempo seco: sem pluviômetro, vigia a cada 15 min
