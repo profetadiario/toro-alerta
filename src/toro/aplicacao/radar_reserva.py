@@ -1,8 +1,12 @@
-"""Radar com reserva: se a fonte principal falhar ou estiver velha, usa a próxima.
+"""Dois radares: o principal, uma reserva e a conferência entre eles.
 
 A RainViewer é a principal; a REDEMET (radar da Aeronáutica em Pico do Couto) é
-a reserva. As duas mostram, em JF, o mesmo radar físico: a reserva protege
-contra queda ou mudança do serviço, não contra pane do radar.
+a reserva. Se a principal falha ou fica velha, a reserva assume. Quando as duas
+respondem, a segunda serve de conferência: os avisos de radar dizem se ela viu
+a mesma chuva (dominio/regras.py), sem nunca segurar um aviso por isso.
+
+Em JF as duas fontes provavelmente vêm do mesmo radar físico; a conferência
+protege contra erro de processamento ou de serviço, não contra pane do radar.
 """
 
 from __future__ import annotations
@@ -28,41 +32,79 @@ def _problema(radar: FonteRadar, agora: datetime, atraso_max: timedelta) -> str 
     return None
 
 
-def radar_com_reserva(
-    fontes: Sequence[tuple[str, Callable[[], FonteRadar]]],
-    agora: Callable[[], datetime],
-    atraso_max: timedelta = ATRASO_MAX,
-) -> Callable[[], FonteRadar]:
-    """Fábrica que devolve a primeira fonte que responde com quadro recente.
+class RadarComReserva:
+    """Fábrica de radar: chamar devolve a fonte a usar; depois, `conferencia()` dá a segunda.
 
-    Se nenhuma serve, devolve a menos ruim que ao menos respondeu (um quadro velho
-    ainda é melhor que nada; o radar já "adianta" a chuva pelo atraso). Se nenhuma
-    respondeu, levanta o erro da principal, para a coleta anotar o radar como fora.
+    `situacao`: por fonte tentada, None se respondeu com quadro recente, ou o problema.
     """
 
-    def fabricar() -> FonteRadar:
-        erros: list[str] = []
-        primeira_que_respondeu: FonteRadar | None = None
-        primeiro_erro: Exception | None = None
-        for nome, fabrica in fontes:
-            try:
-                radar = fabrica()
-            except Exception as e:
-                erros.append(f"{nome}: {e}")
-                primeiro_erro = primeiro_erro or e
-                continue
-            problema = _problema(radar, agora(), atraso_max)
-            if problema is None:
-                if erros:
-                    log.warning("radar: usando %s (reserva); %s", nome, "; ".join(erros))
-                return radar
-            erros.append(f"{nome}: {problema}")
-            primeira_que_respondeu = primeira_que_respondeu or radar
-        if primeira_que_respondeu is not None:
-            log.warning("radar: nenhuma fonte com quadro recente; usando o que há (%s)", "; ".join(erros))
-            return primeira_que_respondeu
-        assert primeiro_erro is not None, "radar_com_reserva sem fontes"
-        log.warning("radar: todas as fontes falharam (%s)", "; ".join(erros))
-        raise primeiro_erro
+    def __init__(
+        self,
+        fontes: Sequence[tuple[str, Callable[[], FonteRadar]]],
+        agora: Callable[[], datetime],
+        atraso_max: timedelta = ATRASO_MAX,
+    ) -> None:
+        if not fontes:
+            raise ValueError("RadarComReserva sem fontes")
+        self.fontes = list(fontes)
+        self.agora = agora
+        self.atraso_max = atraso_max
+        self.situacao: dict[str, str | None] = {}
+        self.nome: str | None = None
+        self._prontos: dict[str, FonteRadar] = {}
 
-    return fabricar
+    def _tentar(self, nome: str, fabrica: Callable[[], FonteRadar]) -> FonteRadar | None:
+        """Constrói a fonte e anota a situação; devolve-a se respondeu (mesmo velha)."""
+        try:
+            radar = fabrica()
+        except Exception as e:
+            self.situacao[nome] = str(e)
+            return None
+        self.situacao[nome] = _problema(radar, self.agora(), self.atraso_max)
+        if self.situacao[nome] is None:
+            self._prontos[nome] = radar
+        return radar
+
+    def __call__(self) -> FonteRadar:
+        """A primeira fonte com quadro recente; se nenhuma, a primeira que respondeu.
+
+        Se nenhuma respondeu, levanta erro, para a coleta anotar o radar como fora.
+        """
+        primeira_que_respondeu: tuple[str, FonteRadar] | None = None
+        for nome, fabrica in self.fontes:
+            radar = self._tentar(nome, fabrica)
+            if radar is None:
+                continue
+            if self.situacao[nome] is None:
+                if nome != self.fontes[0][0]:
+                    log.warning("radar: usando %s (reserva); %s", nome, self._resumo())
+                self.nome = nome
+                return radar
+            primeira_que_respondeu = primeira_que_respondeu or (nome, radar)
+        if primeira_que_respondeu is not None:
+            log.warning("radar: nenhuma fonte com quadro recente; usando o que há (%s)", self._resumo())
+            self.nome = primeira_que_respondeu[0]
+            return primeira_que_respondeu[1]
+        log.warning("radar: todas as fontes falharam (%s)", self._resumo())
+        raise RuntimeError(f"radar: todas as fontes falharam ({self._resumo()})")
+
+    def conferencia(self) -> tuple[tuple[str, str], FonteRadar] | None:
+        """((principal, conferência), radar) quando há uma segunda fonte com quadro recente.
+
+        Chamar depois de usar a fábrica. Também deixa anotada a situação das fontes
+        que a escolha da principal não precisou tentar (a reserva fica vigiada sempre).
+        """
+        if self.nome is None:
+            return None
+        for nome, fabrica in self.fontes:
+            if nome == self.nome:
+                continue
+            if nome not in self.situacao:
+                self._tentar(nome, fabrica)
+            radar = self._prontos.get(nome)
+            if radar is not None:
+                return (self.nome, nome), radar
+        return None
+
+    def _resumo(self) -> str:
+        return "; ".join(f"{n}: {p}" for n, p in self.situacao.items() if p)

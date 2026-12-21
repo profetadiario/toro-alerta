@@ -51,7 +51,36 @@ def _regras_chuva(local: Local, cond: CondicoesLocais, lim: Limiares) -> list[Mo
     return m
 
 
+def _confere(m: Motivo, cond: CondicoesLocais, lim: Limiares) -> Motivo:
+    """Marca no motivo de radar se o segundo radar viu o mesmo ("confirmado": "sim"/"nao").
+
+    Só marca; nunca muda o nível nem segura o aviso. Sem segundo radar, nada muda.
+    """
+    if len(cond.radares) < 2:
+        return m
+    folga = lim.radar_conferencia_folga_dbz
+    if m.codigo in (C.RADAR_FORTE_NO_LOCAL, C.RADAR_FORTE_SEM_CHUVA_NO_CHAO):
+        amostra, limite = cond.conferencia_local, lim.radar_dbz_forte
+    elif m.codigo is C.RADAR_NUCLEO_PROXIMO:
+        amostra, limite = cond.conferencia_aproximacao, lim.radar_dbz_forte
+    elif m.codigo is C.RADAR_MODERADO_PROXIMO:
+        amostra, limite = cond.conferencia_local, lim.radar_dbz_moderada
+    elif m.codigo is C.RADAR_MODERADO_CHEGANDO:
+        amostra, limite = cond.conferencia_aproximacao, lim.radar_dbz_moderada
+    else:
+        return m
+    if amostra is None:
+        return m  # o segundo radar não conseguiu medir aqui: nem confirma nem nega
+    viu = amostra.dbz_max is not None and amostra.dbz_max >= limite - folga
+    extra: dict[str, float | str] = {"confirmado": "sim" if viu else "nao", "dbz_conferencia": amostra.dbz_max or 0}
+    return Motivo(m.codigo, m.nivel, {**m.valores, **extra})
+
+
 def _regras_radar(cond: CondicoesLocais, lim: Limiares) -> list[Motivo]:
+    return [_confere(m, cond, lim) for m in _regras_radar_sem_conferencia(cond, lim)]
+
+
+def _regras_radar_sem_conferencia(cond: CondicoesLocais, lim: Limiares) -> list[Motivo]:
     local, aprox = cond.radar_local, cond.radar_aproximacao
     if local and local.dbz_max is not None and local.dbz_max >= lim.radar_dbz_forte:
         # O radar vê a chuva a 1-3 km de altura e 10-20 min atrasado; célula nascendo

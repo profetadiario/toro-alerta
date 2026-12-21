@@ -88,8 +88,12 @@ de medir as distâncias, o bot "adianta" a chuva até agora pelo movimento dos
 últimos 20 min. Se a RainViewer cair ou o quadro passar de 45 min, o bot usa o
 radar da Aeronáutica em Pico do Couto pela API da REDEMET (~2 km por pixel, um
 quadro a cada 20 min), com a escala de cores calibrada contra a RainViewer
-(`config/redemet_cores.csv`). Precisa do secret opcional `REDEMET_API_KEY`
-(chave grátis em api-redemet.decea.mil.br/cadastro-api/). O aviso de chuva chegando diz de onde ela vem, em quantos minutos
+(`config/redemet_cores.csv`). Com as duas no ar, a REDEMET **confere** os avisos
+de radar: quando ela vê a mesma chuva, o aviso ganha a linha "📡 Confirmado por:
+radar RainViewer e radar da Aeronáutica (REDEMET)"; quando não vê, o aviso sai
+igual e o painel do admin mostra onde os radares discordam. A conferência nunca
+segura nem muda o nível. Precisa do secret opcional `REDEMET_API_KEY` (chave
+grátis em api-redemet.decea.mil.br/cadastro-api/); sem ele, só RainViewer. O aviso de chuva chegando diz de onde ela vem, em quantos minutos
 e se a célula está ganhando força. Para chuva de verão (convectiva) a estimativa
 é boa para uns 15 a 30 min: células novas que nascem no caminho escapam.
 

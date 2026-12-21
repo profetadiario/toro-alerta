@@ -114,3 +114,23 @@ test("amostra da rodada guarda só o resumo", () => {
   p.fontes.rio.fora_desde = iso(10);
   assert.deepEqual(amostraDaRodada(p), { em: p.gerado_em, fora: ["rio"], pluvio: [20, 22], erros_envio: 0, bot_erro: false, duracao_s: 38.4 });
 });
+
+test("radar reserva: só aparece com a linha do Python; fora do ar é amarelo, não vermelho", () => {
+  assert.equal(estados(avaliarSaude(dados(), AGORA)).radar_reserva, undefined);
+  const p = painel();
+  p.fontes.radar_reserva = { fora_desde: null, ultimo_ok: iso(3), dado_em: iso(15) };
+  assert.equal(estados(avaliarSaude(dados({ painel: p }), AGORA)).radar_reserva, "ok");
+  p.fontes.radar_reserva = { fora_desde: iso(40), ultimo_ok: iso(45), dado_em: null, problema: "HTTP 401" };
+  const s = avaliarSaude(dados({ painel: p }), AGORA);
+  assert.equal(estados(s).radar_reserva, "atencao");
+  assert.equal(s.geral, "atencao");
+});
+
+test("RainViewer fora e reserva assumindo: radar amarelo", () => {
+  const p = painel();
+  p.fontes.radar = { fora_desde: null, ultimo_ok: iso(3), dado_em: iso(15), usando: "REDEMET" };
+  p.fontes.radar_reserva = { fora_desde: null, ultimo_ok: iso(3), dado_em: iso(15) };
+  const s = avaliarSaude(dados({ painel: p }), AGORA);
+  assert.equal(estados(s).radar, "atencao");
+  assert.match(s.itens.find((i) => i.id === "radar").detalhe, /reserva/);
+});

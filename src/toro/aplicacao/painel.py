@@ -36,6 +36,7 @@ MAX_LOCAIS = 80
 MAX_PLUVIOMETROS = 8
 MAX_FALHAS = 5
 MAX_MAPA = 200
+MAX_DIVERGENCIAS = 8
 _TAG = re.compile(r"<[^>]+>")
 
 
@@ -61,6 +62,7 @@ def _local(apelido: str, av: Avaliacao) -> dict[str, Any]:
     c = av.condicoes
     chuva = c.chuva
     radar = c.radar_local
+    conf = c.conferencia_local
     return {
         "apelido": apelido,
         "nivel": int(av.nivel),
@@ -69,6 +71,9 @@ def _local(apelido: str, av: Avaliacao) -> dict[str, Any]:
         "mm_1h": _num(chuva.mm_1h) if chuva else None,
         "mm_72h": _num(chuva.mm_72h) if chuva else None,
         "dbz": radar.dbz_max if radar else None,
+        "dbz_conferencia": conf.dbz_max if conf else None,
+        # aviso de radar conferido pelo segundo radar: True (viu), False (não viu), None (sem conferência)
+        "radar_confirmado": txt.radar_confirmado(av),
         "rio_m": _num(c.rio.nivel_m, 2) if c.rio else None,
         "motivos": [{"codigo": m.codigo.value, "nivel": int(m.nivel), "texto": _texto(m)} for m in av.motivos],
     }
@@ -161,7 +166,61 @@ def _fontes(p: Panorama, saude: dict[str, dict[str, Any]], lim: Limiares) -> dic
         fontes.RADAR: {
             **base(fontes.RADAR),
             "dado_em": p.radar.horario.isoformat() if p.radar is not None and p.radar.horario else None,
+            "usando": p.radares[0] if p.radares else None,
         },
+        **({fontes.RADAR_RESERVA: _reserva(p, base(fontes.RADAR_RESERVA))} if "REDEMET" in p.situacao_radares else {}),
+    }
+
+
+def _reserva(p: Panorama, base: dict[str, Any]) -> dict[str, Any]:
+    """REDEMET: vigiada a cada rodada (é a conferência), para não quebrar sem ninguém ver."""
+    quadro = None
+    if p.radar_conferencia is not None and p.radares[1:] == ("REDEMET",):
+        quadro = p.radar_conferencia.horario
+    elif p.radar is not None and p.situacao_radares.get("RainViewer") is not None:
+        quadro = p.radar.horario  # a reserva assumiu como principal
+    return {**base, "dado_em": quadro.isoformat() if quadro else None, "problema": (p.situacao_radares.get("REDEMET") or "")[:80] or None}
+
+
+def _cor(dbz: int | None, lim: Limiares) -> int:
+    """0 fraca ou nada, 1 moderada, 2 forte."""
+    if dbz is None:
+        return 0
+    return 2 if dbz >= lim.radar_dbz_forte else 1 if dbz >= lim.radar_dbz_moderada else 0
+
+
+def comparar_radares(p: Panorama, lim: Limiares, centro: Coordenada) -> dict[str, Any] | None:
+    """Os dois radares nos pontos públicos que já alagaram (e no centro): onde discordam.
+
+    Discordar = um vê chuva moderada/forte e o outro não, com diferença maior que a folga.
+    Só pontos públicos (lista de alagamentos da cidade), nunca o local de alguém.
+    """
+    if p.radar is None or p.radar_conferencia is None or len(p.radares) < 2:
+        return None
+    a_nome, b_nome = p.radares[0], p.radares[1]
+    lugares = [("Centro", centro), *((pt.nome, pt.posicao) for pt in p.pontos)]
+    divergencias: list[dict[str, Any]] = []
+    com_chuva = 0
+    for nome, pos in lugares:
+        try:
+            a = p.radar.amostrar(pos, lim.radar_raio_local_km, lim.radar_dbz_forte).dbz_max
+            b = p.radar_conferencia.amostrar(pos, lim.radar_raio_local_km, lim.radar_dbz_forte).dbz_max
+        except Exception:
+            continue
+        ca, cb = _cor(a, lim), _cor(b, lim)
+        if ca or cb:
+            com_chuva += 1
+        if ca != cb and abs((a or 0) - (b or 0)) > lim.radar_conferencia_folga_dbz:
+            divergencias.append({"ponto": nome, a_nome: a, b_nome: b})
+    quadros = {a_nome: p.radar.horario, b_nome: p.radar_conferencia.horario}
+    return {
+        "principal": a_nome,
+        "conferencia": b_nome,
+        "quadros": {k: v.isoformat() if v else None for k, v in quadros.items()},
+        "pontos": len(lugares),
+        "com_chuva": com_chuva,
+        "divergem": len(divergencias),
+        "divergencias": divergencias[:MAX_DIVERGENCIAS],
     }
 
 
@@ -201,6 +260,7 @@ def montar_painel(
         },
         "cidade": _cidade(p, centro, raio_cidade_km, lim, sinal),
         "fontes": _fontes(p, saude or {}, lim),
+        "radares": comparar_radares(p, lim, centro),
         "rodada": {k: v for k, v in (rodada or {}).items() if k in ("duracao_s", "bot_com_erro")},
         "locais": locais[:MAX_LOCAIS],
         "avisos": [

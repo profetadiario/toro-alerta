@@ -345,6 +345,8 @@ const APP = `(function () {
     if (!vazio(l.mm_1h)) partes.push(num(l.mm_1h, 1) + " mm/1h");
     if (!vazio(l.mm_72h)) partes.push(num(l.mm_72h, 1) + " mm/72h");
     if (!vazio(l.dbz)) partes.push("radar " + l.dbz + " dBZ");
+    if (l.radar_confirmado === true) partes.push("📡 confirmado pelos 2 radares");
+    if (l.radar_confirmado === false) partes.push("📡 2º radar não viu (" + (vazio(l.dbz_conferencia) ? "–" : l.dbz_conferencia + " dBZ") + ")");
     if (!vazio(l.rio_m)) partes.push("rio " + num(l.rio_m, 2) + " m");
     if (l.perto_do_rio) partes.push("perto do rio");
     if (partes.length) li.appendChild(el("div", "num", partes.join(" · ")));
@@ -352,7 +354,7 @@ const APP = `(function () {
   }
 
   var ESTADOS = { ok: "ok", atencao: "com problema", falha: "fora" };
-  var CURTOS = { monitor: "Rodadas", vigia: "Vigia", pluviometros: "Pluviômetros", rio: "Rio", radar: "Radar", telegram: "Telegram" };
+  var CURTOS = { monitor: "Rodadas", vigia: "Vigia", pluviometros: "Pluviômetros", rio: "Rio", radar: "Radar", radar_reserva: "Reserva", telegram: "Telegram" };
 
   function semaforo(raiz, s) {
     var a = el("a", "semaforo s-" + s.geral);
@@ -398,20 +400,23 @@ const APP = `(function () {
     var disp = s.disponibilidade || {};
     var g = el("div", "grade");
     g.appendChild(cartao("Rodadas em 48 h", disp.rodadas || 0, (disp.perdidas || 0) + " perdidas · " + pct(disp.monitor) + " no ar", disp.perdidas ? 1 : 0));
-    ["pluviometros", "rio", "radar"].forEach(function (f) {
+    ["pluviometros", "rio", "radar", "radar_reserva"].forEach(function (f) {
       var v = (disp.fontes || {})[f];
+      if (f === "radar_reserva" && vazio(v)) return;
       g.appendChild(cartao(CURTOS[f], pct(v), "das rodadas com dado", vazio(v) ? undefined : v < 90 ? 3 : v < 99 ? 1 : 0));
     });
     var v = d.vigia || {};
     g.appendChild(cartao("Disparos no mês", v.contagem ? v.contagem.n : "–", "último " + ha(v.ultimo_disparo, d.agora)));
     raiz.appendChild(g);
+    radares(raiz, d.painel && d.painel.radares);
     var c = (d.painel && d.painel.cidade) || {};
     if (c.falhas) raiz.appendChild(el("div", "dica", "Falhas na coleta da última rodada: " + (c.falhas_exemplos || []).join(", ")));
 
     var fx = s.faixas;
     if (fx && fx.linhas) {
       raiz.appendChild(el("div", "dica", "Últimas 48 h, uma casa por hora (mais recente à direita). Cinza: nenhuma rodada naquela hora (normal no tempo seco)."));
-      [["monitor", "Rodadas"], ["pluviometros", "Pluviôm."], ["rio", "Rio"], ["radar", "Radar"]].forEach(function (par) {
+      [["monitor", "Rodadas"], ["pluviometros", "Pluviôm."], ["rio", "Rio"], ["radar", "Radar"], ["radar_reserva", "Reserva"]].forEach(function (par) {
+        if (!fx.linhas[par[0]]) return;
         var linha = el("div", "faixa");
         linha.appendChild(el("span", "", par[1]));
         var ini = Date.parse(fx.inicio);
@@ -423,6 +428,24 @@ const APP = `(function () {
         raiz.appendChild(linha);
       });
     }
+  }
+
+  /** Os dois radares nos pontos que já alagaram: onde discordam (última rodada). */
+  function radares(raiz, r) {
+    if (!r) return;
+    var txt = r.divergem
+      ? "Radares discordam em " + r.divergem + " de " + r.pontos + " pontos"
+      : "Radares concordam nos " + r.pontos + " pontos" + (r.com_chuva ? " (" + r.com_chuva + " com chuva)" : " (sem chuva moderada)");
+    var q = r.quadros || {};
+    var dica = r.principal + " " + hora(q[r.principal]) + " · " + r.conferencia + " " + hora(q[r.conferencia]);
+    raiz.appendChild(el("div", "dica", "📡 " + txt + ". Quadros: " + dica + "."));
+    if (!(r.divergencias || []).length) return;
+    var ul = el("ul");
+    r.divergencias.forEach(function (x) {
+      var a = x[r.principal], b = x[r.conferencia];
+      ul.appendChild(el("li", "", x.ponto + ": " + r.principal + " " + (vazio(a) ? "nada" : a + " dBZ") + " · " + r.conferencia + " " + (vazio(b) ? "nada" : b + " dBZ")));
+    });
+    raiz.appendChild(ul);
   }
 
   function hist_n(d) { return (d.historico || []).length; }
@@ -476,7 +499,7 @@ const APP = `(function () {
     raiz.appendChild(el("div", "", "")).style.height = "8px";
     previsao(raiz, c);
     if (d.publico) {
-      raiz.appendChild(el("div", "dica", "Fontes: Cemaden (pluviômetros e rio), RainViewer (radar), Defesa Civil de Juiz de Fora (áreas de risco), Open-Meteo (previsão). Em emergência: Bombeiros 193 · Defesa Civil 199."));
+      raiz.appendChild(el("div", "dica", "Fontes: Cemaden (pluviômetros e rio), RainViewer e REDEMET/Aeronáutica (radar), Defesa Civil de Juiz de Fora (áreas de risco), Open-Meteo (previsão). Em emergência: Bombeiros 193 · Defesa Civil 199."));
       return;
     }
 

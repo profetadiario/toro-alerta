@@ -31,6 +31,10 @@ class Limiares:
     # hora: ainda não chove forte no chão (só ATENÇÃO)
     radar_chuva_confirma_mm: float = 2
     radar_raio_aproximacao_km: float = 10
+    # Segundo radar "confirma" um aviso de radar quando vê pelo menos o limite do
+    # aviso menos esta folga: as escalas das duas fontes não batem ao dBZ (a da
+    # REDEMET foi calibrada contra a RainViewer) e os quadros são de horas diferentes.
+    radar_conferencia_folga_dbz: int = 5
     pluviometro_raio_km: float = 4
     pontos_alagamento_raio_km: float = 1.0
     # só cita um ponto que já alagou quando a chuva da última hora passa desta

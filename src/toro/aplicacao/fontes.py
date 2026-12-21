@@ -27,7 +27,17 @@ log = logging.getLogger(__name__)
 PLUVIOMETROS = "pluviometros"
 RIO = "rio"
 RADAR = "radar"
-NOMES = {PLUVIOMETROS: "pluviômetros do Cemaden", RIO: "nível do Rio Paraibuna", RADAR: "radar de chuva"}
+# radar da Aeronáutica (REDEMET): reserva da RainViewer e conferência dos avisos.
+# Fora do ar só vira aviso ao admin e linha no painel: não segura nível, não
+# acelera o vigia e não aparece para os usuários (o radar principal segue).
+RADAR_RESERVA = "radar_reserva"
+NOMES = {
+    PLUVIOMETROS: "pluviômetros do Cemaden",
+    RIO: "nível do Rio Paraibuna",
+    RADAR: "radar de chuva",
+    RADAR_RESERVA: "radar da Aeronáutica (reserva e conferência)",
+}
+SO_PARA_O_ADMIN = frozenset({RADAR_RESERVA})
 
 RIO_VALIDO_POR = timedelta(minutes=90)  # o rio sobe devagar: 1h30 de dado velho ainda serve
 AVISAR_ADMIN_APOS = timedelta(minutes=30)  # falha curta (uma rodada) não vale mensagem
@@ -140,6 +150,9 @@ def fontes_fora_agora(p: Panorama) -> set[str]:
         fora.add(RIO)
     if p.radar is None:
         fora.add(RADAR)
+    # só existe na situação quando há chave da REDEMET; None = respondeu com quadro recente
+    if p.situacao_radares.get("REDEMET", None) is not None:
+        fora.add(RADAR_RESERVA)
     return fora
 
 
