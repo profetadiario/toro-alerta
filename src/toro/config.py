@@ -23,6 +23,8 @@ class Segredos(BaseSettings):
 
     telegram_token: SecretStr = Field(default=SecretStr(""), alias="TELEGRAM_TOKEN")
     dados_chave: SecretStr = Field(default=SecretStr(""), alias="DADOS_CHAVE")
+    # radar reserva (REDEMET); sem ela o bot segue só com a RainViewer
+    redemet_api_key: SecretStr = Field(default=SecretStr(""), alias="REDEMET_API_KEY")
 
 
 class CidadeConfig(BaseModel):
@@ -132,6 +134,7 @@ class Configuracao:
         rio = self._json("rio_paraibuna.json")
         self.rio = tuple(Coordenada(lat, lon) for trecho in rio["trechos"] for lat, lon in trecho)
         self.paleta_radar = pasta / "rainviewer_cores.csv"
+        self.paleta_redemet = pasta / "redemet_cores.csv"
 
     @cached_property
     def areas_risco(self) -> tuple[AreaRisco, ...]:

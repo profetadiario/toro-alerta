@@ -19,8 +19,15 @@ import { ESPERA_RELATO_MIN } from "./vigia.js";
 const MIN = 60_000;
 const HORA = 60 * MIN;
 export const JANELA_H = 48;
-export const FONTES = ["pluviometros", "rio", "radar"];
-export const NOMES_FONTES = { pluviometros: "Pluviômetros (Cemaden)", rio: "Rio Paraibuna (Cemaden)", radar: "Radar (RainViewer)" };
+export const FONTES = ["pluviometros", "rio", "radar", "radar_reserva"];
+export const NOMES_FONTES = {
+  pluviometros: "Pluviômetros (Cemaden)",
+  rio: "Rio Paraibuna (Cemaden)",
+  radar: "Radar (RainViewer)",
+  radar_reserva: "Radar reserva (Aeronáutica/REDEMET)",
+};
+// fontes que, fora do ar, deixam o bot degradado mas não sem aviso (o principal segue)
+const SO_ATENCAO = new Set(["radar_reserva"]);
 
 const ORDEM = { ok: 0, atencao: 1, falha: 2 };
 const pior = (estados) => estados.reduce((a, b) => (ORDEM[b] > ORDEM[a] ? b : a), "ok");
@@ -111,6 +118,10 @@ function itemVigia(d, agora) {
 function itemFonte(id, f, agora) {
   const base = { id, nome: NOMES_FONTES[id], rotulo: "último dado bom", desde: f && f.ultimo_ok };
   if (!f) return { ...base, estado: "atencao", detalhe: "sem informação (rodada anterior a esta versão)" };
+  if (id === "radar_reserva") {
+    if (f.fora_desde) return { ...base, estado: "atencao", detalhe: "fora do ar: avisos saem sem conferência e não há reserva se a RainViewer cair", fora_desde: f.fora_desde, extra: f.problema || null };
+    return { ...base, estado: "ok", desde: f.dado_em || f.ultimo_ok, rotulo: "último quadro", detalhe: "respondendo; confere os avisos de radar" };
+  }
   if (f.fora_desde) return { ...base, estado: "falha", detalhe: "fora do ar; o bot usa o último dado bom por um tempo", fora_desde: f.fora_desde };
   if (id === "pluviometros") {
     const n = Number(f.respondendo) || 0;
@@ -123,6 +134,7 @@ function itemFonte(id, f, agora) {
     return { ...base, estado: "ok", detalhe: "leitura mudando normalmente" };
   }
   const idade = idadeMin(f.dado_em, agora);
+  if (f.usando === "REDEMET") return { ...base, estado: "atencao", desde: f.dado_em || f.ultimo_ok, detalhe: "RainViewer fora: usando o radar da Aeronáutica (reserva)" };
   if (idade > 30) return { ...base, estado: "atencao", desde: f.dado_em || f.ultimo_ok, detalhe: "o quadro do radar está velho" };
   return { ...base, estado: "ok", desde: f.dado_em || f.ultimo_ok, detalhe: "quadro recente" };
 }
@@ -176,7 +188,8 @@ export function avaliarSaude(d, agora) {
   const itens = [
     itemMonitor(d, agora),
     itemVigia(d, agora),
-    ...FONTES.map((id) => itemFonte(id, f && f[id], agora)),
+    // reserva só aparece quando o bot tem a chave (o Python só manda a linha nesse caso)
+    ...FONTES.filter((id) => !SO_ATENCAO.has(id) || (f && f[id])).map((id) => itemFonte(id, f && f[id], agora)),
     itemTelegram(d, agora),
   ];
   const parado = itens.some((i) => (i.id === "monitor" || i.id === "vigia") && i.estado === "falha");

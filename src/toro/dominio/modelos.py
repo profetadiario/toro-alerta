@@ -297,6 +297,11 @@ class CondicoesLocais:
     # áreas de risco mapeadas pela Defesa Civil que contêm o ponto (as duas frentes)
     areas_risco: tuple[AreaRisco, ...] = ()
     previsao: PrevisaoRadar | None = None
+    # O mesmo ponto visto por um segundo radar, para conferir os avisos de radar.
+    # `radares`: (principal, conferência), ex. ("RainViewer", "REDEMET"); vazio sem conferência.
+    radares: tuple[str, ...] = ()
+    conferencia_local: AmostraRadar | None = None
+    conferencia_aproximacao: AmostraRadar | None = None
 
 
 @dataclass(frozen=True, slots=True)

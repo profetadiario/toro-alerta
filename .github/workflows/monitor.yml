@@ -69,6 +69,8 @@ jobs:
           DADOS_CHAVE: ${{ secrets.DADOS_CHAVE }}
           # recebe "fonte fora do ar / de volta" (Cemaden, rio, radar)
           TELEGRAM_ADMIN_ID: ${{ secrets.TELEGRAM_ADMIN_ID }}
+          # radar reserva (REDEMET); sem ele, só RainViewer
+          REDEMET_API_KEY: ${{ secrets.REDEMET_API_KEY }}
         run: toro rodar --dados .dados/estado.enc --status .dados/status.json
 
       - name: Salvar estado

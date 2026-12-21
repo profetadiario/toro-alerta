@@ -357,9 +357,31 @@ def _alagamento_medido(av: Avaliacao) -> bool:
     return any(m.nivel >= N.PERIGO and m.codigo in _ALAGAMENTO_MEDIDO for m in av.motivos)
 
 
+NOME_RADAR = {"RainViewer": "radar RainViewer", "REDEMET": "radar da Aeronáutica (REDEMET)"}
+
+
+def radar_confirmado(av: Avaliacao) -> bool | None:
+    """True/False quando o aviso tem motivo de radar e um segundo radar conferiu; None se não houve conferência."""
+    marcas = [m.valores["confirmado"] for m in av.motivos if "confirmado" in m.valores]
+    if not marcas:
+        return None
+    return "sim" in marcas
+
+
+def linha_confirmacao(av: Avaliacao) -> str | None:
+    """'📡 Confirmado por: radar RainViewer e radar da Aeronáutica (REDEMET)' quando os dois viram."""
+    if av.nivel < N.ATENCAO or radar_confirmado(av) is not True:
+        return None
+    nomes = [NOME_RADAR.get(r, f"radar {r}") for r in av.condicoes.radares]
+    return "📡 Confirmado por: " + " e ".join(nomes)
+
+
 def _rodape(av: Avaliacao, modo: ModoAviso) -> list[str]:
     codigos = _codigos(av)
     linhas: list[str] = []
+    confirmacao = linha_confirmacao(av)
+    if confirmacao:
+        linhas.append(confirmacao)
     blocos = next((m for m in av.motivos if m.codigo in _DESLIZAMENTO and _queda_blocos(m)), None)
     if blocos is not None:
         if modo is ModoAviso.DETALHADO:

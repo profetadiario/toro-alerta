@@ -15,7 +15,7 @@ import logging
 import os
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -31,6 +31,7 @@ from .adaptadores.openmeteo import PrevisaoOpenMeteo
 from .adaptadores.osrm import RoteadorOsrm, rota_em_linha_reta
 from .adaptadores.radar_reavaliacao import ClienteHttpGravador, ClienteHttpPasta, grade_de_pontos, reavaliar, relatorio
 from .adaptadores.rainviewer import RadarRainViewer, pixel_global
+from .adaptadores.redemet import RadarRedemet
 from .adaptadores.repositorio import RepositorioCriptografado, derivar_chave
 from .adaptadores.telegram import (
     ROTULO_APELIDO,
@@ -44,13 +45,14 @@ from .aplicacao import fontes, monitorar, vigia_do_vigia
 from .aplicacao.bot import AreaAtendida, ProcessadorBot
 from .aplicacao.coleta import Panorama, coletar
 from .aplicacao.painel import apelidador, montar_painel
+from .aplicacao.radar_reserva import RadarComReserva
 from .aplicacao.trajetos import ConsultorTrajetos
 from .aplicacao.vigia import montar_relato
 from .apresentacao import mensagens as txt
 from .config import Configuracao, Segredos
 from .dominio.areas_risco import AreaRisco, Frente
 from .dominio.modelos import Avaliacao, Coordenada, Local
-from .portas import CanalMensagens, MensagemSaida
+from .portas import CanalMensagens, FonteRadar, MensagemSaida
 from .privacidade import instalar_filtro
 
 log = logging.getLogger("toro")
@@ -59,15 +61,29 @@ FUSO = ZoneInfo("America/Sao_Paulo")
 
 
 def _panorama(cfg: Configuracao, http: ClienteHttpUrllib, status_anterior: dict[str, Any] | None = None) -> Panorama:
+    radar = _radar(cfg, http)
     return coletar(
         agora=RelogioSistema().agora(),
         pluviometros=PluviometrosCemaden(http, cfg.cidade.ibge),
         nivel_rio=NivelRioCemaden(http, cfg.cidade.ibge),
-        radar_fabrica=lambda: RadarRainViewer(http, cfg.paleta_radar),
+        radar_fabrica=radar,
+        radar_conferencia=radar.conferencia,
+        situacao_radares=lambda: radar.situacao,
         pontos=cfg.pontos,
         areas_risco=_areas_risco(cfg),
         historico=fontes.historico_ao_vivo(status_anterior),
     )
+
+
+def _radar(cfg: Configuracao, http: ClienteHttpUrllib) -> RadarComReserva:
+    """RainViewer; se cair ou ficar velha, o radar da Aeronáutica (REDEMET), se houver chave.
+
+    Com as duas no ar, a REDEMET confere os avisos de radar da RainViewer."""
+    fontes_radar: list[tuple[str, Callable[[], FonteRadar]]] = [("RainViewer", lambda: RadarRainViewer(http, cfg.paleta_radar))]
+    chave = Segredos().redemet_api_key.get_secret_value()
+    if chave:
+        fontes_radar.append(("REDEMET", lambda: RadarRedemet(http, chave, cfg.paleta_redemet)))
+    return RadarComReserva(fontes_radar, lambda: datetime.now(UTC))
 
 
 def _areas_risco(cfg: Configuracao) -> tuple[AreaRisco, ...]:
@@ -135,7 +151,7 @@ def cmd_rodar(args: argparse.Namespace) -> int:
 
     def nota_fontes() -> str:
         _, fora_agora, usados, _ = coleta()
-        return txt.nota_fontes(fora_agora - {fontes.RIO}, bool(usados))
+        return txt.nota_fontes(fora_agora - {fontes.RIO} - fontes.SO_PARA_O_ADMIN, bool(usados))
 
     def avaliar_locais(locais: Sequence[Local]) -> list[Avaliacao]:
         p = panorama()
