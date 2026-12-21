@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime, time
+from typing import Any
 
 from ..dominio.areas_risco import AreaRisco
 from ..dominio.modelos import Avaliacao, Inscrito, ModoAviso, Motivo, Trajeto
@@ -891,3 +893,24 @@ def admin_worker(problemas: list[str]) -> str:
         f"{itens}\n"
         "Enquanto isso, o monitor só roda 1x por dia e mensagens ao bot podem ficar sem resposta."
     )
+
+
+def admin_pecas(avisos: list[Any], hora: Callable[[datetime], str]) -> str:
+    """Um Telegram ao admin por rodada, com cada peça que caiu, segue fora ou voltou.
+
+    `avisos`: aplicacao.pecas.AvisoPeca; `hora`: datetime -> "14:05" no fuso local.
+    """
+    blocos = []
+    for a in avisos:
+        p = a.peca
+        if a.tipo == "voltou":
+            blocos.append(f"✅ <b>Voltou</b>: {escapar(p.nome)}" + (f" (fora desde {hora(a.desde)})" if a.desde else ""))
+            continue
+        cabeca = "🔴 <b>Falha</b>" if a.tipo == "caiu" else "🔴 <b>Ainda fora</b>"
+        quanto = "todas as chamadas" if a.falhas == a.chamadas else f"{a.falhas} de {a.chamadas} chamadas"
+        blocos.append(
+            f"{cabeca}: {escapar(p.nome)}\n"
+            f"Erro: {escapar(a.erro or 'desconhecido')} · {quanto}" + (f" · desde {hora(a.desde)}" if a.desde else "") + "\n"
+            f"Enquanto isso: {escapar(p.efeito)}."
+        )
+    return "\n\n".join(blocos)

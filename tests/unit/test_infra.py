@@ -126,6 +126,7 @@ def test_cli_rodar_simulado_ponta_a_ponta(tmp_path, monkeypatch):
     assert cli.main(["rodar", "--simular", "--dados", "dados/estado.enc", "--status", "docs/data/status.json"]) == 0
     status = json.loads((tmp_path / "docs" / "data" / "status.json").read_text())
     assert len(status["pluviometros"]) == 6 and status["rios"][0]["nome"] == "Rio Paraibuna"
+    assert status["pecas"]["cemaden_rio"]["situacao"] == "ok"  # cada serviço chamado fica anotado
     assert RepositorioCriptografado(tmp_path / "dados" / "estado.enc", chave).carregar().inscritos == {}
 
 

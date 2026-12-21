@@ -38,7 +38,7 @@ test("fonte fora do ar: vermelho na fonte, geral diz que é a fonte", () => {
   const s = avaliarSaude(dados({ painel: p }), AGORA);
   assert.equal(estados(s).radar, "falha");
   assert.equal(s.geral, "falha");
-  assert.match(s.frase, /Fonte/);
+  assert.match(s.frase, /Serviço externo/);
 });
 
 test("rio com leitura igual há horas e poucos pluviômetros: amarelo", () => {
@@ -113,6 +113,17 @@ test("amostra da rodada guarda só o resumo", () => {
   const p = painel();
   p.fontes.rio.fora_desde = iso(10);
   assert.deepEqual(amostraDaRodada(p), { em: p.gerado_em, fora: ["rio"], pluvio: [20, 22], erros_envio: 0, bot_erro: false, duracao_s: 38.4 });
+});
+
+test("serviços externos entram no semáforo: crítico fora é vermelho, apoio fora é amarelo", () => {
+  const sv = (id, tipo, situacao) => ({ id, nome: id, tipo, situacao, chamadas: 3, falhas: situacao === "ok" ? 0 : 3, erro: "HTTP 503", efeito: "x" });
+  let s = avaliarSaude(dados({ painel: painel({ servicos: [sv("viacep", "apoio", "fora")] }) }), AGORA);
+  assert.equal(s.geral, "atencao");
+  assert.equal(s.servicos[0].estado, "atencao");
+  s = avaliarSaude(dados({ painel: painel({ servicos: [sv("cemaden_serie", "critica", "fora")] }) }), AGORA);
+  assert.equal(s.geral, "falha");
+  s = avaliarSaude(dados({ painel: painel({ servicos: [sv("cemaden_serie", "critica", "parcial")] }) }), AGORA);
+  assert.equal(s.geral, "atencao");
 });
 
 test("radar reserva: só aparece com a linha do Python; fora do ar é amarelo, não vermelho", () => {

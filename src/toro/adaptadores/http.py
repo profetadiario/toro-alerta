@@ -8,7 +8,10 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
 from typing import Any
+
+from ..aplicacao.pecas import Registro
 
 USER_AGENT = "toro-alerta/1.0 (+https://github.com/profetadiario/toro-alerta)"
 
@@ -73,3 +76,33 @@ class ClienteHttpUrllib:
             method="POST",
         )
         return json.loads(self._abrir(req))
+
+
+class ClienteHttpVigiado:
+    """Mesmo cliente, anotando cada chamada no registro da rodada (aplicacao/pecas.py).
+
+    Não faz requisição a mais: só observa as que o bot já faz.
+    """
+
+    def __init__(self, interno: Any, registro: Registro) -> None:
+        self.interno = interno
+        self.registro = registro
+
+    def _vigiar(self, url: str, chamar: Callable[[], Any]) -> Any:
+        try:
+            r = chamar()
+        except Exception as e:
+            self.registro.anotar(url, e)
+            raise
+        self.registro.anotar(url, None)
+        return r
+
+    def obter_bytes(self, url: str, params: dict[str, Any] | None = None, cabecalhos: dict[str, str] | None = None) -> bytes:
+        dados: bytes = self._vigiar(url, lambda: self.interno.obter_bytes(url, params, cabecalhos))
+        return dados
+
+    def obter_json(self, url: str, params: dict[str, Any] | None = None, cabecalhos: dict[str, str] | None = None) -> Any:
+        return self._vigiar(url, lambda: self.interno.obter_json(url, params, cabecalhos))
+
+    def enviar_json(self, url: str, corpo: dict[str, Any], cabecalhos: dict[str, str] | None = None) -> Any:
+        return self._vigiar(url, lambda: self.interno.enviar_json(url, corpo, cabecalhos))

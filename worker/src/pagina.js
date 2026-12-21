@@ -400,6 +400,26 @@ const APP = `(function () {
     });
     raiz.appendChild(ul);
 
+    if ((s.servicos || []).length) {
+      raiz.appendChild(el("div", "dica", "Serviços externos na última rodada (cada chamada que o bot fez):"));
+      var tb = el("table");
+      var cab = el("tr");
+      ["Serviço", "Chamadas", "Situação"].forEach(function (h) { cab.appendChild(el("th", "", h)); });
+      tb.appendChild(cab);
+      s.servicos.forEach(function (sv) {
+        var tr = el("tr");
+        var nome = el("td");
+        nome.appendChild(el("span", "bola s-" + sv.estado));
+        nome.appendChild(document.createTextNode(sv.nome));
+        if (sv.estado !== "ok") nome.appendChild(el("div", "dica", "Enquanto isso: " + sv.efeito));
+        tr.appendChild(nome);
+        tr.appendChild(el("td", "", sv.falhas ? sv.falhas + " de " + sv.chamadas + " falharam" : sv.chamadas + " ok"));
+        tr.appendChild(el("td", "", sv.situacao === "ok" ? "ok" : (sv.erro || "erro") + (sv.fora_desde ? " · " + ha(sv.fora_desde, d.agora) : "")));
+        tb.appendChild(tr);
+      });
+      raiz.appendChild(tb);
+    }
+
     var disp = s.disponibilidade || {};
     var g = el("div", "grade");
     g.appendChild(cartao("Rodadas em 48 h", disp.rodadas || 0, (disp.perdidas || 0) + " perdidas · " + pct(disp.monitor) + " no ar", disp.perdidas ? 1 : 0));

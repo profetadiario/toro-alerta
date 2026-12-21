@@ -235,6 +235,7 @@ def montar_painel(
     sinal: str | None = None,
     saude: dict[str, dict[str, Any]] | None = None,
     rodada: dict[str, Any] | None = None,
+    servicos: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """`saude`: saúde das fontes (aplicacao/fontes.py); `rodada`: duração e erros da rodada."""
     inscritos = list(dados.inscritos.values())
@@ -262,6 +263,7 @@ def montar_painel(
         "fontes": _fontes(p, saude or {}, lim),
         "radares": comparar_radares(p, lim, centro),
         "rodada": {k: v for k, v in (rodada or {}).items() if k in ("duracao_s", "bot_com_erro")},
+        "servicos": servicos or [],
         "locais": locais[:MAX_LOCAIS],
         "avisos": [
             {

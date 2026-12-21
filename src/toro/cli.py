@@ -16,6 +16,7 @@ import os
 import sys
 import time
 from collections.abc import Callable, Sequence
+from collections.abc import Set as AbstractSet
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -26,7 +27,7 @@ from cryptography.fernet import Fernet
 from .adaptadores.cemaden import NivelRioCemaden, PluviometrosCemaden
 from .adaptadores.diversos import CanalConsole, PublicadorArquivo, RelogioSistema
 from .adaptadores.geocodificacao import GeocodificadorBrasil, caixa_em_volta
-from .adaptadores.http import ClienteHttpUrllib
+from .adaptadores.http import ClienteHttpUrllib, ClienteHttpVigiado
 from .adaptadores.openmeteo import PrevisaoOpenMeteo
 from .adaptadores.osrm import RoteadorOsrm, rota_em_linha_reta
 from .adaptadores.radar_reavaliacao import ClienteHttpGravador, ClienteHttpPasta, grade_de_pontos, reavaliar, relatorio
@@ -41,7 +42,7 @@ from .adaptadores.telegram import (
     publicar_painel,
     publicar_relato_vigia,
 )
-from .aplicacao import fontes, monitorar, vigia_do_vigia
+from .aplicacao import fontes, monitorar, pecas, vigia_do_vigia
 from .aplicacao.bot import AreaAtendida, ProcessadorBot
 from .aplicacao.coleta import Panorama, coletar
 from .aplicacao.painel import apelidador, montar_painel
@@ -52,7 +53,7 @@ from .apresentacao import mensagens as txt
 from .config import Configuracao, Segredos
 from .dominio.areas_risco import AreaRisco, Frente
 from .dominio.modelos import Avaliacao, Coordenada, Local
-from .portas import CanalMensagens, FonteRadar, MensagemSaida
+from .portas import CanalMensagens, ClienteHttp, FonteRadar, MensagemSaida
 from .privacidade import instalar_filtro
 
 log = logging.getLogger("toro")
@@ -60,7 +61,7 @@ RAIZ = Path.cwd()
 FUSO = ZoneInfo("America/Sao_Paulo")
 
 
-def _panorama(cfg: Configuracao, http: ClienteHttpUrllib, status_anterior: dict[str, Any] | None = None) -> Panorama:
+def _panorama(cfg: Configuracao, http: ClienteHttp, status_anterior: dict[str, Any] | None = None) -> Panorama:
     radar = _radar(cfg, http)
     return coletar(
         agora=RelogioSistema().agora(),
@@ -75,7 +76,7 @@ def _panorama(cfg: Configuracao, http: ClienteHttpUrllib, status_anterior: dict[
     )
 
 
-def _radar(cfg: Configuracao, http: ClienteHttpUrllib) -> RadarComReserva:
+def _radar(cfg: Configuracao, http: ClienteHttp) -> RadarComReserva:
     """RainViewer; se cair ou ficar velha, o radar da Aeronáutica (REDEMET), se houver chave.
 
     Com as duas no ar, a REDEMET confere os avisos de radar da RainViewer."""
@@ -95,7 +96,7 @@ def _areas_risco(cfg: Configuracao) -> tuple[AreaRisco, ...]:
         return ()
 
 
-def _canal_telegram(http: ClienteHttpUrllib, token: str) -> CanalTelegram:
+def _canal_telegram(http: ClienteHttp, token: str) -> CanalTelegram:
     """Usa a fila do webhook (resposta rápida) se ele estiver registrado; senão, polling."""
     canal = CanalTelegram(http, token)
     try:
@@ -112,14 +113,41 @@ def _canal_telegram(http: ClienteHttpUrllib, token: str) -> CanalTelegram:
     return canal
 
 
-def _avisar_admin(canal: CanalMensagens, mudancas: Sequence[fontes.Mudanca]) -> None:
-    """Fonte caiu (há mais de 30 min) ou voltou: uma mensagem ao admin, se houver TELEGRAM_ADMIN_ID."""
-    admin = os.environ.get("TELEGRAM_ADMIN_ID", "").strip()
-    if not admin:
+# fonte de dados -> peças (serviços) que a alimentam; aviso de peça já cobre o da fonte
+PECAS_DA_FONTE = {
+    fontes.PLUVIOMETROS: {"cemaden_estacoes", "cemaden_serie"},
+    fontes.RIO: {"cemaden_rio"},
+    fontes.RADAR: {"radar"},
+    fontes.RADAR_RESERVA: {"radar_reserva"},
+}
+
+
+def _admins() -> list[str]:
+    bruto = os.environ.get("TELEGRAM_ADMIN_ID", "")
+    return [a.strip() for a in bruto.replace(";", ",").split(",") if a.strip()]
+
+
+def _avisar_pecas(canal: CanalMensagens, avisos: Sequence[pecas.AvisoPeca]) -> None:
+    """Peça caiu, segue fora ou voltou: uma mensagem só ao admin, juntando tudo da rodada."""
+    if not avisos:
         return
-    for m in mudancas:
-        desde = m.desde.astimezone(FUSO).strftime("%d/%m %H:%M")
-        canal.enviar(MensagemSaida(admin, txt.admin_fonte(fontes.NOMES[m.fonte], m.caiu, desde)))
+    for a in avisos:
+        log.warning("peça %s: %s (%s)", a.peca.id, a.tipo, a.erro)
+    texto = txt.admin_pecas(list(avisos), lambda d: d.astimezone(FUSO).strftime("%d/%m %H:%M"))
+    for admin in _admins():
+        canal.enviar(MensagemSaida(admin, texto))
+
+
+def _avisar_admin(canal: CanalMensagens, mudancas: Sequence[fontes.Mudanca], ja_avisadas: AbstractSet[str] = frozenset()) -> None:
+    """Fonte caiu (há mais de 30 min) ou voltou: uma mensagem ao admin, se houver TELEGRAM_ADMIN_ID.
+
+    Pula a fonte cuja peça já foi avisada (o aviso da peça é mais preciso e veio antes).
+    """
+    mudancas = [m for m in mudancas if not (PECAS_DA_FONTE.get(m.fonte, set()) & ja_avisadas)]
+    for admin in _admins():
+        for m in mudancas:
+            desde = m.desde.astimezone(FUSO).strftime("%d/%m %H:%M")
+            canal.enviar(MensagemSaida(admin, txt.admin_fonte(fontes.NOMES[m.fonte], m.caiu, desde)))
 
 
 def cmd_rodar(args: argparse.Namespace) -> int:
@@ -130,7 +158,8 @@ def cmd_rodar(args: argparse.Namespace) -> int:
     if not token and not args.simular:
         log.warning("TELEGRAM_TOKEN não configurado: cadastre o secret no GitHub. Nada a fazer neste ciclo.")
         return 0
-    http = ClienteHttpUrllib()
+    registro = pecas.Registro()  # o que cada serviço externo fez nesta rodada (sem requisição a mais)
+    http = ClienteHttpVigiado(ClienteHttpUrllib(), registro)
     chave = seg.dados_chave.get_secret_value() or (derivar_chave(token) if token else "")
     repo = RepositorioCriptografado(RAIZ / args.dados, chave)
     canal: CanalMensagens = CanalConsole() if args.simular else _canal_telegram(http, token)
@@ -196,7 +225,9 @@ def cmd_rodar(args: argparse.Namespace) -> int:
 
     p, fora_agora, _, historico_rio = coleta()
     saude, mudancas = fontes.atualizar_saude(p.agora, set(fora_agora), status_anterior, p.rios)
-    _avisar_admin(canal, mudancas)
+    pecas_antes = (status_anterior or {}).get("pecas")
+    previa, _ = pecas.julgar(p.agora, registro, pecas_antes)  # sem efeito: só para pular aviso repetido e para o painel
+    _avisar_admin(canal, mudancas, pecas.avisadas(previa))
     rel = monitorar.ciclo(p, dados, {canal.nome: canal}, cfg.limiares, fontes.fora_desde(saude), nota_fontes())
     log.info("ciclo: %s", rel)
     repo.salvar(dados)
@@ -223,12 +254,21 @@ def cmd_rodar(args: argparse.Namespace) -> int:
                 sinal,
                 saude,
                 {"duracao_s": round(time.monotonic() - inicio, 1), "bot_com_erro": bot_com_erro},
+                pecas.para_o_painel(previa),
             )
             publicar_painel(http, token, canal.fila_url, painel)
         except Exception as e:
             log.warning("não consegui atualizar o painel: %s", e)
     rio_medido = p.agora if fontes.RIO not in fora_agora else fontes.data_iso((status_anterior or {}).get("rio_medido_em"))
-    publicador.publicar(monitorar.resumo_publico(p, saude, rio_medido, historico_rio))
+    estado_pecas, avisos_pecas = pecas.julgar(p.agora, registro, pecas_antes)
+    _avisar_pecas(canal, avisos_pecas)
+    status = monitorar.resumo_publico(p, saude, rio_medido, historico_rio)
+    status["pecas"] = estado_pecas  # só nomes, contagens e tipo do erro (o status.json é público)
+    publicador.publicar(status)
+    if (estado_pecas.get("telegram") or {}).get("situacao") == "fora":
+        # sem Telegram o admin não fica sabendo: o workflow falha e o GitHub manda e-mail
+        log.error("Telegram fora do ar nesta rodada")
+        return 3
     return 0 if rel.falhas_envio == 0 else 2
 
 
