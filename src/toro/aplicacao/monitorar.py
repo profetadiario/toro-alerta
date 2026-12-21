@@ -109,7 +109,12 @@ def ciclo(
     return rel
 
 
-def resumo_publico(p: Panorama, saude: dict[str, dict[str, Any]] | None = None, rio_medido_em: datetime | None = None) -> dict[str, Any]:
+def resumo_publico(
+    p: Panorama,
+    saude: dict[str, dict[str, Any]] | None = None,
+    rio_medido_em: datetime | None = None,
+    rio_historico: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Situação da cidade, sem nenhum dado de inscritos.
 
     Também serve de memória do último dado bom de cada fonte (aplicacao/fontes.py).
@@ -153,7 +158,9 @@ def resumo_publico(p: Panorama, saude: dict[str, dict[str, Any]] | None = None, 
                 "cota_atencao_m": r.cota_atencao_m,
                 "cota_alerta_m": r.cota_alerta_m,
                 "cota_transbordamento_m": r.cota_transbordamento_m,
+                "subida_m_h": round(r.subida_m_h, 3) if r.subida_m_h is not None else None,
             }
             for r in p.rios
         ],
+        "rio_historico": rio_historico or {},
     }

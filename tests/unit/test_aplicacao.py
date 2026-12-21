@@ -47,7 +47,7 @@ class Pluvio:
 
 class Rios:
     def listar(self):  # type: ignore[no-untyped-def]
-        return [rio(2.3)]
+        return [rio(2.9)]  # acima da cota de transbordamento (2,77)
 
 
 class RadarFixo:
@@ -103,7 +103,7 @@ TRABALHO = Local("trabalho", "Trabalho", BEIRA_RIO, True)
 
 
 def test_ciclo_avisa_ao_subir_e_nao_repete_no_ciclo_seguinte(lim):
-    p = panorama()  # rio a 2,3 m (acima da cota de alerta) -> perigo
+    p = panorama()  # rio a 2,9 m (acima da cota de transbordamento) -> perigo
     dados = dados_com(TRABALHO)
     c = CanalFalso()
     r1 = monitorar.ciclo(p, dados, {"telegram": c}, lim)
@@ -134,7 +134,7 @@ def test_resumo_publico_nao_vaza_inscritos():
     assert "Ana" not in texto and "telegram" not in texto
     assert resumo["pluviometros"][0]["mm_3h"] == 6
     assert "mm_1h" not in resumo["pluviometros"][1]  # estação sem dado
-    assert resumo["rios"][0]["nivel_m"] == 2.3
+    assert resumo["rios"][0]["nivel_m"] == 2.9
 
 
 def test_panorama_sem_radar_no_resumo():

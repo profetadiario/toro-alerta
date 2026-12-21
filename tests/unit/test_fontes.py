@@ -145,3 +145,54 @@ def test_rio_com_leitura_identica_por_horas_parece_travado():
     # status velho sem os campos novos não derruba
     s, _ = fontes.atualizar_saude(t, set(), {"fontes": {"rio": "lixo", "radar": {"ultimo_ok": "x"}}}, (RIO,))
     assert s["radar"]["ultimo_ok"] == t.isoformat()
+
+
+# ---------------- tendência do rio ----------------
+
+
+def hist(*pares):  # type: ignore[no-untyped-def]
+    """(minutos atrás, nível) -> rio_historico do status.json."""
+    return {"rio_historico": {"1": [[(AGORA - timedelta(minutes=m)).isoformat(), n] for m, n in pares]}}
+
+
+def test_tendencia_usa_a_leitura_mais_perto_de_1h_atras():
+    p, h = fontes.tendencia_rio(panorama(rios=[replace(RIO, nivel_m=2.6)]), hist((120, 2.0), (65, 2.26), (10, 2.55)), leitura_nova=True)
+    assert round(p.rios[0].subida_m_h, 2) == round((2.6 - 2.26) / (65 / 60), 2)
+    assert [n for _, n in h["1"]] == [2.0, 2.26, 2.55, 2.6]  # guarda a leitura nova
+
+
+def test_tendencia_sem_historico_suficiente_fica_desconhecida():
+    p, _ = fontes.tendencia_rio(panorama(rios=[RIO]), hist((10, 1.9)), leitura_nova=True)  # só 10 min atrás
+    assert p.rios[0].subida_m_h is None
+    p, _ = fontes.tendencia_rio(panorama(rios=[RIO]), None, leitura_nova=True)
+    assert p.rios[0].subida_m_h is None
+
+
+def test_historico_descarta_leituras_com_mais_de_3h_e_lixo():
+    bruto = hist((200, 1.0), (60, 2.0))
+    bruto["rio_historico"]["1"].append(["não é data", 3.0])
+    bruto["rio_historico"]["1"].append([AGORA.isoformat()])
+    p, h = fontes.tendencia_rio(panorama(rios=[RIO]), bruto, leitura_nova=True)
+    assert p.rios[0].subida_m_h == 0.0
+    assert [n for _, n in h["1"]] == [2.0, 2.0]
+
+
+def test_leitura_reaproveitada_nao_entra_no_historico_nem_ganha_tendencia():
+    p, h = fontes.tendencia_rio(panorama(rios=[RIO]), hist((60, 1.5)), leitura_nova=False)
+    assert p.rios[0].subida_m_h is None
+    assert [n for _, n in h["1"]] == [1.5]
+
+
+def test_texto_do_rio_diz_se_esta_subindo():
+    from toro.dominio.modelos import CodigoMotivo as C
+    from toro.dominio.modelos import Motivo
+    from toro.dominio.modelos import NivelRisco as N
+
+    def texto(subida):  # type: ignore[no-untyped-def]
+        v = {"nivel_m": 2.3, "cota_m": 2.22} | ({"subida_m_h": subida} if subida is not None else {})
+        return txt.texto_motivo(Motivo(C.RIO_ALERTA, N.ALERTA, v))
+
+    assert texto(0.34) == "Paraibuna em 2,30 m, acima da cota de alerta (2,22 m), subindo 34 cm por hora"
+    assert texto(-0.06).endswith(", descendo 6 cm por hora")
+    assert texto(0.01).endswith(", parado")
+    assert texto(None).endswith("(2,22 m)")

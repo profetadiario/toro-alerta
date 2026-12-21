@@ -17,6 +17,7 @@
   "pontos_alagamento_raio_km": 1.0,
   "pontos_alagamento_fracao": 0.7,
   "rio_distancia_max_km": 0.5,
+  "rio_subida_alerta_m_h": 0.1,
   "dados_velhos_min": 90,
   "repetir_alerta_apos_h": 3,
   "_normalizou": "So manda 'a chuva passou' depois de o nivel ficar normal por este tempo: o Cemaden publica so a hora fechada (ate ~1 h de atraso) e em 19/12/2026 o radar perdeu o nucleo e saiu 'normalizou' 10 min antes de 41 mm/h aparecerem.",
