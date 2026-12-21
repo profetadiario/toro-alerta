@@ -52,6 +52,28 @@ def _acumulados(d: dict[str, Any]) -> Acumulados | None:
         return None
 
 
+def historico_ao_vivo(anterior: dict[str, Any] | None) -> dict[int, list[tuple[datetime, float]]]:
+    """Leituras anteriores do total de 24 h ao vivo, por estação (ver dominio/agregacao.py)."""
+    saida: dict[int, list[tuple[datetime, float]]] = {}
+    for e in (anterior or {}).get("pluviometros", []):
+        if not isinstance(e, dict):
+            continue
+        lista = []
+        for par in e.get("total_24h_ao_vivo") or []:
+            try:
+                quando, mm = data_iso(par[0]), float(par[1])
+            except (TypeError, ValueError, IndexError):
+                continue
+            if quando is not None and mm >= 0:
+                lista.append((quando, mm))
+        if lista:
+            try:
+                saida[int(e["id"])] = lista
+            except (KeyError, TypeError, ValueError):
+                continue
+    return saida
+
+
 def reaproveitar(p: Panorama, anterior: dict[str, Any] | None) -> tuple[Panorama, tuple[str, ...]]:
     """Completa o que falhou nesta rodada com o último dado bom. Devolve o que foi reaproveitado."""
     if not anterior:
@@ -70,8 +92,13 @@ def reaproveitar(p: Panorama, anterior: dict[str, Any] | None) -> tuple[Panorama
                 leituras.append(lt)
         novas = tuple(leituras)
     else:  # nem a lista de estações veio: refaz a lista inteira do status
+        historicos = historico_ao_vivo(anterior)
         novas = tuple(
-            LeituraPluviometro(Estacao(i, str(e.get("nome", i)), Coordenada(float(e["lat"]), float(e["lon"]))), ac)
+            LeituraPluviometro(
+                Estacao(i, str(e.get("nome", i)), Coordenada(float(e["lat"]), float(e["lon"]))),
+                ac,
+                tuple(historicos.get(i, ())),
+            )
             for i, e in antigos.items()
             if (ac := _acumulados(e))
         )

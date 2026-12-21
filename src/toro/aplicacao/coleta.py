@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
 
-from ..dominio.agregacao import acumular, combinar_pior, estacoes_proximas
+from ..dominio.agregacao import acumular_ao_vivo, combinar_pior, estacoes_proximas, guardar_historico
 from ..dominio.areas_risco import AreaRisco, areas_no_ponto
 from ..dominio.limiares import Limiares
 from ..dominio.modelos import (
@@ -45,8 +45,11 @@ def coletar(
     pontos: Sequence[PontoAlagamento],
     paralelismo: int = 6,
     areas_risco: Sequence[AreaRisco] = (),
+    historico: Mapping[int, Sequence[tuple[datetime, float]]] | None = None,
 ) -> Panorama:
+    """`historico`: leituras anteriores do total de 24 h ao vivo, por estação (do status.json)."""
     falhas: list[str] = []
+    historico = historico or {}
 
     try:
         estacoes = pluviometros.listar()
@@ -55,13 +58,26 @@ def coletar(
         falhas.append(f"pluviometros: {e}")
         estacoes = []
 
-    def ler(est: Estacao) -> LeituraPluviometro:
+    vivos: dict[int, tuple[datetime, float]] = {}
+    ler_vivos = getattr(pluviometros, "ao_vivo", None)
+    if callable(ler_vivos):
         try:
-            return LeituraPluviometro(est, acumular(pluviometros.serie_horaria(est.id)))
+            vivos = ler_vivos()
+        except Exception as e:  # enfeite: sem ele fica só a hora fechada, como antes
+            log.warning("total ao vivo indisponível: %s", e)
+
+    def ler(est: Estacao) -> LeituraPluviometro:
+        antes = historico.get(est.id, ())
+        vivo = vivos.get(est.id)
+        try:
+            acum = acumular_ao_vivo(pluviometros.serie_horaria(est.id), vivo, antes)
+            if acum is not None and acum.serie_incompleta:
+                log.warning("estação %s: série horária com buraco; usando o total de 24 h ao vivo", est.nome)
+            return LeituraPluviometro(est, acum, guardar_historico(antes, vivo))
         except Exception as e:
             log.warning("estação %s sem dado: %s", est.nome, e)
             falhas.append(f"estacao {est.id}: {e}")
-            return LeituraPluviometro(est, None)
+            return LeituraPluviometro(est, None, guardar_historico(antes, vivo))
 
     with ThreadPoolExecutor(max_workers=paralelismo) as pool:
         leituras = tuple(pool.map(ler, estacoes))

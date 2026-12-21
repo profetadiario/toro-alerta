@@ -68,6 +68,8 @@ class Acumulados:
     mm_7d: float
     ultimo_dado: datetime
     mm_12h: float | None = None  # None quando a fonte não informou a janela
+    # a série horária tem buraco nas últimas 24 h (o total ao vivo diz que choveu mais)
+    serie_incompleta: bool = False
 
     def __post_init__(self) -> None:
         janelas = (self.mm_1h, self.mm_3h, self.mm_24h, self.mm_72h, self.mm_7d, self.mm_12h or 0.0)
@@ -81,6 +83,8 @@ class Acumulados:
 class LeituraPluviometro:
     estacao: Estacao
     acumulados: Acumulados | None
+    # leituras recentes do total de 24 h ao vivo [(atualizado, mm)], para a próxima rodada
+    historico_24h: tuple[tuple[datetime, float], ...] = ()
 
     def recente(self, agora: datetime, tolerancia_min: int) -> bool:
         if self.acumulados is None:

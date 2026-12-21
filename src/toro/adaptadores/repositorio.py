@@ -88,6 +88,7 @@ def _coord(c: CoordDTO | None) -> Coordenada | None:
 class AvisoDTO(_Base):
     nivel: int = Field(ge=0, le=3)
     enviado_em: datetime | None = None
+    normal_desde: datetime | None = None
 
 
 class InstantaneoDTO(_Base):
@@ -148,7 +149,7 @@ def _para_dto(d: Instantaneo) -> InstantaneoDTO:
             )
             for k, c in d.conversas.items()
         },
-        avisos={k: AvisoDTO(nivel=int(a.nivel), enviado_em=a.enviado_em) for k, a in d.avisos.items()},
+        avisos={k: AvisoDTO(nivel=int(a.nivel), enviado_em=a.enviado_em, normal_desde=a.normal_desde) for k, a in d.avisos.items()},
         cursores=dict(d.cursores),
     )
 
@@ -197,7 +198,7 @@ def _de_dto(dto: InstantaneoDTO) -> Instantaneo:
             )
             for k, c in dto.conversas.items()
         },
-        avisos={k: EstadoAviso(NivelRisco(a.nivel), a.enviado_em) for k, a in dto.avisos.items()},
+        avisos={k: EstadoAviso(NivelRisco(a.nivel), a.enviado_em, a.normal_desde) for k, a in dto.avisos.items()},
         cursores=dict(dto.cursores),
     )
 

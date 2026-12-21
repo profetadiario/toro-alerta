@@ -57,7 +57,7 @@ RAIZ = Path.cwd()
 FUSO = ZoneInfo("America/Sao_Paulo")
 
 
-def _panorama(cfg: Configuracao, http: ClienteHttpUrllib) -> Panorama:
+def _panorama(cfg: Configuracao, http: ClienteHttpUrllib, status_anterior: dict[str, Any] | None = None) -> Panorama:
     return coletar(
         agora=RelogioSistema().agora(),
         pluviometros=PluviometrosCemaden(http, cfg.cidade.ibge),
@@ -65,6 +65,7 @@ def _panorama(cfg: Configuracao, http: ClienteHttpUrllib) -> Panorama:
         radar_fabrica=lambda: RadarRainViewer(http, cfg.paleta_radar),
         pontos=cfg.pontos,
         areas_risco=_areas_risco(cfg),
+        historico=fontes.historico_ao_vivo(status_anterior),
     )
 
 
@@ -121,7 +122,7 @@ def cmd_rodar(args: argparse.Namespace) -> int:
 
     @functools.cache
     def coleta() -> tuple[Panorama, frozenset[str], tuple[str, ...], dict[str, Any]]:
-        cru = _panorama(cfg, http)
+        cru = _panorama(cfg, http, status_anterior)
         fora_agora = frozenset(fontes.fontes_fora_agora(cru))
         p, usados = fontes.reaproveitar(cru, status_anterior)
         p, historico_rio = fontes.tendencia_rio(p, status_anterior, leitura_nova=fontes.RIO not in fora_agora)

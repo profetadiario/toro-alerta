@@ -58,6 +58,9 @@ def test_limiares_de_chuva(lim, chuva, esperado, codigo):
         ("2026-11-20", 31.0, 31.0, 0.0),
         ("2026-11-23", 58.0, 58.0, 0.0),
         ("2026-11-29", 70.0, 117.0, 0.0),
+        # Dezembro/2026: pluviômetro Santa Efigênia, registrado pelo próprio bot
+        # (tests/unit/test_temporal_2026_12_19.py); Santa Luzia alagou.
+        ("2026-12-19", 41.0, 43.0, 19.6),
     ],
 )
 def test_backtest_todos_os_alagamentos_historicos_dariam_perigo(lim, data, mm_1h, mm_3h, mm_72h_antes):

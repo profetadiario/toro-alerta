@@ -20,6 +20,8 @@
   "rio_subida_alerta_m_h": 0.1,
   "dados_velhos_min": 90,
   "repetir_alerta_apos_h": 3,
+  "_normalizou": "So manda 'a chuva passou' depois de o nivel ficar normal por este tempo: o Cemaden publica so a hora fechada (ate ~1 h de atraso) e em 19/12/2026 o radar perdeu o nucleo e saiu 'normalizou' 10 min antes de 41 mm/h aparecerem.",
+  "normalizou_apos_min": 60,
   "_deslizamento": "Valores iniciais (chuva acumulada em 72 h e 24 h, como nos planos de contingencia); so valem para locais em area de risco geologico R3/R4 da Defesa Civil. Calibrar com ocorrencias de JF.",
   "deslizamento_grau_minimo": 3,
   "deslizamento_72h_atencao_mm": 50,

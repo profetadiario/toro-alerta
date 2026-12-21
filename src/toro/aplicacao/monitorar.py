@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from ..apresentacao import mensagens as txt
@@ -93,7 +93,7 @@ def ciclo(
             segurar = fontes.segurar_queda(fora, p.agora, local.perto_do_rio) if fora is not None else sem_pluviometros
             if (segurar or sem_pluviometros) and av.nivel < anterior.nivel:
                 continue
-            decisao = politica.decidir(anterior, av.nivel, p.agora, lim.repetir_alerta_apos_h)
+            decisao = politica.decidir(anterior, av.nivel, p.agora, lim.repetir_alerta_apos_h, timedelta(minutes=lim.normalizou_apos_min))
             if decisao.avisar and decisao.tipo is not None:
                 if canal is None:
                     log.error("canal %s não configurado", inscrito.canal)
@@ -139,10 +139,12 @@ def resumo_publico(
                         "mm_24h": lt.acumulados.mm_24h,
                         "mm_72h": lt.acumulados.mm_72h,
                         "mm_7d": lt.acumulados.mm_7d,
+                        **({"serie_incompleta": True} if lt.acumulados.serie_incompleta else {}),
                     }
                     if lt.acumulados
                     else {}
                 ),
+                **({"total_24h_ao_vivo": [[t.isoformat(), mm] for t, mm in lt.historico_24h]} if lt.historico_24h else {}),
             }
             for lt in p.leituras
         ],

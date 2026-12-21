@@ -35,12 +35,24 @@ jobs:
       # O estado (criptografado) e o status público ficam no branch "dados",
       # separado do código, para não poluir o histórico do main.
       - name: Baixar branch de dados
+        id: dados
         run: |
-          if git ls-remote --exit-code --heads origin dados >/dev/null; then
-            git clone --depth 1 --branch dados "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .dados
+          URL="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          # ls-remote --exit-code: 0 = branch existe, 2 = não existe, outro = erro
+          # (rede, GitHub fora do ar). Só o 2 pode criar estado novo: com erro de
+          # rede, rodar sem estado faria o bot esquecer todo mundo nesta rodada.
+          tentar() { local e=1; for i in 1 2 3; do "$@" && return 0; e=$?; [ "$e" = 2 ] && return 2; echo "tentativa $i falhou ($e)" >&2; sleep $((i * 10)); done; return "$e"; }
+          rc=0; tentar git ls-remote --exit-code --heads "$URL" dados >/dev/null || rc=$?
+          if [ "$rc" = 0 ]; then
+            clonar() { rm -rf .dados; git clone -q --depth 1 --branch dados "$URL" .dados; }
+            tentar clonar
+          elif [ "$rc" = 2 ]; then
+            echo "branch dados ainda não existe: começando do zero"
+            mkdir .dados && git -C .dados init -q -b dados
+            git -C .dados remote add origin "$URL"
           else
-            mkdir .dados && git -C .dados init -b dados
-            git -C .dados remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+            echo "::error::não consegui falar com o GitHub para baixar o estado; parando para não rodar sem os cadastros"
+            exit 1
           fi
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -60,7 +72,8 @@ jobs:
         run: toro rodar --dados .dados/estado.enc --status .dados/status.json
 
       - name: Salvar estado
-        if: always()
+        # sem o estado baixado não há o que salvar (e não pode sobrescrever o bom)
+        if: always() && steps.dados.outcome == 'success'
         working-directory: .dados
         run: |
           git config user.name "toro-alerta-bot"
@@ -68,4 +81,5 @@ jobs:
           git add -A
           if git diff --cached --quiet; then echo "sem mudanças"; exit 0; fi
           git commit -q -m "estado $(date -u +%Y-%m-%dT%H:%MZ)"
-          git push -q origin HEAD:dados
+          for i in 1 2 3; do git push -q origin HEAD:dados && exit 0; echo "push falhou (tentativa $i)"; sleep $((i * 10)); done
+          exit 1

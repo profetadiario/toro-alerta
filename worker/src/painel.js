@@ -29,6 +29,13 @@ export function idsAdmin(env) {
     .filter((s) => /^\d{1,20}$/.test(s));
 }
 
+/** Manda um recado a cada admin (ex.: monitor parado). Sem admin, não faz nada. */
+export async function avisarAdmins(env, texto) {
+  for (const id of idsAdmin(env)) {
+    await chamarTelegram(env, "sendMessage", { chat_id: Number(id), text: texto, parse_mode: "HTML", link_preview_options: { is_disabled: true } });
+  }
+}
+
 export function ehAdmin(env, id) {
   return id !== undefined && id !== null && idsAdmin(env).includes(String(id));
 }
@@ -189,7 +196,7 @@ export function pedePainel(update) {
   return /^\/painel(_web)?(@\w+)?(\s|$)/i.test(t);
 }
 
-async function chamarTelegram(env, metodo, corpo) {
+export async function chamarTelegram(env, metodo, corpo) {
   try {
     const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/${metodo}`, {
       method: "POST",
