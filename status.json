@@ -1,15 +1,15 @@
 {
- "gerado_em": "2026-12-21T19:55:40.838494+00:00",
+ "gerado_em": "2026-12-21T19:56:22.743456+00:00",
  "fontes": {
   "pluviometros": {
    "fora_desde": null,
    "avisado": false,
-   "ultimo_ok": "2026-12-21T19:55:40.838494+00:00"
+   "ultimo_ok": "2026-12-21T19:56:22.743456+00:00"
   },
   "rio": {
    "fora_desde": null,
    "avisado": false,
-   "ultimo_ok": "2026-12-21T19:55:40.838494+00:00",
+   "ultimo_ok": "2026-12-21T19:56:22.743456+00:00",
    "leitura": [
     1.99
    ],
@@ -18,15 +18,15 @@
   "radar": {
    "fora_desde": null,
    "avisado": false,
-   "ultimo_ok": "2026-12-21T19:55:40.838494+00:00"
+   "ultimo_ok": "2026-12-21T19:56:22.743456+00:00"
   },
   "radar_reserva": {
-   "fora_desde": null,
+   "fora_desde": "2026-12-21T19:56:22.743456+00:00",
    "avisado": false,
    "ultimo_ok": "2026-12-21T19:55:40.838494+00:00"
   }
  },
- "rio_medido_em": "2026-12-21T19:55:40.838494+00:00",
+ "rio_medido_em": "2026-12-21T19:56:22.743456+00:00",
  "radar_em": "2026-12-21T19:50:00+00:00",
  "falhas": [],
  "pluviometros": [
@@ -4134,10 +4134,6 @@
  "rio_historico": {
   "6625": [
    [
-    "2026-12-21T16:55:46.523692+00:00",
-    2.03
-   ],
-   [
     "2026-12-21T17:01:08.217800+00:00",
     2.03
    ],
@@ -4280,6 +4276,10 @@
    [
     "2026-12-21T19:55:40.838494+00:00",
     1.99
+   ],
+   [
+    "2026-12-21T19:56:22.743456+00:00",
+    1.99
    ]
   ]
  },
@@ -4292,7 +4292,7 @@
    "seguidas": 0,
    "fora_desde": null,
    "avisado_em": null,
-   "ultima_ok": "2026-12-21T19:55:40.838494+00:00"
+   "ultima_ok": "2026-12-21T19:56:22.743456+00:00"
   },
   "cemaden_serie": {
    "situacao": "ok",
@@ -4302,7 +4302,7 @@
    "seguidas": 0,
    "fora_desde": null,
    "avisado_em": null,
-   "ultima_ok": "2026-12-21T19:55:40.838494+00:00"
+   "ultima_ok": "2026-12-21T19:56:22.743456+00:00"
   },
   "cemaden_rio": {
    "situacao": "ok",
@@ -4312,7 +4312,7 @@
    "seguidas": 0,
    "fora_desde": null,
    "avisado_em": null,
-   "ultima_ok": "2026-12-21T19:55:40.838494+00:00"
+   "ultima_ok": "2026-12-21T19:56:22.743456+00:00"
   },
   "radar": {
    "situacao": "ok",
@@ -4322,15 +4322,15 @@
    "seguidas": 0,
    "fora_desde": null,
    "avisado_em": null,
-   "ultima_ok": "2026-12-21T19:55:40.838494+00:00"
+   "ultima_ok": "2026-12-21T19:56:22.743456+00:00"
   },
   "radar_reserva": {
-   "situacao": "ok",
-   "chamadas": 3,
-   "falhas": 0,
-   "erro": "",
-   "seguidas": 0,
-   "fora_desde": null,
+   "situacao": "fora",
+   "chamadas": 1,
+   "falhas": 1,
+   "erro": "sem conexão",
+   "seguidas": 1,
+   "fora_desde": "2026-12-21T19:56:22.743456+00:00",
    "avisado_em": null,
    "ultima_ok": "2026-12-21T19:55:40.838494+00:00"
   },
@@ -4342,7 +4342,7 @@
    "seguidas": 0,
    "fora_desde": null,
    "avisado_em": null,
-   "ultima_ok": "2026-12-21T19:55:40.838494+00:00"
+   "ultima_ok": "2026-12-21T19:56:22.743456+00:00"
   },
   "worker": {
    "situacao": "ok",
@@ -4352,7 +4352,7 @@
    "seguidas": 0,
    "fora_desde": null,
    "avisado_em": null,
-   "ultima_ok": "2026-12-21T19:55:40.838494+00:00"
+   "ultima_ok": "2026-12-21T19:56:22.743456+00:00"
   }
  }
 }
