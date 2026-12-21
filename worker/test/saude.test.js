@@ -125,3 +125,23 @@ test("serviços externos entram no semáforo: crítico fora é vermelho, apoio f
   s = avaliarSaude(dados({ painel: painel({ servicos: [sv("cemaden_serie", "critica", "parcial")] }) }), AGORA);
   assert.equal(s.geral, "atencao");
 });
+
+test("radar reserva: só aparece com a linha do Python; fora do ar é amarelo, não vermelho", () => {
+  assert.equal(estados(avaliarSaude(dados(), AGORA)).radar_reserva, undefined);
+  const p = painel();
+  p.fontes.radar_reserva = { fora_desde: null, ultimo_ok: iso(3), dado_em: iso(15) };
+  assert.equal(estados(avaliarSaude(dados({ painel: p }), AGORA)).radar_reserva, "ok");
+  p.fontes.radar_reserva = { fora_desde: iso(40), ultimo_ok: iso(45), dado_em: null, problema: "HTTP 401" };
+  const s = avaliarSaude(dados({ painel: p }), AGORA);
+  assert.equal(estados(s).radar_reserva, "atencao");
+  assert.equal(s.geral, "atencao");
+});
+
+test("RainViewer fora e reserva assumindo: radar amarelo", () => {
+  const p = painel();
+  p.fontes.radar = { fora_desde: null, ultimo_ok: iso(3), dado_em: iso(15), usando: "REDEMET" };
+  p.fontes.radar_reserva = { fora_desde: null, ultimo_ok: iso(3), dado_em: iso(15) };
+  const s = avaliarSaude(dados({ painel: p }), AGORA);
+  assert.equal(estados(s).radar, "atencao");
+  assert.match(s.itens.find((i) => i.id === "radar").detalhe, /reserva/);
+});

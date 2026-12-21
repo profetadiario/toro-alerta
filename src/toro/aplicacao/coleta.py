@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
 from ..dominio.agregacao import acumular_ao_vivo, combinar_pior, estacoes_proximas, guardar_historico
@@ -35,6 +35,11 @@ class Panorama:
     pontos: tuple[PontoAlagamento, ...]
     falhas: tuple[str, ...]
     areas_risco: tuple[AreaRisco, ...] = ()
+    # segundo radar, para conferir os avisos de radar; `radares` = (principal, conferência)
+    radar_conferencia: FonteRadar | None = None
+    radares: tuple[str, ...] = ()
+    # por fonte de radar tentada: None se respondeu com quadro recente, ou o problema
+    situacao_radares: Mapping[str, str | None] = field(default_factory=dict)
 
 
 def coletar(
@@ -46,6 +51,8 @@ def coletar(
     paralelismo: int = 6,
     areas_risco: Sequence[AreaRisco] = (),
     historico: Mapping[int, Sequence[tuple[datetime, float]]] | None = None,
+    radar_conferencia: Callable[[], tuple[tuple[str, str], FonteRadar] | None] | None = None,
+    situacao_radares: Callable[[], Mapping[str, str | None]] | None = None,
 ) -> Panorama:
     """`historico`: leituras anteriores do total de 24 h ao vivo, por estação (do status.json)."""
     falhas: list[str] = []
@@ -96,7 +103,29 @@ def coletar(
         falhas.append(f"radar: {e}")
         radar = None
 
-    return Panorama(agora, leituras, rios, radar, tuple(pontos), tuple(falhas), tuple(areas_risco))
+    conferencia: FonteRadar | None = None
+    radares: tuple[str, ...] = ()
+    if radar is not None and radar_conferencia is not None:
+        try:
+            achou = radar_conferencia()
+        except Exception as e:  # conferência é reforço: sem ela, os avisos saem iguais
+            log.warning("segundo radar indisponível: %s", e)
+            achou = None
+        if achou is not None:
+            radares, conferencia = achou
+
+    return Panorama(
+        agora,
+        leituras,
+        rios,
+        radar,
+        tuple(pontos),
+        tuple(falhas),
+        tuple(areas_risco),
+        conferencia,
+        radares,
+        dict(situacao_radares()) if situacao_radares is not None else {},
+    )
 
 
 def condicoes_no_ponto(p: Panorama, ponto: Coordenada, perto_do_rio: bool, lim: Limiares) -> CondicoesLocais:
@@ -114,6 +143,14 @@ def condicoes_no_ponto(p: Panorama, ponto: Coordenada, perto_do_rio: bool, lim: 
             previsao = p.radar.previsao(ponto, lim.radar_dbz_moderada, lim.radar_raio_aproximacao_km)
         except Exception as e:  # estimativa é enfeite: se falhar, o aviso sai sem ela
             log.warning("falha ao estimar movimento da chuva: %s", e)
+
+    conf_local = conf_aprox = None
+    if p.radar_conferencia is not None:
+        try:
+            conf_local = p.radar_conferencia.amostrar(ponto, lim.radar_raio_local_km, lim.radar_dbz_forte)
+            conf_aprox = p.radar_conferencia.amostrar(ponto, lim.radar_raio_aproximacao_km, lim.radar_dbz_forte)
+        except Exception as e:
+            log.warning("falha ao amostrar o segundo radar: %s", e)
 
     rio = None
     if perto_do_rio and p.rios:
@@ -134,4 +171,7 @@ def condicoes_no_ponto(p: Panorama, ponto: Coordenada, perto_do_rio: bool, lim: 
         pontos_proximos=pontos,
         areas_risco=areas_no_ponto(ponto, p.areas_risco, margem_blocos_km=lim.queda_blocos_margem_m / 1000),
         previsao=previsao,
+        radares=p.radares if conf_local is not None else (),
+        conferencia_local=conf_local,
+        conferencia_aproximacao=conf_aprox,
     )
