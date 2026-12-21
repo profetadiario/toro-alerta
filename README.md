@@ -85,7 +85,11 @@ A518 do INMET. Estão em `config/limiares.json` e podem ser ajustados.
 
 O radar (RainViewer, ~1,1 km por pixel em JF) chega com 10 a 20 min de atraso; antes
 de medir as distâncias, o bot "adianta" a chuva até agora pelo movimento dos
-últimos 20 min. O aviso de chuva chegando diz de onde ela vem, em quantos minutos
+últimos 20 min. Se a RainViewer cair ou o quadro passar de 45 min, o bot usa o
+radar da Aeronáutica em Pico do Couto pela API da REDEMET (~2 km por pixel, um
+quadro a cada 20 min), com a escala de cores calibrada contra a RainViewer
+(`config/redemet_cores.csv`). Precisa do secret opcional `REDEMET_API_KEY`
+(chave grátis em api-redemet.decea.mil.br/cadastro-api/). O aviso de chuva chegando diz de onde ela vem, em quantos minutos
 e se a célula está ganhando força. Para chuva de verão (convectiva) a estimativa
 é boa para uns 15 a 30 min: células novas que nascem no caminho escapam.
 
@@ -224,4 +228,4 @@ Arquitetura, decisões e como estender: [`docs/ARQUITETURA.md`](docs/ARQUITETURA
   depois de 60 dias sem atividade no repositório (só afeta a rede de segurança
   diária; o vigia do worker não depende disso).
 
-Dados: Cemaden/MCTI · RainViewer · OpenStreetMap/Nominatim/OSRM (ODbL) · ViaCEP · Open-Meteo (CC BY 4.0).
+Dados: Cemaden/MCTI · RainViewer · REDEMET/DECEA · OpenStreetMap/Nominatim/OSRM (ODbL) · ViaCEP · Open-Meteo (CC BY 4.0).

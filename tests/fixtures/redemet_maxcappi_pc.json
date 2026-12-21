@@ -1,0 +1,119 @@
+{
+    "status": true,
+    "message": 200,
+    "data": {
+        "tipo": "maxcappi",
+        "anima": [
+            "17:16",
+            "17:36",
+            "17:56",
+            "17:56",
+            "17:56",
+            "17:56"
+        ],
+        "radar": [
+            [
+                {
+                    "id": 26,
+                    "nome": "Radar - Pico do Couto/RJ",
+                    "localidade": "pc",
+                    "raio": 400,
+                    "lat_center": "-22.464278",
+                    "lon_center": "-43.297476",
+                    "lon_min": "-47.2829",
+                    "lon_max": "-39.30158",
+                    "lat_min": "-26.048384",
+                    "lat_max": "-18.828",
+                    "path": "https://estatico-redemet.decea.mil.br/radar/2026/12/21/pc/maxcappi/maps/2026-12-21--17:16:46.png",
+                    "tamanho": 13551,
+                    "data": "2026-12-21 17:16:46"
+                }
+            ],
+            [
+                {
+                    "id": 26,
+                    "nome": "Radar - Pico do Couto/RJ",
+                    "localidade": "pc",
+                    "raio": 400,
+                    "lat_center": "-22.464278",
+                    "lon_center": "-43.297476",
+                    "lon_min": "-47.2829",
+                    "lon_max": "-39.30158",
+                    "lat_min": "-26.048384",
+                    "lat_max": "-18.828",
+                    "path": "https://estatico-redemet.decea.mil.br/radar/2026/12/21/pc/maxcappi/maps/2026-12-21--17:36:43.png",
+                    "tamanho": 14133,
+                    "data": "2026-12-21 17:36:43"
+                }
+            ],
+            [
+                {
+                    "id": 26,
+                    "nome": "Radar - Pico do Couto/RJ",
+                    "localidade": "pc",
+                    "raio": 400,
+                    "lat_center": "-22.464278",
+                    "lon_center": "-43.297476",
+                    "lon_min": "-47.2829",
+                    "lon_max": "-39.30158",
+                    "lat_min": "-26.048384",
+                    "lat_max": "-18.828",
+                    "path": "https://estatico-redemet.decea.mil.br/radar/2026/12/21/pc/maxcappi/maps/2026-12-21--17:56:39.png",
+                    "tamanho": 15033,
+                    "data": "2026-12-21 17:56:39"
+                }
+            ],
+            [
+                {
+                    "id": 26,
+                    "nome": "Radar - Pico do Couto/RJ",
+                    "localidade": "pc",
+                    "raio": 400,
+                    "lat_center": "-22.464278",
+                    "lon_center": "-43.297476",
+                    "lon_min": "-47.2829",
+                    "lon_max": "-39.30158",
+                    "lat_min": "-26.048384",
+                    "lat_max": "-18.828",
+                    "path": "https://estatico-redemet.decea.mil.br/radar/2026/12/21/pc/maxcappi/maps/2026-12-21--17:56:39.png",
+                    "tamanho": 15033,
+                    "data": "2026-12-21 17:56:39"
+                }
+            ],
+            [
+                {
+                    "id": 26,
+                    "nome": "Radar - Pico do Couto/RJ",
+                    "localidade": "pc",
+                    "raio": 400,
+                    "lat_center": "-22.464278",
+                    "lon_center": "-43.297476",
+                    "lon_min": "-47.2829",
+                    "lon_max": "-39.30158",
+                    "lat_min": "-26.048384",
+                    "lat_max": "-18.828",
+                    "path": "https://estatico-redemet.decea.mil.br/radar/2026/12/21/pc/maxcappi/maps/2026-12-21--17:56:39.png",
+                    "tamanho": 15033,
+                    "data": "2026-12-21 17:56:39"
+                }
+            ],
+            [
+                {
+                    "id": 26,
+                    "nome": "Radar - Pico do Couto/RJ",
+                    "localidade": "pc",
+                    "raio": 400,
+                    "lat_center": "-22.464278",
+                    "lon_center": "-43.297476",
+                    "lon_min": "-47.2829",
+                    "lon_max": "-39.30158",
+                    "lat_min": "-26.048384",
+                    "lat_max": "-18.828",
+                    "path": "https://estatico-redemet.decea.mil.br/radar/2026/12/21/pc/maxcappi/maps/2026-12-21--17:56:39.png",
+                    "tamanho": 15033,
+                    "data": "2026-12-21 17:56:39"
+                }
+            ]
+        ]
+    }
+}
