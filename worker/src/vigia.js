@@ -163,6 +163,43 @@ export function marcarPendente(saude, agora) {
   return s;
 }
 
+// ---------------- Cemaden visto pelo vigia ----------------
+
+/** Rodadas seguidas (de 5 min) com TODAS as consultas ao Cemaden falhando até avisar. */
+export const CEMADEN_FALHAS_PARA_AVISAR = 2;
+
+/**
+ * O vigia já consulta o Cemaden a cada 5 min; se todas as consultas falham,
+ * ele mesmo avisa o admin, sem esperar a próxima rodada do Python (que no
+ * tempo seco pode levar 3 h). Nenhuma requisição a mais.
+ * estado: {seguidas, avisado, erro}. Devolve o estado novo e "caiu" | "voltou" | null.
+ */
+export function julgarCemadenVigia(estado, { consultadas, falharam, erro }) {
+  const s = { seguidas: 0, avisado: false, erro: null, ...(estado || {}) };
+  if (!consultadas) return { estado: s, aviso: null, mudou: false };
+  if (falharam === consultadas) {
+    s.seguidas += 1;
+    s.erro = erro || s.erro;
+    if (!s.avisado && s.seguidas >= CEMADEN_FALHAS_PARA_AVISAR) {
+      s.avisado = true;
+      return { estado: s, aviso: "caiu", mudou: true };
+    }
+    return { estado: s, aviso: null, mudou: true };
+  }
+  const voltou = s.avisado;
+  const mudou = s.seguidas > 0 || s.avisado;
+  return { estado: { seguidas: 0, avisado: false, erro: null }, aviso: voltou ? "voltou" : null, mudou };
+}
+
+export function textoAvisoCemaden(aviso, { consultadas, erro }) {
+  if (aviso === "voltou") return "✅ <b>Voltou</b>: Cemaden: chuva hora a hora das estações (visto pelo vigia do Cloudflare).";
+  return (
+    "🔴 <b>Falha</b>: Cemaden: chuva hora a hora das estações (visto pelo vigia do Cloudflare)\n" +
+    `Erro: ${erro || "sem resposta"} · todas as ${consultadas} estações, duas checagens seguidas\n` +
+    "Enquanto isso: o vigia acorda o bot a cada 30 min no modo seguro e os avisos usam o último dado bom e o radar."
+  );
+}
+
 const HORA_BR = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 /** Texto do aviso ao admin (HTML do Telegram). */
@@ -239,6 +276,16 @@ export async function vigiar(env, agora, disparar, fetcher = fetch, avisar = nul
     }),
   );
   const valores = leituras.filter((l) => l.status === "fulfilled" && l.value !== null).map((l) => l.value);
+  const recusadas = leituras.filter((l) => l.status === "rejected");
+  try {
+    const antes = await lerEstado(db, "cemaden_vigia");
+    const erro = recusadas.length ? String(recusadas[0].reason && recusadas[0].reason.message || "erro").slice(0, 40) : null;
+    const j = julgarCemadenVigia(antes, { consultadas: ids.length, falharam: recusadas.length, erro });
+    if (j.mudou) await gravarEstado(db, "cemaden_vigia", j.estado);
+    if (j.aviso && avisar) await avisar(textoAvisoCemaden(j.aviso, { consultadas: ids.length, erro: j.estado.erro || erro }));
+  } catch (e) {
+    console.warn("não julguei o Cemaden no vigia", String(e));
+  }
   const chuvaMm = valores.length ? Math.max(...valores) : null;
 
   const contagem = (await lerEstado(db, "contagem")) || {};

@@ -179,13 +179,18 @@ export function avaliarSaude(d, agora) {
     ...FONTES.map((id) => itemFonte(id, f && f[id], agora)),
     itemTelegram(d, agora),
   ];
+  const servicos = (Array.isArray(p.servicos) ? p.servicos : []).map((sv) => ({
+    ...sv,
+    estado: sv.situacao === "fora" ? (sv.tipo === "critica" ? "falha" : "atencao") : sv.situacao === "parcial" ? "atencao" : "ok",
+  }));
   const parado = itens.some((i) => (i.id === "monitor" || i.id === "vigia") && i.estado === "falha");
-  const geral = parado ? "falha" : pior(itens.map((i) => i.estado));
-  const frases = { ok: "Tudo funcionando", atencao: "Funcionando com problemas", falha: parado ? "Bot parado: avisos podem não sair" : "Fonte de dados fora do ar" };
+  const geral = parado ? "falha" : pior([...itens, ...servicos].map((i) => i.estado));
+  const frases = { ok: "Tudo funcionando", atencao: "Funcionando com problemas", falha: parado ? "Bot parado: avisos podem não sair" : "Serviço externo fora do ar" };
   return {
     geral,
     frase: frases[geral],
     itens,
+    servicos,
     disponibilidade: disponibilidade(d.amostras, d.disparos, agora),
     faixas: faixas(d.amostras, d.disparos, agora),
   };

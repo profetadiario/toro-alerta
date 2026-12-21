@@ -300,3 +300,31 @@ test("cron chama o vigia e acorda o GitHub", async () => {
   assert.deepEqual(urls, ["https://api.github.com/repos/dono/repo/actions/workflows/monitor.yml/dispatches"]);
   assert.equal(JSON.parse(env.DB.vigia.get("contagem")).n, 1);
 });
+
+test("Cemaden: vigia avisa o admin na 2ª checagem com tudo falhando, e quando volta", async () => {
+  const { julgarCemadenVigia, textoAvisoCemaden } = await import("../src/vigia.js");
+  let j = julgarCemadenVigia(null, { consultadas: 5, falharam: 5, erro: "HTTP 503" });
+  assert.equal(j.aviso, null);
+  j = julgarCemadenVigia(j.estado, { consultadas: 5, falharam: 5, erro: "HTTP 503" });
+  assert.equal(j.aviso, "caiu");
+  assert.match(textoAvisoCemaden("caiu", { consultadas: 5, erro: "HTTP 503" }), /HTTP 503 · todas as 5 estações/);
+  j = julgarCemadenVigia(j.estado, { consultadas: 5, falharam: 5, erro: "HTTP 503" });
+  assert.equal(j.aviso, null); // não repete
+  j = julgarCemadenVigia(j.estado, { consultadas: 5, falharam: 1 });
+  assert.equal(j.aviso, "voltou");
+  assert.deepEqual(julgarCemadenVigia(null, { consultadas: 5, falharam: 3 }), { estado: { seguidas: 0, avisado: false, erro: null }, aviso: null, mudou: false });
+  assert.equal(julgarCemadenVigia(null, { consultadas: 0, falharam: 0 }).mudou, false);
+});
+
+test("vigia: Cemaden fora em todas as estações vira aviso ao admin sem requisição a mais", async () => {
+  const env = ambiente({ relato: relato({ em: iso(AGORA - 2 * MIN) }), ultimo_disparo: iso(AGORA - 3 * MIN) });
+  let chamadas = 0;
+  const fetcher = async () => (chamadas++, new Response("erro", { status: 503 }));
+  const avisos = [];
+  await vigiar(env, AGORA, async () => true, fetcher, async (t) => avisos.push(t));
+  const porRodada = chamadas;
+  await vigiar(env, AGORA + 5 * MIN, async () => true, fetcher, async (t) => avisos.push(t));
+  assert.equal(chamadas, 2 * porRodada); // as mesmas consultas de sempre
+  assert.equal(avisos.filter((a) => /Cemaden/.test(a)).length, 1);
+  assert.match(avisos.find((a) => /Cemaden/.test(a)), /HTTP 503/);
+});
