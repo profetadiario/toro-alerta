@@ -58,6 +58,9 @@ def test_limiares_de_chuva(lim, chuva, esperado, codigo):
         ("2026-11-20", 31.0, 31.0, 0.0),
         ("2026-11-23", 58.0, 58.0, 0.0),
         ("2026-11-29", 70.0, 117.0, 0.0),
+        # 16/12/2026: Cemaden Ponte Preta, hora até 13h (pior estação); 56 mm em 72 h.
+        # Replay completo do dia, com as falhas do Cemaden, em test_temporal_2026_12_16.py.
+        ("2026-12-16", 29.6, 36.9, 19.1),
     ],
 )
 def test_backtest_todos_os_alagamentos_historicos_dariam_perigo(lim, data, mm_1h, mm_3h, mm_72h_antes):

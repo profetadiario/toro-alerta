@@ -1,0 +1,194 @@
+{
+ "gerado_em": "2026-12-16T16:15:40.732617+00:00",
+ "radar_em": "2026-12-16T16:10:00+00:00",
+ "falhas": [
+  "estacao 3572: https://mapservices.cemaden.gov.br falhou após 3 tentativas: HTTP Error 503: Service Unavailable",
+  "estacao 3575: https://mapservices.cemaden.gov.br falhou após 3 tentativas: HTTP Error 503: Service Unavailable",
+  "estacao 3574: https://mapservices.cemaden.gov.br falhou após 3 tentativas: HTTP Error 503: Service Unavailable",
+  "estacao 3577: https://mapservices.cemaden.gov.br falhou após 3 tentativas: HTTP Error 503: Service Unavailable",
+  "estacao 3576: https://mapservices.cemaden.gov.br falhou após 3 tentativas: HTTP Error 503: Service Unavailable",
+  "estacao 3573: https://mapservices.cemaden.gov.br falhou após 3 tentativas: HTTP Error 503: Service Unavailable",
+  "estacao 3597: https://mapservices.cemaden.gov.br falhou após 3 tentativas: The read operation timed out",
+  "estacao 3598: https://mapservices.cemaden.gov.br falhou após 3 tentativas: The read operation timed out",
+  "estacao 3579: https://mapservices.cemaden.gov.br falhou após 3 tentativas: The read operation timed out",
+  "estacao 3596: https://mapservices.cemaden.gov.br falhou após 3 tentativas: The read operation timed out",
+  "estacao 3599: https://mapservices.cemaden.gov.br falhou após 3 tentativas: The read operation timed out",
+  "estacao 3578: https://mapservices.cemaden.gov.br falhou após 3 tentativas: The read operation timed out",
+  "estacao 3603: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 3600: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 3601: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 3604: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 3602: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 3605: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 3606: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 6455: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 6625: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 3656: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 3775: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 13599: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>",
+  "estacao 14214: https://mapservices.cemaden.gov.br falhou após 3 tentativas: <urlopen error [Errno 111] Connection refused>"
+ ],
+ "pluviometros": [
+  {
+   "id": 3572,
+   "nome": "São Pedro",
+   "lat": -21.777,
+   "lon": -43.408
+  },
+  {
+   "id": 3573,
+   "nome": "Chácaras Passos Del ReY",
+   "lat": -21.797,
+   "lon": -43.415
+  },
+  {
+   "id": 3574,
+   "nome": "Floresta",
+   "lat": -21.759,
+   "lon": -43.285
+  },
+  {
+   "id": 3575,
+   "nome": "Caiçaras",
+   "lat": -21.76,
+   "lon": -43.392
+  },
+  {
+   "id": 3576,
+   "nome": "Aeroporto",
+   "lat": -21.793,
+   "lon": -43.384
+  },
+  {
+   "id": 3577,
+   "nome": "Centro",
+   "lat": -21.757,
+   "lon": -43.35
+  },
+  {
+   "id": 3578,
+   "nome": "Distrito Industrial",
+   "lat": -21.674,
+   "lon": -43.444
+  },
+  {
+   "id": 3579,
+   "nome": "Ipiranga",
+   "lat": -21.78947,
+   "lon": -43.35419
+  },
+  {
+   "id": 3596,
+   "nome": "Monte Castelo",
+   "lat": -21.74709,
+   "lon": -43.38308
+  },
+  {
+   "id": 3597,
+   "nome": "Santa Efigênia",
+   "lat": -21.8,
+   "lon": -43.357
+  },
+  {
+   "id": 3598,
+   "nome": "Ponte Preta",
+   "lat": -21.677,
+   "lon": -43.436
+  },
+  {
+   "id": 3599,
+   "nome": "Filgueiras",
+   "lat": -21.667,
+   "lon": -43.306
+  },
+  {
+   "id": 3600,
+   "nome": "São Judas Tadeu",
+   "lat": -21.704,
+   "lon": -43.436
+  },
+  {
+   "id": 3601,
+   "nome": "Paula Lima",
+   "lat": -21.58,
+   "lon": -43.488
+  },
+  {
+   "id": 3602,
+   "nome": "Igrejinha",
+   "lat": -21.707,
+   "lon": -43.485
+  },
+  {
+   "id": 3603,
+   "nome": "Grama",
+   "lat": -21.694,
+   "lon": -43.353
+  },
+  {
+   "id": 3604,
+   "nome": "Graminha",
+   "lat": -21.79,
+   "lon": -43.332
+  },
+  {
+   "id": 3605,
+   "nome": "Chapeu D Uvas",
+   "lat": -21.594,
+   "lon": -43.506
+  },
+  {
+   "id": 3606,
+   "nome": "Cidade Universitária",
+   "lat": -21.77,
+   "lon": -43.364
+  },
+  {
+   "id": 3656,
+   "nome": "Milho Branco",
+   "lat": -21.743,
+   "lon": -43.406
+  },
+  {
+   "id": 3775,
+   "nome": "Represa",
+   "lat": -21.684,
+   "lon": -43.404
+  },
+  {
+   "id": 6455,
+   "nome": "Nossa Senhora de Lourdes",
+   "lat": -21.76991,
+   "lon": -43.32747
+  },
+  {
+   "id": 6625,
+   "nome": "Rio Paraibuna",
+   "lat": -21.7444,
+   "lon": -43.3632
+  },
+  {
+   "id": 13599,
+   "nome": "Linhares",
+   "lat": -21.72027,
+   "lon": -43.31173
+  },
+  {
+   "id": 14214,
+   "nome": "Santa Rita",
+   "lat": -21.73752,
+   "lon": -43.33879
+  }
+ ],
+ "rios": [
+  {
+   "nome": "Rio Paraibuna",
+   "lat": -21.7444,
+   "lon": -43.3632,
+   "nivel_m": 2.64,
+   "cota_atencao_m": 1.66,
+   "cota_alerta_m": 2.22,
+   "cota_transbordamento_m": 2.77
+  }
+ ]
+}
