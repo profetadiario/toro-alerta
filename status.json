@@ -1,5 +1,5 @@
 {
- "gerado_em": "2026-12-21T09:10:50.497512+00:00",
+ "gerado_em": "2026-12-21T09:16:05.887479+00:00",
  "fontes": {
   "pluviometros": {
    "fora_desde": null,
@@ -14,7 +14,7 @@
    "avisado": false
   }
  },
- "rio_medido_em": "2026-12-21T09:10:50.497512+00:00",
+ "rio_medido_em": "2026-12-21T09:16:05.887479+00:00",
  "radar_em": "2026-12-21T09:10:00+00:00",
  "falhas": [],
  "pluviometros": [
