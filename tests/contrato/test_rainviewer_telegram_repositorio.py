@@ -160,7 +160,10 @@ def instantaneo() -> Instantaneo:
     return Instantaneo(
         inscritos={i.id: i},
         conversas={i.id: Conversa("aguardando_nome", PRACA_SAO_MATEUS)},
-        avisos={"telegram:42|casa": EstadoAviso(NivelRisco.ALERTA, AGORA)},
+        avisos={
+            "telegram:42|casa": EstadoAviso(NivelRisco.ALERTA, AGORA),
+            "telegram:42|trabalho": EstadoAviso(NivelRisco.PERIGO, AGORA, normal_desde=AGORA),
+        },
         cursores={"telegram": 99},
     )
 
