@@ -1,15 +1,15 @@
 {
- "gerado_em": "2026-12-28T07:25:59.367823+00:00",
+ "gerado_em": "2026-12-28T07:40:42.966832+00:00",
  "fontes": {
   "pluviometros": {
-   "fora_desde": null,
+   "fora_desde": "2026-12-28T07:40:42.966832+00:00",
    "avisado": false,
    "ultimo_ok": "2026-12-28T07:25:59.367823+00:00"
   },
   "rio": {
    "fora_desde": null,
    "avisado": false,
-   "ultimo_ok": "2026-12-28T07:25:59.367823+00:00",
+   "ultimo_ok": "2026-12-28T07:40:42.966832+00:00",
    "leitura": [
     1.55
    ],
@@ -18,17 +18,19 @@
   "radar": {
    "fora_desde": null,
    "avisado": false,
-   "ultimo_ok": "2026-12-28T07:25:59.367823+00:00"
+   "ultimo_ok": "2026-12-28T07:40:42.966832+00:00"
   },
   "radar_reserva": {
    "fora_desde": null,
    "avisado": false,
-   "ultimo_ok": "2026-12-28T07:25:59.367823+00:00"
+   "ultimo_ok": "2026-12-28T07:40:42.966832+00:00"
   }
  },
- "rio_medido_em": "2026-12-28T07:25:59.367823+00:00",
- "radar_em": "2026-12-28T07:20:00+00:00",
- "falhas": [],
+ "rio_medido_em": "2026-12-28T07:40:42.966832+00:00",
+ "radar_em": "2026-12-28T07:40:00+00:00",
+ "falhas": [
+  "pluviometros: IncompleteRead(1962614 bytes read, 275246 more expected)"
+ ],
  "pluviometros": [
   {
    "id": 3572,
@@ -843,12 +845,6 @@
      3.15
     ]
    ]
-  },
-  {
-   "id": 3599,
-   "nome": "Filgueiras",
-   "lat": -21.667,
-   "lon": -43.306
   },
   {
    "id": 3600,
@@ -1875,18 +1871,22 @@
    [
     "2026-12-28T07:25:59.367823+00:00",
     1.55
+   ],
+   [
+    "2026-12-28T07:40:42.966832+00:00",
+    1.55
    ]
   ]
  },
  "pecas": {
   "cemaden_estacoes": {
-   "situacao": "ok",
+   "situacao": "fora",
    "chamadas": 1,
-   "falhas": 0,
-   "erro": "",
-   "seguidas": 0,
-   "fora_desde": null,
-   "avisado_em": null,
+   "falhas": 1,
+   "erro": "IncompleteRead",
+   "seguidas": 1,
+   "fora_desde": "2026-12-28T07:40:42.966832+00:00",
+   "avisado_em": "2026-12-28T07:40:42.966832+00:00",
    "ultima_ok": "2026-12-28T07:25:59.367823+00:00"
   },
   "cemaden_serie": {
@@ -1907,7 +1907,7 @@
    "seguidas": 0,
    "fora_desde": null,
    "avisado_em": null,
-   "ultima_ok": "2026-12-28T07:25:59.367823+00:00"
+   "ultima_ok": "2026-12-28T07:40:42.966832+00:00"
   },
   "radar": {
    "situacao": "ok",
@@ -1917,7 +1917,7 @@
    "seguidas": 0,
    "fora_desde": null,
    "avisado_em": null,
-   "ultima_ok": "2026-12-28T07:25:59.367823+00:00"
+   "ultima_ok": "2026-12-28T07:40:42.966832+00:00"
   },
   "radar_reserva": {
    "situacao": "ok",
@@ -1927,7 +1927,7 @@
    "seguidas": 0,
    "fora_desde": null,
    "avisado_em": null,
-   "ultima_ok": "2026-12-28T07:25:59.367823+00:00"
+   "ultima_ok": "2026-12-28T07:40:42.966832+00:00"
   },
   "telegram": {
    "situacao": "ok",
@@ -1937,7 +1937,7 @@
    "seguidas": 0,
    "fora_desde": null,
    "avisado_em": null,
-   "ultima_ok": "2026-12-28T07:25:59.367823+00:00"
+   "ultima_ok": "2026-12-28T07:40:42.966832+00:00"
   },
   "worker": {
    "situacao": "ok",
@@ -1947,7 +1947,7 @@
    "seguidas": 0,
    "fora_desde": null,
    "avisado_em": null,
-   "ultima_ok": "2026-12-28T07:25:59.367823+00:00"
+   "ultima_ok": "2026-12-28T07:40:42.966832+00:00"
   }
  }
 }
